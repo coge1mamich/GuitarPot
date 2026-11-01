@@ -59,6 +59,7 @@ void ToneStackProcessor::reset() {
     snapNext_ = true;
     crossfadeOnNextParams_ = false;
     forceFade_ = false;
+    failed_ = false;
     sampleIndex_ = 0;
     if (haveParams_) {
         const circuit::UserParams u = pending_;
@@ -139,15 +140,29 @@ bool ToneStackProcessor::startFade(const circuit::UserParams& u, const circuit::
     return true;
 }
 
+void ToneStackProcessor::noteFailure(const circuit::UserParams& u, const circuit::RecordingParams& rec) {
+    failed_ = true;
+    failedParams_ = u;
+    failedRec_ = rec;
+}
+
 void ToneStackProcessor::update() {
     if (!haveParams_) return;
     const circuit::UserParams want = smoothedParams();
     const circuit::RecordingParams& rec = pendingRec_;
 
+    // A failed discretize keeps the current coefficients and is retried only
+    // once the (smoothed) params differ from the failed attempt.
+    if (failed_ && sameDiscrete(want, failedParams_) && sameContinuous(want, failedParams_) && rec == failedRec_)
+        return;
+    failed_ = false;
+
     if (!installed_) {   // first coefficients after prepare/reset: no fade
         if (install(slots_[static_cast<std::size_t>(cur_)], want, rec)) {
             installed_ = true;
             forceFade_ = false;
+        } else {
+            noteFailure(want, rec);
         }
         return;
     }
@@ -156,19 +171,21 @@ void ToneStackProcessor::update() {
         // Continuous changes that keep the structure follow the incoming cascade;
         // anything else is queued until the fade ends.
         Slot& in = slots_[static_cast<std::size_t>(1 - cur_)];
-        if (!forceFade_ && sameDiscrete(want, in.params) && rec == in.rec && !sameContinuous(want, in.params))
-            updateInPlace(in, want, rec);
+        if (!forceFade_ && sameDiscrete(want, in.params) && rec == in.rec && !sameContinuous(want, in.params) &&
+            updateInPlace(in, want, rec) == InPlace::Failed)
+            noteFailure(want, rec);
         return;
     }
 
     Slot& s = slots_[static_cast<std::size_t>(cur_)];
     if (forceFade_ || !sameDiscrete(want, s.params) || !(rec == s.rec)) {
         if (startFade(want, rec)) forceFade_ = false;
+        else noteFailure(want, rec);
         return;
     }
     if (sameContinuous(want, s.params)) return;
-    if (updateInPlace(s, want, rec) == InPlace::NeedsFade) startFade(want, rec);
-    // InPlace::Failed keeps the current coefficients.
+    const InPlace r = updateInPlace(s, want, rec);
+    if (r == InPlace::Failed || (r == InPlace::NeedsFade && !startFade(want, rec))) noteFailure(want, rec);
 }
 
 void ToneStackProcessor::processChunk(float* const* channels, int numChannels, int start, int n) {

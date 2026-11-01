@@ -50,6 +50,7 @@ private:
     InPlace updateInPlace(Slot&, const circuit::UserParams&, const circuit::RecordingParams&);
     bool startFade(const circuit::UserParams&, const circuit::RecordingParams&);
     void processChunk(float* const* channels, int numChannels, int start, int n);
+    void noteFailure(const circuit::UserParams&, const circuit::RecordingParams&);
 
     double fs_ = 48000.0;
     int fadeLen_ = 960;
@@ -64,6 +65,11 @@ private:
     bool haveParams_ = false, installed_ = false, snapNext_ = true;
     bool crossfadeOnNextParams_ = false, forceFade_ = false;
     std::uint64_t sampleIndex_ = 0;
+
+    // Last params whose discretize failed; not retried until the params change.
+    bool failed_ = false;
+    circuit::UserParams failedParams_ {};
+    circuit::RecordingParams failedRec_ {};
 
     std::array<std::array<float, kUpdateInterval>, kMaxChannels> scratch_ {};
 };

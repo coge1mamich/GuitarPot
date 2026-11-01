@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -38,6 +39,10 @@ namespace {
 
 constexpr double kFs = 48000.0;
 constexpr int kSettle = 9600, kSteadyLen = 4800;
+// Switch index for the click tests: 64-aligned and near a peak of the 200 Hz
+// input (period 240 samples, phase 96 deg), so a hard switch makes a large step.
+// kSettle itself is a zero crossing, where a hard switch barely steps.
+constexpr int kSwitch = kSettle + 64;
 
 using Channels = std::vector<std::vector<float>>;
 using Hook = std::function<void(ToneStackProcessor&, int start)>;
@@ -128,14 +133,111 @@ TEST_CASE("volume sweep has no zipper noise") {
     REQUIRE(sweep <= 1.5f * steady);
 }
 
+float rms(std::span<const float> x) {
+    double sum = 0.0;
+    for (float v : x) sum += static_cast<double>(v) * v;
+    return static_cast<float>(std::sqrt(sum / static_cast<double>(x.size())));
+}
+
+// Volume steps 10 -> 0 in one setParams at kSettle; 1 kHz input (48-sample
+// period, RMS windows of 3 periods). The 30 ms ramp keeps the output above the
+// volume-0 level at 25 ms, after a 20 ms crossfade alone would have finished.
+// Settling: the ramp ends at 30 ms, but the structure changes on the way
+// (identity at volume 10 -> 3 sections -> 4 sections), and a structure change
+// that arrives during a crossfade is queued, so the last crossfade can end up
+// to one fade length (20 ms) after the ramp. Measured: settled at ~41.7 ms;
+// at 30 ms + two update intervals the RMS is still 0.0217 (vol-0 level 3.5e-7).
+TEST_CASE("volume step is smoothed over 30 ms") {
+    constexpr int kWin = 144, kLen = kSettle + 4800;
+    auto level = [&](float volume) {   // steady output RMS at a fixed volume
+        UserParams u;
+        u.volume = volume;
+        ToneStackProcessor p;
+        p.prepare(kFs, 64, 1);
+        Channels ch { test::sine(1000.0, 0.125f, kFs, kLen) };
+        render(p, ch, 64, [&](ToneStackProcessor& q, int) { q.setParams(u, {}); });
+        return rms(window(ch[0], kLen - kWin, kLen));
+    };
+    const float rms10 = level(10.0f), rms0 = level(0.0f);
+    REQUIRE(rms0 < 0.01f * rms10);
+
+    ToneStackProcessor p;
+    p.prepare(kFs, 64, 1);
+    Channels ch { test::sine(1000.0, 0.125f, kFs, kLen) };
+    render(p, ch, 64, [&](ToneStackProcessor& q, int start) {
+        UserParams u;
+        u.volume = start < kSettle ? 10.0f : 0.0f;
+        q.setParams(u, {});
+    });
+    auto rmsAt = [&](int offset) { return rms(window(ch[0], kSettle + offset - kWin / 2, kSettle + offset + kWin / 2)); };
+    const float at10ms = rmsAt(480), at25ms = rmsAt(1200);
+    constexpr int kSettled = 1440 + 960 + 64;   // ramp + one queued crossfade + two update intervals
+    const float settled = rms(window(ch[0], kSettle + kSettled, kSettle + kSettled + kWin));
+    INFO("rms10 " << rms10 << " rms0 " << rms0 << " 10ms " << at10ms << " 25ms " << at25ms << " settled " << settled);
+    REQUIRE(at10ms < 0.9f * rms10);
+    REQUIRE(at10ms > 2.0f * rms0);
+    REQUIRE(at25ms > 2.0f * rms0);
+    REQUIRE(settled == Catch::Approx(rms0).epsilon(0.02));
+}
+
+TEST_CASE("smoother ramps linearly and reaches the target exactly") {
+    dsp::Smoother s;
+    s.prepare(1000.0, 0.1);   // 100 samples
+    s.snap(2.0f);
+    s.setTarget(4.0f);
+    REQUIRE(s.advance(25) == Catch::Approx(2.5f));
+    REQUIRE(s.advance(25) == Catch::Approx(3.0f));
+    REQUIRE(s.advance(49) < 4.0f);
+    REQUIRE(s.next() == 4.0f);
+    REQUIRE(s.advance(10) == 4.0f);
+    s.setTarget(4.0f);   // same target: no new ramp
+    REQUIRE(s.next() == 4.0f);
+
+    dsp::Smoother a, b;
+    a.prepare(48000.0, 0.03);
+    b.prepare(48000.0, 0.03);
+    a.snap(0.3f);
+    b.snap(0.3f);
+    a.setTarget(9.7f);
+    b.setTarget(9.7f);
+    for (int n : { 1, 7, 31, 32, 33, 100, 500 }) b.advance(n);   // 704 samples in pieces
+    REQUIRE(a.advance(704) == b.current());
+    REQUIRE(a.advance(1000) == 9.7f);
+}
+
+// recInputZCustom = 0 makes discretize fail: the processor keeps its current
+// coefficients (output identical to never having seen the bad params), and a
+// later valid change is applied again.
+TEST_CASE("failed discretize keeps the current filter") {
+    const UserParams u = knobs(3);
+    RecordingParams bad, other;
+    bad.recInputZ = 3;
+    bad.recInputZCustom = 0.0f;
+    other.recInputZ = 2;
+    constexpr int kBad = 9600, kGood = 14400, kOther = 19200, kLen = 28800;
+    const auto x = test::noise(kMinus18dBFS, kLen, 11);
+
+    ToneStackProcessor ref, p;
+    ref.prepare(kFs, 64, 1);
+    p.prepare(kFs, 64, 1);
+    Channels r { x }, y { x };
+    render(ref, r, 64, [&](ToneStackProcessor& q, int start) { q.setParams(u, start < kOther ? RecordingParams {} : other); });
+    render(p, y, 64, [&](ToneStackProcessor& q, int start) {
+        const bool isBad = start >= kBad && start < kGood;
+        q.setParams(u, isBad ? bad : start < kOther ? RecordingParams {} : other);
+    });
+    REQUIRE(y[0] == r[0]);
+    REQUIRE(maxError(y[0], x) > 1e-3f);   // non-trivial filter
+}
+
 TEST_CASE("position switch does not click") {
     const UserParams before = knobs(3), after = knobs(4);
     const float steady = std::max(steadyDelta(before, 200.0), steadyDelta(after, 200.0));
     ToneStackProcessor p;
     p.prepare(kFs, 64, 1);
     Channels ch { test::sine(200.0, 0.125f, kFs, kSettle + kSteadyLen) };
-    render(p, ch, 64, [&](ToneStackProcessor& q, int start) { q.setParams(start < kSettle ? before : after, {}); });
-    const float sw = maxAbsDelta(window(ch[0], kSettle - 1200, kSettle + 1200));
+    render(p, ch, 64, [&](ToneStackProcessor& q, int start) { q.setParams(start < kSwitch ? before : after, {}); });
+    const float sw = maxAbsDelta(window(ch[0], kSwitch - 1200, kSwitch + 1200));
     INFO("switch " << sw << " steady " << steady);
     REQUIRE(sw <= 1.5f * steady);
 }
@@ -149,10 +251,10 @@ TEST_CASE("A/B crossfade does not click") {
     p.prepare(kFs, 64, 1);
     Channels ch { test::sine(200.0, 0.125f, kFs, kSettle + kSteadyLen) };
     render(p, ch, 64, [&](ToneStackProcessor& q, int start) {
-        if (start == kSettle) q.requestCrossfade();
-        q.setParams(start < kSettle ? a : b, {});
+        if (start == kSwitch) q.requestCrossfade();
+        q.setParams(start < kSwitch ? a : b, {});
     });
-    const float sw = maxAbsDelta(window(ch[0], kSettle - 1200, kSettle + 1200));
+    const float sw = maxAbsDelta(window(ch[0], kSwitch - 1200, kSwitch + 1200));
     INFO("A/B " << sw << " steady " << steady);
     REQUIRE(sw <= 1.5f * steady);
 }
@@ -273,11 +375,11 @@ TEST_CASE("rapid topology toggling") {
     p.prepare(kFs, 240, 1);
     Channels ch { test::sine(200.0, 0.125f, kFs, kSettle + 48000) };
     render(p, ch, 240, [&](ToneStackProcessor& q, int start) {
-        const bool four = start >= kSettle && ((start - kSettle) / 240) % 2 == 0;
+        const bool four = start >= kSwitch && ((start - kSwitch) / 240) % 2 == 0;
         q.setParams(four ? p4 : p3, {});
     });
     REQUIRE(allFinite(ch, 100.0f));
-    const float toggling = maxAbsDelta(window(ch[0], kSettle, kSettle + 48000));
+    const float toggling = maxAbsDelta(window(ch[0], kSwitch, kSettle + 48000));
     INFO("toggling " << toggling << " steady " << steady);
     REQUIRE(toggling <= 1.5f * steady);
 }
