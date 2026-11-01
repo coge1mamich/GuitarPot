@@ -23,3 +23,12 @@ if(TARGET PotLab)
     target_compile_options(potlab_plugin_tests PRIVATE -Wall -Wextra)
     catch_discover_tests(potlab_plugin_tests)
 endif()
+
+# Performance benchmark: Release only, so plain ctest in Debug never runs it.
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    add_executable(potlab_bench perf/bench_tone_stack.cpp)
+    target_link_libraries(potlab_bench PRIVATE potlab_circuit potlab_dsp Catch2::Catch2WithMain)
+    target_compile_options(potlab_bench PRIVATE -Wall -Wextra)
+    add_test(NAME potlab_bench COMMAND potlab_bench)
+    set_tests_properties(potlab_bench PROPERTIES LABELS perf)
+endif()
