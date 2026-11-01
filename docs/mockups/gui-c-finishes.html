@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>C案 — 仕上げ3種</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:#121315; color:#e8e6e1;
+         font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { color:#9a978f; font-size:14px; margin:0 0 28px; line-height:1.6; max-width:900px; }
+  .opt { margin-bottom:46px; }
+  .opt h2 { font-size:17px; margin:0 0 4px; }
+  .opt p { color:#9a978f; font-size:13px; margin:0 0 12px; }
+
+  .plug { width:900px; height:440px; display:flex; border-radius:10px; overflow:hidden;
+          box-shadow:0 12px 44px rgba(0,0,0,.55); background:var(--chassis); }
+  /* I/O margins */
+  .io { width:72px; background:var(--rail); display:flex; flex-direction:column; align-items:center;
+        padding:16px 0; gap:10px; color:var(--railtext); font-size:10px; letter-spacing:.14em; }
+  .io .db { font-family:ui-monospace,Menlo,monospace; font-size:10px; letter-spacing:0; }
+  .vu { width:14px; flex:1; background:#050505; border-radius:3px; position:relative; overflow:hidden; }
+  .vu i { position:absolute; left:2px; right:2px; bottom:2px; height:var(--h,60%);
+          background:linear-gradient(to top,#46b464 0%,#46b464 72%,#e3c247 86%,#dc4a2c 100%); border-radius:2px; }
+  .vu b { position:absolute; left:0; right:0; bottom:72%; height:1px; background:#ffffffaa; }
+  .vu u { position:absolute; left:0; right:0; top:0; height:6px; background:#3a1a14; }
+  .gk { width:36px; height:36px; border-radius:50%; position:relative;
+        background:radial-gradient(circle at 38% 32%,var(--gk1),var(--gk2)); box-shadow:0 2px 4px #0007; }
+  .gk::after { content:""; position:absolute; left:50%; top:4px; width:2px; height:10px; margin-left:-1px;
+               background:var(--accent); transform-origin:50% 14px; transform:rotate(var(--r,0deg)); }
+
+  .main { flex:1; display:grid; grid-template-rows: 1fr 170px; }
+  /* top: pickguard */
+  .guard { margin:14px 14px 0; border-radius:16px 70px 16px 16px; position:relative;
+           background:var(--guard); box-shadow: inset 0 0 0 2px var(--guardedge), 0 4px 14px #0006;
+           display:flex; align-items:center; justify-content:space-around; padding:0 40px; }
+  .guard .screw { position:absolute; width:9px; height:9px; border-radius:50%;
+                  background:radial-gradient(circle at 40% 35%,#eee,#888); box-shadow:inset 0 0 0 1px #0004; }
+  .guard .screw::after { content:""; position:absolute; left:1px; right:1px; top:4px; height:1px; background:#555; }
+  .brand { position:absolute; left:22px; top:14px; font-size:11px; letter-spacing:.3em; color:var(--ink); opacity:.7; }
+  .sel { display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--ink); font-size:10px; }
+  .slot { width:150px; height:12px; border-radius:6px; background:#1e1b18; position:relative; box-shadow:inset 0 1px 2px #000; }
+  .slot::after { content:""; position:absolute; left:calc(50% - 11px); top:-10px; width:22px; height:32px; border-radius:6px;
+                 background:linear-gradient(var(--tip1),var(--tip2)); box-shadow:0 2px 5px #0007; }
+  .marks { width:150px; display:flex; justify-content:space-between; }
+  .marks span.on { color:var(--accent2); font-weight:700; }
+  .k { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .knob { width:78px; height:78px; border-radius:50%; position:relative;
+          background:radial-gradient(circle at 36% 30%,var(--k1),var(--k2) 62%,var(--k3));
+          box-shadow:0 4px 8px #0006, inset 0 -3px 6px #0002; }
+  .knob::before { content:""; position:absolute; inset:14px; border-radius:50%;
+                  background:radial-gradient(circle at 40% 35%,var(--k1),var(--k2)); box-shadow:0 1px 2px #0003; }
+  .knob::after { content:""; position:absolute; left:50%; top:5px; width:3px; height:14px; margin-left:-1.5px;
+                 background:var(--ink); border-radius:2px; transform-origin:50% 34px; transform:rotate(var(--r)); }
+  .knob .num { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+               font-size:15px; font-weight:600; color:var(--ink); z-index:2; font-family:Georgia,serif; }
+  .k label { font-size:10px; letter-spacing:.18em; color:var(--ink); }
+
+  /* bottom */
+  .bottom { display:grid; grid-template-columns: 1fr 290px; gap:14px; padding:14px; }
+  .panel { background:var(--panel); border-radius:8px; overflow:hidden; position:relative; border:1px solid var(--panelline); }
+  .panel svg text { font-family:ui-monospace,Menlo,monospace; font-size:9px; fill:var(--dim); }
+  .legend { position:absolute; right:10px; top:6px; font-size:10px; color:var(--dim); }
+  .legend b { color:var(--accent2); font-weight:400; }
+  .tabs { display:flex; font-size:11px; border-bottom:1px solid var(--panelline); }
+  .tabs span { padding:7px 10px; color:var(--dim); } .tabs span.on { color:var(--accent2); box-shadow:inset 0 -2px 0 var(--accent2); }
+  .rows { padding:6px 12px; font-size:11px; }
+  .row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--panelline); color:var(--text); }
+  .row em { font-style:normal; color:var(--accent2); }
+  .ab { position:absolute; left:10px; top:6px; font-size:10px; display:flex; gap:4px; }
+  .ab span { padding:2px 6px; border:1px solid var(--panelline); border-radius:3px; color:var(--dim); }
+  .ab span.on { background:var(--accent2); color:#111; border-color:var(--accent2); }
+
+  /* finishes */
+  .vintage { --chassis:#2a1a10; --rail:#1a110b; --railtext:#c7b79d; --gk1:#4a3a2c; --gk2:#1c140e;
+    --guard:linear-gradient(165deg,#f3ecdc,#e2d7c0); --guardedge:#c9bb9d; --ink:#4b4033;
+    --k1:#fffaf0; --k2:#ece3cf; --k3:#cdbf9f; --tip1:#fffaf0; --tip2:#dccfb3;
+    --accent:#e9d8b4; --accent2:#e2a13c; --panel:#1a120c; --panelline:#3a2a1d; --dim:#a08d72; --text:#e3d6bf; }
+  .modern { --chassis:#0f1012; --rail:#08090a; --railtext:#8d9196; --gk1:#3a3d42; --gk2:#141518;
+    --guard:linear-gradient(165deg,#25272b,#17181b); --guardedge:#34373c; --ink:#d9dadc;
+    --k1:#3c3f44; --k2:#24262a; --k3:#121315; --tip1:#45484d; --tip2:#26282c;
+    --accent:#d9dadc; --accent2:#5fd0ff; --panel:#0b0c0e; --panelline:#23262a; --dim:#7c8188; --text:#d0d3d7; }
+  .mint { --chassis:#3d4b46; --rail:#26302c; --railtext:#c9d6cf; --gk1:#5a6863; --gk2:#2a3330;
+    --guard:linear-gradient(165deg,#d9e6d6,#c3d3bf); --guardedge:#a9bca5; --ink:#3a463f;
+    --k1:#fbfbf4; --k2:#e9ebde; --k3:#c8cdb9; --tip1:#fbfbf4; --tip2:#d9dccb;
+    --accent:#f2f4ea; --accent2:#d8574a; --panel:#1f2724; --panelline:#3a4743; --dim:#a3b4ac; --text:#e2ebe6; }
+</style>
+</head>
+<body>
+<h1>C案（ハイブリッド）— 仕上げ3種</h1>
+<p class="sub">レイアウトは共通です。違うのは色と素材感だけ。「仕上げ（スキン）を設定で切り替え可能にする」こともできます。<br>
+下段グラフ：オレンジや青の実線が<b>仮想/録音時</b>の差分特性、点線は A/B 比較用の保存スロット。I/O は左右の欄外。</p>
+
+<template id="body">
+  <div class="io">IN<div class="gk" style="--r:-30deg"></div><div class="db">−3.0</div><div class="vu" style="--h:66%"><i></i><b></b><u></u></div><div class="db">0VU=−18</div></div>
+  <div class="main">
+    <div class="guard">
+      <span class="screw" style="left:12px;bottom:12px"></span><span class="screw" style="right:60px;top:12px"></span>
+      <span class="screw" style="right:14px;bottom:12px"></span><span class="screw" style="left:46%;bottom:10px"></span>
+      <div class="brand">POT LAB</div>
+      <div class="sel"><div class="slot"></div><div class="marks"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span></div><span>POSITION</span></div>
+      <div class="k"><div class="knob" style="--r:95deg"><span class="num">7.5</span></div><label>VOLUME</label></div>
+      <div class="k"><div class="knob" style="--r:20deg"><span class="num">5.2</span></div><label>TONE 1</label></div>
+      <div class="k"><div class="knob" style="--r:135deg"><span class="num">10</span></div><label>TONE 2</label></div>
+    </div>
+    <div class="bottom">
+      <div class="panel">
+        <div class="ab"><span class="on">A</span><span>B</span><span>A→B</span></div>
+        <div class="legend"><b>—</b> 仮想 / 録音時　- - B</div>
+        <svg width="100%" height="100%" viewBox="0 0 540 140" preserveAspectRatio="none">
+          <g stroke="var(--panelline)"><path d="M30 40 h510 M30 70 h510 M30 100 h510"/><path d="M150 20 v100 M290 20 v100 M430 20 v100"/></g>
+          <path d="M30 40 C 210 40, 300 41, 350 50 S 450 100, 540 122" stroke="var(--accent2)" stroke-width="2" fill="none"/>
+          <path d="M30 40 C 230 40, 340 38, 400 36 S 480 64, 540 84" stroke="var(--dim)" stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>
+          <text x="4" y="43">0dB</text><text x="0" y="103">-12</text>
+          <text x="140" y="134">100</text><text x="282" y="134">1k</text><text x="420" y="134">10k</text>
+        </svg>
+      </div>
+      <div class="panel">
+        <div class="tabs"><span class="on">Wiring</span><span>Parts</span><span>Recording</span><span>Adv</span></div>
+        <div class="rows">
+          <div class="row">Tone wiring<em>Vintage</em></div>
+          <div class="row">Treble bleed<em>1nF ‖ 150k</em></div>
+          <div class="row">Vol pot<em>250k · A</em></div>
+          <div class="row">Tone pot<em>250k · A</em></div>
+          <div class="row">Cable<em>3.0 m</em></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="io">OUT<div class="gk" style="--r:0deg"></div><div class="db">0.0</div><div class="vu" style="--h:58%"><i></i><b></b><u></u></div><div class="db">pk −9.4</div></div>
+</template>
+
+<div class="opt"><h2>1. ヴィンテージ（クリーム × ブラウン）</h2><p>アンバー系アクセント。温かみ、王道。</p><div class="plug vintage" data-fill></div></div>
+<div class="opt"><h2>2. モダン（ブラック × シアン）</h2><p>暗いスタジオで見やすい。DAW になじむ。</p><div class="plug modern" data-fill></div></div>
+<div class="opt"><h2>3. ミント（ミントガード × レッド）</h2><p>個性的。ポップで遊び心。</p><div class="plug mint" data-fill></div></div>
+
+<script>
+  const t = document.getElementById('body');
+  document.querySelectorAll('[data-fill]').forEach(el => el.appendChild(t.content.cloneNode(true)));
+</script>
+</body>
+</html>

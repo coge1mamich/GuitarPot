@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>C案 — ジュニア風</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:#121315; color:#e8e6e1;
+         font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { color:#9a978f; font-size:14px; margin:0 0 28px; line-height:1.6; max-width:900px; }
+  .opt { margin-bottom:46px; }
+  .opt h2 { font-size:17px; margin:0 0 4px; }
+  .opt p { color:#9a978f; font-size:13px; margin:0 0 12px; }
+
+  .plug { width:900px; height:440px; display:flex; border-radius:10px; overflow:hidden;
+          box-shadow:0 12px 44px rgba(0,0,0,.55); background:var(--body); position:relative; }
+  /* wood grain overlay over whole chassis */
+  .plug::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:var(--grain,.35);
+    background:
+      repeating-linear-gradient(92deg, transparent 0 7px, rgba(60,25,5,.10) 7px 8px, transparent 8px 19px),
+      repeating-linear-gradient(88deg, transparent 0 23px, rgba(60,25,5,.08) 23px 25px, transparent 25px 41px); }
+  .plug > * { position:relative; z-index:1; }
+
+  .io { width:72px; background:rgba(15,8,3,.72); display:flex; flex-direction:column; align-items:center;
+        padding:16px 0; gap:10px; color:#d9c7a4; font-size:10px; letter-spacing:.14em; }
+  .io .db { font-family:ui-monospace,Menlo,monospace; font-size:10px; letter-spacing:0; }
+  .vu { width:14px; flex:1; background:#050505; border-radius:3px; position:relative; overflow:hidden; }
+  .vu i { position:absolute; left:2px; right:2px; bottom:2px; height:var(--h,60%);
+          background:linear-gradient(to top,#46b464 0%,#46b464 72%,#e3c247 86%,#dc4a2c 100%); border-radius:2px; }
+  .vu b { position:absolute; left:0; right:0; bottom:72%; height:1px; background:#ffffffaa; }
+  .gk { width:36px; height:36px; border-radius:50%; position:relative;
+        background:radial-gradient(circle at 38% 32%,#3b3430,#0d0b0a); box-shadow:0 2px 4px #000a; }
+  .gk::after { content:""; position:absolute; left:50%; top:4px; width:2px; height:10px; margin-left:-1px;
+               background:#e8d9b5; transform-origin:50% 14px; transform:rotate(var(--r,0deg)); }
+
+  .main { flex:1; display:grid; grid-template-rows: 1fr 170px; }
+  /* black beveled pickguard */
+  .guard { margin:14px 14px 0; border-radius:18px 90px 18px 18px; position:relative;
+           background:linear-gradient(160deg,#1d1b1a,#0b0a0a);
+           box-shadow: inset 0 0 0 3px #3a3633, inset 0 0 0 4px #000, 0 6px 16px #0008;
+           display:flex; align-items:center; justify-content:space-around; padding:0 40px; }
+  .guard .screw { position:absolute; width:9px; height:9px; border-radius:50%;
+                  background:radial-gradient(circle at 40% 35%,#f4f0e6,#8a857b); }
+  .guard .screw::after { content:""; position:absolute; left:1px; right:1px; top:4px; height:1px; background:#444; }
+  .brand { position:absolute; left:24px; top:16px; font-family:Georgia,"Times New Roman",serif; font-style:italic;
+           font-size:15px; color:#e9d9b0; letter-spacing:.04em; }
+  .sel { display:flex; flex-direction:column; align-items:center; gap:8px; color:#c9b994; font-size:10px; letter-spacing:.12em; }
+  .slot { width:150px; height:12px; border-radius:6px; background:#000; position:relative; box-shadow:inset 0 1px 2px #000, 0 0 0 1px #3a3633; }
+  .slot::after { content:""; position:absolute; left:calc(50% - 11px); top:-10px; width:22px; height:32px; border-radius:9px;
+                 background:linear-gradient(#f3e8cc,#cdb98a); box-shadow:0 2px 5px #000a; }
+  .marks { width:150px; display:flex; justify-content:space-between; }
+  .marks span.on { color:var(--accent); font-weight:700; }
+  .k { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  /* barrel / bell style knob: dark with knurled skirt and cream numbers */
+  .knob { width:82px; height:82px; border-radius:50%; position:relative;
+          background:
+            repeating-conic-gradient(from 0deg, #2a2523 0 4deg, #120f0e 4deg 8deg);
+          box-shadow:0 5px 10px #000b; }
+  .knob::before { content:""; position:absolute; inset:12px; border-radius:50%;
+                  background:radial-gradient(circle at 38% 30%,#4a403b,#1a1615 65%,#0c0a09);
+                  box-shadow:0 2px 3px #0008, inset 0 1px 1px #ffffff22; }
+  .knob::after { content:""; position:absolute; left:50%; top:3px; width:3px; height:10px; margin-left:-1.5px;
+                 background:var(--accent); border-radius:2px; transform-origin:50% 38px; transform:rotate(var(--r)); }
+  .knob .num { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+               font-size:16px; color:#efe2c0; z-index:2; font-family:Georgia,serif; }
+  .k label { font-size:10px; letter-spacing:.2em; color:#c9b994; }
+
+  .bottom { display:grid; grid-template-columns: 1fr 290px; gap:14px; padding:14px; }
+  .panel { background:rgba(12,7,3,.88); border-radius:8px; overflow:hidden; position:relative; border:1px solid #3c2a1a; }
+  .panel svg text { font-family:ui-monospace,Menlo,monospace; font-size:9px; fill:#a8916c; }
+  .legend { position:absolute; right:10px; top:6px; font-size:10px; color:#a8916c; }
+  .legend b { color:var(--accent); font-weight:400; }
+  .tabs { display:flex; font-size:11px; border-bottom:1px solid #3c2a1a; }
+  .tabs span { padding:7px 10px; color:#a8916c; } .tabs span.on { color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); }
+  .rows { padding:6px 12px; font-size:11px; }
+  .row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #3c2a1a; color:#e8dcc4; }
+  .row em { font-style:normal; color:var(--accent); }
+  .ab { position:absolute; left:10px; top:6px; font-size:10px; display:flex; gap:4px; }
+  .ab span { padding:2px 6px; border:1px solid #3c2a1a; border-radius:3px; color:#a8916c; }
+  .ab span.on { background:var(--accent); color:#111; border-color:var(--accent); }
+
+  /* finishes */
+  .tvy   { --body: linear-gradient(170deg,#e9cf7c 0%,#d9b85d 45%,#c9a34b 100%); --accent:#f0c35a; --grain:.45; }
+  .burst { --body: radial-gradient(ellipse 70% 85% at 50% 45%, #e0a443 0%, #b8651f 38%, #5a260c 70%, #1f0c04 100%); --accent:#f2b84b; --grain:.4; }
+  .cherry{ --body: linear-gradient(170deg,#9b2a1e 0%,#7a1c13 50%,#4e0f09 100%); --accent:#f4c66b; --grain:.3; }
+</style>
+</head>
+<body>
+<h1>C案 — ジュニア風の仕上げ</h1>
+<p class="sub">要素：マホガニーの木目＋塗装、黒いベベル付きピックガード、ナール（ギザギザ）付きの黒いバレル型ノブにクリームの数字。<br>
+ボディの輪郭やヘッド形状・ロゴは再現しません（配布時の商標リスク回避）。色・素材感で「ジュニアっぽさ」を出しています。</p>
+
+<template id="body">
+  <div class="io">IN<div class="gk" style="--r:-30deg"></div><div class="db">−3.0</div><div class="vu" style="--h:66%"><i></i><b></b></div><div class="db">0VU=−18</div></div>
+  <div class="main">
+    <div class="guard">
+      <span class="screw" style="left:14px;bottom:14px"></span><span class="screw" style="right:70px;top:14px"></span>
+      <span class="screw" style="right:16px;bottom:14px"></span><span class="screw" style="left:46%;bottom:12px"></span>
+      <div class="brand">Pot Lab</div>
+      <div class="sel"><div class="slot"></div><div class="marks"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span></div><span>POSITION</span></div>
+      <div class="k"><div class="knob" style="--r:95deg"><span class="num">7.5</span></div><label>VOLUME</label></div>
+      <div class="k"><div class="knob" style="--r:20deg"><span class="num">5.2</span></div><label>TONE 1</label></div>
+      <div class="k"><div class="knob" style="--r:135deg"><span class="num">10</span></div><label>TONE 2</label></div>
+    </div>
+    <div class="bottom">
+      <div class="panel">
+        <div class="ab"><span class="on">A</span><span>B</span><span>A→B</span></div>
+        <div class="legend"><b>—</b> 仮想 / 録音時　- - B</div>
+        <svg width="100%" height="100%" viewBox="0 0 540 140" preserveAspectRatio="none">
+          <g stroke="#3c2a1a"><path d="M30 40 h510 M30 70 h510 M30 100 h510"/><path d="M150 20 v100 M290 20 v100 M430 20 v100"/></g>
+          <path d="M30 40 C 210 40, 300 41, 350 50 S 450 100, 540 122" stroke="var(--accent)" stroke-width="2" fill="none"/>
+          <path d="M30 40 C 230 40, 340 38, 400 36 S 480 64, 540 84" stroke="#a8916c" stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>
+          <text x="4" y="43">0dB</text><text x="0" y="103">-12</text>
+          <text x="140" y="134">100</text><text x="282" y="134">1k</text><text x="420" y="134">10k</text>
+        </svg>
+      </div>
+      <div class="panel">
+        <div class="tabs"><span class="on">Wiring</span><span>Parts</span><span>Recording</span><span>Adv</span></div>
+        <div class="rows">
+          <div class="row">Tone wiring<em>Vintage</em></div>
+          <div class="row">Treble bleed<em>1nF ‖ 150k</em></div>
+          <div class="row">Vol pot<em>250k · A</em></div>
+          <div class="row">Tone pot<em>250k · A</em></div>
+          <div class="row">Cable<em>3.0 m</em></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="io">OUT<div class="gk" style="--r:0deg"></div><div class="db">0.0</div><div class="vu" style="--h:58%"><i></i><b></b></div><div class="db">pk −9.4</div></div>
+</template>
+
+<div class="opt"><h2>J1. TVイエロー（ライムド・マホガニー）</h2><p>木目が透ける明るい黄色。ジュニア／スペシャル系の象徴的な色。</p><div class="plug tvy" data-fill></div></div>
+<div class="opt"><h2>J2. ヴィンテージ・サンバースト</h2><p>中央アンバー → 外周ダークブラウン。50年代ジュニアの定番。</p><div class="plug burst" data-fill></div></div>
+<div class="opt"><h2>J3. チェリー</h2><p>透けるチェリーレッド。60年代以降のダブルカット期の雰囲気。</p><div class="plug cherry" data-fill></div></div>
+
+<script>
+  const t = document.getElementById('body');
+  document.querySelectorAll('[data-fill]').forEach(el => el.appendChild(t.content.cloneNode(true)));
+</script>
+</body>
+</html>
