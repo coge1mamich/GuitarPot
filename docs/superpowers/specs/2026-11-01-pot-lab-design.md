@@ -51,7 +51,7 @@ H_virt / H_rec = [Z_Lv · G_v · (N_s + Z_Lr · D_s)] / [Z_Lr · G_r · (N_s + Z
 ```
 
 起電力 `E` とピックアップの分母 `D_s` の一部が消えるため、ピックアップ値の誤差が結果に効きにくい。
-（正確な式は SymPy による導出で確定し、生成コードとして持つ。上式は構造を示すもの。）
+（実装では各インピーダンスを s の有理式（分子・分母多項式）として実行時に合成し、この形で比を作る。）
 
 ## 3. 回路モデル
 
@@ -77,8 +77,8 @@ H_virt / H_rec = [Z_Lv · G_v · (N_s + Z_Lr · D_s)] / [Z_Lr · G_r · (N_s + Z
 | 負荷（ノード W） | `C_cable = 長さ[m] × 100pF/m` と `R_in` の並列 |
 
 - ポットの端点で抵抗 0 になって数値が破綻しないよう、`R_top`, `R_bot`, `Rt·τ` には残留抵抗 1Ω を加える。
-- 使わない要素は値を 0 または ∞ にして無効化し、トポロジー（接続構造）は 1 つの式で扱う。
-  ∞ 扱いは記号導出時に極限を取った別式を生成する（大きな抵抗値での近似はしない）。
+- 使わない要素（無効なトーン回路、トレブルブリード「なし」など）は回路に接続しない。
+  有理式を実行時に組み立てるので、近似値（大きな抵抗）での無効化はしない。
 
 ### 3.2 ポジションとトーン接続
 
@@ -121,10 +121,10 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 ### 4.1 方式
 伝達関数の解析解 → IIR（バイクアッド直列）。
 
-1. `tools/derive/` の SymPy スクリプトが、トポロジーの組み合わせごとに `H_virt/H_rec` の分子・分母多項式係数を
-   部品値の関数として C++ ヘッダに生成する（`circuit/generated/`）。生成物はリポジトリにコミットする。
-2. 実行時: 部品値 → 多項式係数（s 領域）→ 周波数正規化 → 根を求める
-   （Durand–Kerner 法。前回の根を初期値にするので数回の反復で収束）。
+1. 実行時に、各部品のインピーダンスを周波数正規化した s（s/ω0, ω0 = 2π·1kHz）の有理式として表し、
+   直列・並列の合成で `H_virt/H_rec` を構成する 4 つの有理式（2.1 の各因子）を作る。コード生成は使わない。
+2. 各因子の分子・分母多項式の根を求める
+   （Aberth–Ehrlich 法。前回の根を初期値にするので数回の反復で収束）。仮想と録音時で一致する極・零点は相殺する。
 3. 極・零点を 2 次セクションにペアリングし、**セクションごとに固有周波数でプリワープした双一次変換**で z 領域へ。
 4. 精度目標（10kHz まで ±0.5dB）を満たさない場合は、内部 2 倍オーバーサンプリングに切り替える（実装前の検証で判断）。
 
@@ -132,7 +132,9 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 - 連続パラメータ（Volume, Tone1, Tone2, 値スライダー類）: 値を約 30ms でスムージングし、
   **32 サンプルごとに係数を再計算**する。各係数セットは安定なので、TDF-II バイクアッドで逐次更新する。
 - 接続が変わる離散パラメータ（Position, 配線, ポット値, 種類の切り替え, A/B 切り替え）:
-  新旧 2 つのフィルタを並列に回し、約 20ms で等パワークロスフェードする。
+  新旧 2 つのフィルタを並列に回し、約 20ms で**線形（等ゲイン）**クロスフェードする。
+  （新旧の出力は同じ入力から作られ強く相関するため、等パワーだと途中で最大 +3dB 膨らむ。）
+- 連続パラメータの変化でも、相殺される極・零点の数などフィルタの構造が変わった場合は、同じクロスフェードで切り替える。
 - Input / Output Gain: 約 20ms のスムージング付き乗算。
 
 ### 4.3 リアルタイム安全性
@@ -173,7 +175,7 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 | `tonePotTaper` | Tone Taper | A / B | A |
 | `tone1CapValue` / `tone2CapValue` | Cap | 0.1 / 0.068 / 0.047 / 0.033 / 0.022 / 0.015 / 0.01 µF | 0.047 |
 | `tone1CapType` / `tone2CapType` | Cap Type | Ceramic / Polyester / Polypropylene / Paper in Oil | Ceramic |
-| `tone1CapDev` / `tone2CapDev` | Cap Deviation | 種類ごとの ±範囲（%） | 0% |
+| `tone1CapDev` / `tone2CapDev` | Cap Deviation | −1〜+1（× 種類ごとの範囲。表示は %） | 0 |
 | `tbType` | Treble Bleed | None / Cap / Cap∥R / Cap+R | None |
 | `tbCap` | TB Cap | 470pF〜2.2nF | 1nF |
 | `tbRes` | TB Res | 100k〜330k | 150k |
@@ -188,7 +190,8 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 | `recCableLen` | Rec Cable | 0.5〜10m | 3m |
 | `recInputZ` | Interface Input Z | 500k / 1M / 2.2M / Custom（100k〜10M） | 1M |
 
-録音時のノブ位置は Volume = 10, Tone = 10 固定。
+録音時のノブ位置は Volume = 10, Tone = 10 固定。録音時の配線は Vintage・トレブルブリードなし・
+トーンコンデンサーは Ceramic（個体差 0）として扱う（Volume 10 では TB は短絡され影響しない）。
 
 ### 5.5 Advanced（A/B 対象外。オートメーション不可）
 フロント / センター / リアそれぞれの `L`（1〜10H）, `R`（2k〜20kΩ）, `Cp`（50〜500pF）。初期値は 3.5 の表。
@@ -236,9 +239,9 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 plugin/   PluginProcessor（APVTS, 状態保存, A/B 管理）, PluginEditor + UI コンポーネント
 dsp/      ToneStackProcessor（スムージング, 係数再計算, バイクアッド直列, クロスフェード）, GainStage, LevelMeter
 circuit/  JUCE 非依存の純 C++
-          PickupModel, WiringConfig, Topology, TransferFunction（generated/ を使用）,
-          Discretizer（根探索, ペアリング, プリワープ BLT）, FrequencyResponse（UI 用評価）
-tools/    derive/（SymPy 導出 → C++ 生成）, spice/（ngspice ネットリスト, 比較スクリプト）
+          Poly / Rational（s の有理式）, Parts（カーブ, ESR）, Settings / ParamMapping,
+          Network（トポロジーと因子の構成, UI 用評価）, RootFinder, Discretizer（ペアリング, プリワープ BLT）
+tools/    spice/（ngspice ネットリスト生成, 正解 CSV 生成）, snapshot/（GUI を PNG に書き出す確認用ツール）
 tests/    Catch2（circuit/, dsp/）
 docs/     設計書, モックアップ
 ```
