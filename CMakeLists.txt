@@ -31,6 +31,7 @@ if(POTLAB_BUILD_PLUGIN)
         GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
     add_subdirectory(plugin)
+    add_subdirectory(tools/snapshot)
 endif()
 
 if(POTLAB_BUILD_TESTS)
