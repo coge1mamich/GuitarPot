@@ -1,4 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
+
+# macOS: universal binary, macOS 11+ (must be set before project()).
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+
 project(PotLab VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -16,14 +21,20 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp/CMakeLists.txt")
     add_subdirectory(dsp)
 endif()
 
-# plugin/ arrives in a later task
-if(POTLAB_BUILD_PLUGIN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/plugin/CMakeLists.txt")
+include(FetchContent)
+
+if(POTLAB_BUILD_PLUGIN)
+    FetchContent_Declare(
+        JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.4
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(JUCE)
     add_subdirectory(plugin)
 endif()
 
 if(POTLAB_BUILD_TESTS)
     enable_testing()
-    include(FetchContent)
     FetchContent_Declare(
         Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git

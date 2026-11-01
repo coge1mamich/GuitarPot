@@ -1,0 +1,178 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <vector>
+
+#include "plugin/Parameters.h"
+#include "plugin/PluginProcessor.h"
+#include "tests/dsp/SignalHelpers.h"
+
+using Catch::Approx;
+using potlab::PotLabProcessor;
+namespace ids = potlab::ids;
+
+namespace {
+
+float plainValue(PotLabProcessor& p, const char* id) {
+    return p.apvts.getRawParameterValue(id)->load();
+}
+
+void setPlain(PotLabProcessor& p, const char* id, float plain) {
+    auto* param = p.apvts.getParameter(id);
+    REQUIRE(param != nullptr);
+    param->setValueNotifyingHost(param->convertTo0to1(plain));
+}
+
+}  // namespace
+
+TEST_CASE("all spec parameter IDs exist with defaults") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    for (const char* id : potlab::kAllParamIds) {
+        INFO(id);
+        CHECK(p.apvts.getParameter(id) != nullptr);
+    }
+    for (const char* id : potlab::kAbParamIds) {
+        INFO(id);
+        CHECK(p.apvts.getParameter(id) != nullptr);
+    }
+    CHECK(plainValue(p, ids::volume) == Approx(10.0f));
+    CHECK(plainValue(p, ids::position) == Approx(3.0f));
+    CHECK(plainValue(p, ids::tone1CapValue) == Approx(2.0f));
+    CHECK(plainValue(p, ids::recInputZ) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tbCap) == Approx(1e-9f));
+    CHECK(plainValue(p, ids::recInputZCustom) == Approx(1e6f));
+    CHECK(plainValue(p, ids::puRearL) == Approx(2.6f));
+    CHECK(plainValue(p, ids::puRearR) == Approx(6400.0f));
+    CHECK(plainValue(p, ids::puFrontCp) == Approx(110e-12f));
+}
+
+TEST_CASE("parameter values map onto the circuit params") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    auto get = [&p](const char* id) { return plainValue(p, id); };
+
+    const auto def = potlab::makeUserParams(get);
+    CHECK(def.volume == Approx(10.0f));
+    CHECK(def.position == 3);
+    CHECK(def.cap1Value == 2);
+    CHECK(def.tbCap == Approx(1e-9f));
+    const auto defRec = potlab::makeRecordingParams(get);
+    CHECK(defRec.recInputZ == 1);
+    CHECK(defRec.pickups[2].L == Approx(2.6));
+
+    setPlain(p, ids::position, 5.0f);
+    setPlain(p, ids::tone2CapType, 3.0f);
+    setPlain(p, ids::tbType, 2.0f);
+    setPlain(p, ids::recTonePot, 2.0f);
+    setPlain(p, ids::puMiddleR, 9000.0f);
+    const auto u = potlab::makeUserParams(get);
+    CHECK(u.position == 5);
+    CHECK(u.cap2Type == 3);
+    CHECK(u.tbType == 2);
+    const auto r = potlab::makeRecordingParams(get);
+    CHECK(r.recTonePot == 2);
+    CHECK(r.pickups[1].R == Approx(9000.0).epsilon(1e-4));
+}
+
+TEST_CASE("cap deviation text uses the selected type's range") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    auto* dev = p.apvts.getParameter(ids::tone1CapDev);
+    REQUIRE(dev != nullptr);
+    CHECK(dev->getText(dev->convertTo0to1(0.5f), 16) == "+10%");    // Ceramic ±20%
+    setPlain(p, ids::tone1CapType, 2.0f);                            // Polypropylene ±5%
+    CHECK(dev->getText(dev->convertTo0to1(-1.0f), 16) == "-5%");
+}
+
+TEST_CASE("bus layouts") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    auto layout = [](juce::AudioChannelSet in, juce::AudioChannelSet out) {
+        juce::AudioProcessor::BusesLayout l;
+        l.inputBuses.add(in);
+        l.outputBuses.add(out);
+        return l;
+    };
+    CHECK(p.checkBusesLayoutSupported(layout(juce::AudioChannelSet::mono(), juce::AudioChannelSet::mono())));
+    CHECK(p.checkBusesLayoutSupported(layout(juce::AudioChannelSet::stereo(), juce::AudioChannelSet::stereo())));
+    CHECK_FALSE(p.checkBusesLayoutSupported(layout(juce::AudioChannelSet::mono(), juce::AudioChannelSet::stereo())));
+    CHECK_FALSE(p.checkBusesLayoutSupported(layout(juce::AudioChannelSet::create5point1(),
+                                                   juce::AudioChannelSet::create5point1())));
+}
+
+TEST_CASE("default plugin is an identity") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    p.prepareToPlay(48000.0, 512);
+    juce::MidiBuffer midi;
+    float worst = 0.0f;
+    for (int b = 0; b < 10; ++b) {
+        juce::AudioBuffer<float> buf(2, 512);
+        std::vector<std::vector<float>> in;
+        for (int c = 0; c < 2; ++c) {
+            in.push_back(potlab::test::noise(0.5f, 512, static_cast<std::uint32_t>(100 + 2 * b + c)));
+            buf.copyFrom(c, 0, in.back().data(), 512);
+        }
+        p.processBlock(buf, midi);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 512; ++i)
+                worst = std::fmax(worst, std::fabs(buf.getSample(c, i) - in[static_cast<std::size_t>(c)][static_cast<std::size_t>(i)]));
+    }
+    CHECK(worst < 1e-5f);
+    CHECK(p.inMeter.getRmsDbfs() > -20.0f);
+    CHECK(p.outMeter.getRmsDbfs() > -20.0f);
+}
+
+TEST_CASE("state round-trip") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    juce::MemoryBlock state;
+    {
+        PotLabProcessor p;
+        setPlain(p, ids::volume, 4.2f);
+        setPlain(p, ids::tbType, 2.0f);
+        setPlain(p, ids::puRearL, 3.1f);
+        p.getStateInformation(state);
+    }
+    PotLabProcessor q;
+    q.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    CHECK(plainValue(q, ids::volume) == Approx(4.2f));
+    CHECK(plainValue(q, ids::tbType) == Approx(2.0f));
+    CHECK(plainValue(q, ids::puRearL) == Approx(3.1f));
+}
+
+TEST_CASE("recording params are not automatable") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    CHECK_FALSE(p.apvts.getParameter(ids::recVolPot)->isAutomatable());
+    CHECK_FALSE(p.apvts.getParameter(ids::recInputZCustom)->isAutomatable());
+    CHECK_FALSE(p.apvts.getParameter(ids::puFrontL)->isAutomatable());
+    CHECK(p.apvts.getParameter(ids::volume)->isAutomatable());
+    CHECK(p.apvts.getParameter(ids::tbType)->isAutomatable());
+}
+
+TEST_CASE("resetPickupParams restores the defaults") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    setPlain(p, ids::puRearL, 7.0f);
+    setPlain(p, ids::puFrontCp, 300e-12f);
+    potlab::resetPickupParams(p.apvts);
+    CHECK(plainValue(p, ids::puRearL) == Approx(2.6f));
+    CHECK(plainValue(p, ids::puFrontCp) == Approx(110e-12f));
+}
+
+TEST_CASE("processor reads the parameters on the audio thread") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    setPlain(p, ids::volume, 0.0f);
+    setPlain(p, ids::outGain, 6.0f);
+    p.prepareToPlay(48000.0, 512);
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> buf(2, 512);
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < 512; ++i) buf.setSample(c, i, 0.5f);
+    p.processBlock(buf, midi);
+    CHECK(std::fabs(buf.getSample(0, 511)) < 1e-3f);   // volume 0: (near) silence
+    CHECK(p.outMeter.getRmsDbfs() < -60.0f);
+}

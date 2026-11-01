@@ -1,0 +1,67 @@
+#pragma once
+
+// Pot Lab audio processor: inGain -> inMeter -> toneStack -> outGain -> outMeter.
+
+#include <array>
+#include <atomic>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "dsp/GainStage.h"
+#include "dsp/LevelMeter.h"
+#include "dsp/ToneStackProcessor.h"
+#include "plugin/Parameters.h"
+
+namespace potlab {
+
+class PotLabProcessor : public juce::AudioProcessor {
+public:
+    PotLabProcessor();
+    ~PotLabProcessor() override = default;
+
+    juce::AudioProcessorValueTreeState apvts;
+    dsp::LevelMeter inMeter, outMeter;
+
+    // The next processBlock applies the current parameters via a crossfade (A/B switch).
+    void requestCrossfade();
+
+    void prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported(const BusesLayout&) const override;
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.05; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+
+    void getStateInformation(juce::MemoryBlock& destData) override;
+    void setStateInformation(const void* data, int sizeInBytes) override;
+
+private:
+    // Raw-value pointers cached once, looked up by ID pointer identity (no string compares).
+    float plain(const char* id) const;
+
+    std::array<std::atomic<float>*, kAllParamIds.size()> values_ {};
+    std::atomic<float>* inGain_ = nullptr;
+    std::atomic<float>* outGain_ = nullptr;
+
+    dsp::GainStage inGainStage_, outGainStage_;
+    dsp::ToneStackProcessor toneStack_;
+    std::atomic<bool> crossfadeRequested_ { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabProcessor)
+};
+
+}  // namespace potlab

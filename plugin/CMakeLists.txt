@@ -1,0 +1,41 @@
+if(APPLE)
+    set(POTLAB_COPY_AFTER_BUILD TRUE)
+else()
+    set(POTLAB_COPY_AFTER_BUILD FALSE)
+endif()
+
+juce_add_plugin(PotLab
+    PRODUCT_NAME "Pot Lab"
+    COMPANY_NAME "PotLab"
+    PLUGIN_MANUFACTURER_CODE Syko
+    PLUGIN_CODE Ptlb
+    FORMATS VST3 AU Standalone
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    VST3_CATEGORIES Fx
+    AU_MAIN_TYPE kAudioUnitType_Effect
+    COPY_PLUGIN_AFTER_BUILD ${POTLAB_COPY_AFTER_BUILD})
+
+target_sources(PotLab PRIVATE
+    Parameters.cpp
+    PluginProcessor.cpp
+    PluginEditor.cpp)
+
+target_compile_definitions(PotLab PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+# Project warning level on our own sources only (the JUCE module sources compile into this target too).
+set_source_files_properties(Parameters.cpp PluginProcessor.cpp PluginEditor.cpp
+    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+
+target_link_libraries(PotLab
+    PRIVATE
+        potlab_dsp
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags)

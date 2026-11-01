@@ -1,0 +1,118 @@
+#pragma once
+
+// Plugin parameters (spec 5.1 - 5.5): IDs, the APVTS layout, and the mapping
+// from plain parameter values to the circuit's UserParams / RecordingParams.
+
+#include <array>
+#include <cmath>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "circuit/Settings.h"
+
+namespace potlab {
+
+namespace ids {
+// Arrays rather than `const char*`: an inline array variable has a single address
+// program-wide, so IDs can be matched by pointer identity on the audio thread.
+// 5.1 I/O
+inline constexpr char inGain[] = "inGain";
+inline constexpr char outGain[] = "outGain";
+// 5.2 Main
+inline constexpr char volume[] = "volume";
+inline constexpr char tone1[] = "tone1";
+inline constexpr char tone2[] = "tone2";
+inline constexpr char position[] = "position";
+// 5.3 Wiring / Parts
+inline constexpr char toneWiring[] = "toneWiring";
+inline constexpr char volPotValue[] = "volPotValue";
+inline constexpr char volPotTaper[] = "volPotTaper";
+inline constexpr char tonePotValue[] = "tonePotValue";
+inline constexpr char tonePotTaper[] = "tonePotTaper";
+inline constexpr char tone1CapValue[] = "tone1CapValue";
+inline constexpr char tone2CapValue[] = "tone2CapValue";
+inline constexpr char tone1CapType[] = "tone1CapType";
+inline constexpr char tone2CapType[] = "tone2CapType";
+inline constexpr char tone1CapDev[] = "tone1CapDev";
+inline constexpr char tone2CapDev[] = "tone2CapDev";
+inline constexpr char tbType[] = "tbType";
+inline constexpr char tbCap[] = "tbCap";
+inline constexpr char tbRes[] = "tbRes";
+inline constexpr char cableLen[] = "cableLen";
+// 5.4 Recording
+inline constexpr char recVolPot[] = "recVolPot";
+inline constexpr char recTonePot[] = "recTonePot";
+inline constexpr char recToneCap[] = "recToneCap";
+inline constexpr char recCableLen[] = "recCableLen";
+inline constexpr char recInputZ[] = "recInputZ";
+inline constexpr char recInputZCustom[] = "recInputZCustom";
+// 5.5 Advanced (pickups)
+inline constexpr char puFrontL[] = "puFrontL";
+inline constexpr char puFrontR[] = "puFrontR";
+inline constexpr char puFrontCp[] = "puFrontCp";
+inline constexpr char puMiddleL[] = "puMiddleL";
+inline constexpr char puMiddleR[] = "puMiddleR";
+inline constexpr char puMiddleCp[] = "puMiddleCp";
+inline constexpr char puRearL[] = "puRearL";
+inline constexpr char puRearR[] = "puRearR";
+inline constexpr char puRearCp[] = "puRearCp";
+}  // namespace ids
+
+extern const std::array<const char*, 36> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 19> kAbParamIds;    // spec 5.2 (4) + 5.3 (15)
+
+// [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
+inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
+    { ids::puFrontL, ids::puFrontR, ids::puFrontCp },
+    { ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp },
+    { ids::puRearL, ids::puRearR, ids::puRearCp } }};
+
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+// getPlain(const char* id) -> float returns the plain value (choices: their index).
+template <typename Get>
+circuit::UserParams makeUserParams(Get&& getPlain) {
+    auto i = [&](const char* id) { return static_cast<int>(std::lround(getPlain(id))); };
+    circuit::UserParams u;
+    u.volume = getPlain(ids::volume);
+    u.tone1 = getPlain(ids::tone1);
+    u.tone2 = getPlain(ids::tone2);
+    u.cap1Dev = getPlain(ids::tone1CapDev);
+    u.cap2Dev = getPlain(ids::tone2CapDev);
+    u.tbCap = getPlain(ids::tbCap);
+    u.tbRes = getPlain(ids::tbRes);
+    u.cableLen = getPlain(ids::cableLen);
+    u.position = i(ids::position);
+    u.toneWiring = i(ids::toneWiring);
+    u.volPot = i(ids::volPotValue);
+    u.tonePot = i(ids::tonePotValue);
+    u.volTaper = i(ids::volPotTaper);
+    u.toneTaper = i(ids::tonePotTaper);
+    u.cap1Value = i(ids::tone1CapValue);
+    u.cap2Value = i(ids::tone2CapValue);
+    u.cap1Type = i(ids::tone1CapType);
+    u.cap2Type = i(ids::tone2CapType);
+    u.tbType = i(ids::tbType);
+    return u;
+}
+
+template <typename Get>
+circuit::RecordingParams makeRecordingParams(Get&& getPlain) {
+    auto i = [&](const char* id) { return static_cast<int>(std::lround(getPlain(id))); };
+    circuit::RecordingParams r;
+    r.recVolPot = i(ids::recVolPot);
+    r.recTonePot = i(ids::recTonePot);
+    r.recToneCap = i(ids::recToneCap);
+    r.recCableLen = getPlain(ids::recCableLen);
+    r.recInputZ = i(ids::recInputZ);
+    r.recInputZCustom = getPlain(ids::recInputZCustom);
+    for (std::size_t p = 0; p < r.pickups.size(); ++p)
+        r.pickups[p] = { getPlain(kPickupParamIds[p][0]), getPlain(kPickupParamIds[p][1]),
+                         getPlain(kPickupParamIds[p][2]) };
+    return r;
+}
+
+// Sets every pickup parameter (spec 5.5) back to its spec 3.5 default.
+void resetPickupParams(juce::AudioProcessorValueTreeState&);
+
+}  // namespace potlab
