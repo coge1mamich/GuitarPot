@@ -10,6 +10,8 @@ namespace {
 
 using cd = std::complex<double>;
 constexpr double kTol = 1e-12;
+constexpr double kSnapTol = 1e-6;
+constexpr double kResidualFactor = 16.0 * 2.220446049250313e-16;   // 16 * eps
 constexpr double kPi = 3.14159265358979323846;
 
 // Returns p'(z)/p(z) for the polynomial a[0..m]. For |z| > 1 the reversed
@@ -41,6 +43,36 @@ cd logDerivative(const double* a, int m, cd z, bool& exact) {
         return 0.0;
     }
     return w * (static_cast<double>(m) - w * dq / q);
+}
+
+// True when |p(z)| <= 16 eps sum |a_k| |z|^k, i.e. z is a root to working
+// precision (reached by multiple roots even though the Newton corrections
+// never drop below kTol). For |z| > 1 the reversed polynomial is used, which
+// gives the same ratio without overflow.
+bool residualSmall(const double* a, int m, cd z) {
+    cd p = 0.0;
+    double bound = 0.0;
+    if (std::abs(z) <= 1.0) {
+        const double az = std::abs(z);
+        for (int i = m; i >= 0; --i) {
+            p = p * z + a[i];
+            bound = bound * az + std::fabs(a[i]);
+        }
+    } else {
+        const cd w = 1.0 / z;
+        const double aw = std::abs(w);
+        for (int i = 0; i <= m; ++i) {
+            p = p * w + a[i];
+            bound = bound * aw + std::fabs(a[i]);
+        }
+    }
+    return std::abs(p) <= kResidualFactor * bound;
+}
+
+bool allResidualsSmall(const double* a, int m, const cd* z) {
+    for (int i = 0; i < m; ++i)
+        if (!residualSmall(a, m, z[i])) return false;
+    return true;
 }
 
 }  // namespace
@@ -99,11 +131,12 @@ int findRoots(const Poly& p, cd* roots, bool warmStart, int maxIter) {
             z[i] -= corr;
             if (!(std::abs(corr) < kTol * std::fmax(1.0, std::abs(z[i])))) converged = false;
         }
+        if (!converged) converged = allResidualsSmall(a.data(), m, z);
     }
     if (!converged) return -1;
 
     for (int i = 0; i < m; ++i)
-        if (std::abs(z[i].imag()) <= kTol * std::fmax(1.0, std::abs(z[i])))
+        if (std::abs(z[i].imag()) <= kSnapTol * std::fmax(1.0, std::abs(z[i])))
             z[i] = cd(z[i].real(), 0.0);
     return deg;
 }

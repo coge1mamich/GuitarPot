@@ -148,3 +148,33 @@ TEST_CASE("non-finite warm guesses are replaced") {
     for (double e : { -1.0, -2.0, -3.0 })
         REQUIRE(matchesSomeRoot(found, cd(e, 0.0), 1e-10));
 }
+
+TEST_CASE("double root converges") {
+    const Poly p = linear(1) * linear(1) * linear(2);   // (s+1)^2 (s+2)
+    cd roots[kMaxPolyDegree] {};
+    REQUIRE(findRoots(p, roots, false, kColdIterations) == 3);
+    std::vector<cd> found(roots, roots + 3);
+    REQUIRE(std::count_if(found.begin(), found.end(), [](cd r) { return std::abs(r + 1.0) <= 1e-6; }) == 2);
+    REQUIRE(matchesSomeRoot(found, cd(-2.0, 0.0), 1e-6));
+}
+
+TEST_CASE("triple root converges by residual bound") {
+    const Poly p = linear(1) * linear(1) * linear(1) * linear(2);   // (s+1)^3 (s+2)
+    cd roots[kMaxPolyDegree] {};
+    REQUIRE(findRoots(p, roots, false, kColdIterations) == 4);
+    std::vector<cd> found(roots, roots + 4);
+    REQUIRE(std::count_if(found.begin(), found.end(), [](cd r) { return std::abs(r + 1.0) <= 1e-4; }) == 3);
+    REQUIRE(matchesSomeRoot(found, cd(-2.0, 0.0), 1e-6));
+}
+
+TEST_CASE("near-real double root returns two real roots") {
+    // Squared tone-branch factor as produced by two identical parallel branches.
+    const Poly p = linear(0.224491) * linear(0.224491) * linear(3.72813) * linear(51.8742) * linear(0.185293) *
+                   linear(1.24526);
+    cd roots[kMaxPolyDegree] {};
+    REQUIRE(findRoots(p, roots, false, kColdIterations) == 6);
+    for (int i = 0; i < 6; ++i) REQUIRE(roots[i].imag() == 0.0);
+    std::vector<cd> found(roots, roots + 6);
+    REQUIRE(std::count_if(found.begin(), found.end(),
+                          [](cd r) { return std::abs(r + 0.224491) <= 1e-6; }) == 2);
+}
