@@ -63,12 +63,11 @@ int findRoots(const Poly& p, cd* roots, bool warmStart, int maxIter) {
     for (int i = 0; i <= m; ++i) a[static_cast<std::size_t>(i)] = p.c[static_cast<std::size_t>(i + nz)];
 
     cd* z = roots + nz;
-    if (!warmStart) {
-        const double radius = std::pow(std::abs(a[0] / a[static_cast<std::size_t>(m)]), 1.0 / m);
-        for (int k = 0; k < m; ++k) {
-            const double ang = 2.0 * kPi * k / m + 0.4;
-            z[k] = std::polar(radius, ang);
-        }
+    double radius = std::pow(std::abs(a[0] / a[static_cast<std::size_t>(m)]), 1.0 / m);
+    if (!std::isfinite(radius) || radius == 0.0) radius = 1.0;
+    for (int k = 0; k < m; ++k) {
+        const bool usable = warmStart && std::isfinite(z[k].real()) && std::isfinite(z[k].imag());
+        if (!usable) z[k] = std::polar(radius, 2.0 * kPi * k / m + 0.4);
     }
 
     bool converged = false;
@@ -77,7 +76,17 @@ int findRoots(const Poly& p, cd* roots, bool warmStart, int maxIter) {
         for (int i = 0; i < m; ++i) {
             bool exact = false;
             const cd pr = logDerivative(a.data(), m, z[i], exact);
-            if (exact) continue;
+            if (exact) {
+                // An exact hit is final only if no other guess shares it;
+                // otherwise nudge so the duplicates can separate.
+                bool shared = false;
+                for (int j = 0; j < m && !shared; ++j) shared = (j != i && z[j] == z[i]);
+                if (shared) {
+                    z[i] += 1e-3 * (1.0 + std::abs(z[i]));
+                    converged = false;
+                }
+                continue;
+            }
             cd sum = 0.0;
             for (int j = 0; j < m; ++j) {
                 if (j == i) continue;

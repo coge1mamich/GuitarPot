@@ -125,3 +125,26 @@ TEST_CASE("non-convergence reported") {
     cd roots[kMaxPolyDegree] {};
     REQUIRE(findRoots(p, roots, false, 1) == -1);
 }
+
+TEST_CASE("duplicate warm guesses, including on an exact root") {
+    const Poly p = linear(1) * linear(2) * linear(3);
+    const cd guesses[][3] = { { -2, -2, -2 }, { -1, -1, -3 }, { -5, -5, -5 } };
+    for (const auto& g : guesses) {
+        cd roots[kMaxPolyDegree] { g[0], g[1], g[2] };
+        REQUIRE(findRoots(p, roots, true, kColdIterations) == 3);
+        std::vector<cd> found(roots, roots + 3);
+        for (double e : { -1.0, -2.0, -3.0 })
+            REQUIRE(matchesSomeRoot(found, cd(e, 0.0), 1e-10));
+    }
+}
+
+TEST_CASE("non-finite warm guesses are replaced") {
+    const Poly p = linear(1) * linear(2) * linear(3);
+    const double nan = std::nan("");
+    const double inf = INFINITY;
+    cd roots[kMaxPolyDegree] { cd(nan, 0.0), cd(-2.0, 0.0), cd(0.0, inf) };
+    REQUIRE(findRoots(p, roots, true, kColdIterations) == 3);
+    std::vector<cd> found(roots, roots + 3);
+    for (double e : { -1.0, -2.0, -3.0 })
+        REQUIRE(matchesSomeRoot(found, cd(e, 0.0), 1e-10));
+}
