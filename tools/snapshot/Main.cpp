@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 1.0|2.0] [--tab N] [--set id=plainValue]...
+// potlab_snapshot <out.png> [--scale 1.0|2.0] [--tab N] [--signal] [--set id=plainValue]...
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
     juce::String outPath;
     double scale = 1.0;
     int tab = 0;
+    bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
     for (int i = 1; i < argc; ++i) {
@@ -22,6 +23,8 @@ int main(int argc, char** argv) {
             scale = juce::String(argv[++i]).getDoubleValue();
         } else if (a == "--tab" && i + 1 < argc) {
             tab = juce::String(argv[++i]).getIntValue();
+        } else if (a == "--signal") {
+            signal = true;
         } else if (a == "--set" && i + 1 < argc) {
             const juce::String kv(argv[++i]);
             const int eq = kv.indexOfChar('=');
@@ -59,6 +62,19 @@ int main(int argc, char** argv) {
             p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
         }
         processor.ab.switchTo(potlab::ABState::Slot::A);
+    }
+
+    if (signal) {
+        constexpr double fs = 48000.0;
+        constexpr int n = 48000;   // 1 s: the 300 ms RMS settles
+        processor.prepareToPlay(fs, n);
+        juce::AudioBuffer<float> buf(2, n);
+        const float amp = std::pow(10.0f, -18.0f / 20.0f) * std::sqrt(2.0f);   // sine RMS = -18 dBFS
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i)
+                buf.setSample(c, i, amp * std::sin(juce::MathConstants<float>::twoPi * 1000.0f * static_cast<float>(i) / static_cast<float>(fs)));
+        juce::MidiBuffer midi;
+        processor.processBlock(buf, midi);
     }
 
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());

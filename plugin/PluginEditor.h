@@ -6,6 +6,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/gui/IoStrip.h"
 #include "plugin/gui/PositionSelector.h"
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
@@ -45,6 +46,7 @@ private:
     SliderAttachment volumeAttachment_, tone1Attachment_, tone2Attachment_;
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
+    gui::IoStrip inStrip_, outStrip_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabEditor)
 };

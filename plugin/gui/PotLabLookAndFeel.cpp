@@ -93,8 +93,33 @@ juce::Font PotLabLookAndFeel::sansFont(float height, int style) {
     return juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), height, style));
 }
 
+void PotLabLookAndFeel::drawCompactKnob(juce::Graphics& g, juce::Rectangle<float> area, float proportion,
+                                        float startAngle, float endAngle, juce::Slider& slider) {
+    const float d = juce::jmin(area.getWidth(), area.getHeight());
+    const auto box = juce::Rectangle<float>(d, d).withCentre(area.getCentre());
+    const float k = d / 36.0f;
+    juce::Path disc;
+    disc.addEllipse(box);
+    juce::DropShadow(juce::Colour(0xaa000000), juce::roundToInt(4 * k), { 0, juce::roundToInt(2 * k) }).drawForPath(g, disc);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3b3430), box.getX() + 0.38f * d, box.getY() + 0.32f * d,
+                                           juce::Colour(0xff0d0b0a), box.getX() + 0.38f * d + 0.83f * d,
+                                           box.getY() + 0.32f * d, true));
+    g.fillEllipse(box);
+    const auto centre = box.getCentre();
+    const float angle = startAngle + proportion * (endAngle - startAngle);
+    juce::Path bar;
+    bar.addRoundedRectangle(centre.x - 1.0f * k, box.getY() + 4.0f * k, 2.0f * k, 10.0f * k, 1.0f * k);
+    g.setColour(slider.findColour(juce::Slider::rotarySliderFillColourId));
+    g.fillPath(bar, juce::AffineTransform::rotation(angle, centre.x, centre.y));
+}
+
 void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                                          float proportion, float startAngle, float endAngle, juce::Slider& slider) {
+    if (slider.getProperties().getWithDefault(kCompactProperty, false)) {
+        drawCompactKnob(g, juce::Rectangle<int>(x, y, width, height).toFloat(), proportion, startAngle,
+                        endAngle, slider);
+        return;
+    }
     const auto* knob = dynamic_cast<PotKnob*>(&slider);
     const float captionH = knob != nullptr ? kCaptionHeight : 0.0f;
     const float d = juce::jmin(static_cast<float>(width), static_cast<float>(height) - captionH);

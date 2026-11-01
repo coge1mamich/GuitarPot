@@ -9,6 +9,8 @@ class PotLabLookAndFeel : public juce::LookAndFeel_V4 {
 public:
     PotLabLookAndFeel();
 
+    void drawCompactKnob(juce::Graphics&, juce::Rectangle<float>, float proportion, float startAngle, float endAngle,
+                         juce::Slider&);
     void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float sliderPosProportional,
                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
 
@@ -32,6 +34,9 @@ public:
     static juce::String formatKnobValue(double v);
     static juce::Font serifFont(float height, int style = juce::Font::plain);
     static juce::Font sansFont(float height, int style = juce::Font::plain);
+
+    // Slider property: draw the small I/O-strip gain knob (dark dome and pointer, no readout/caption).
+    static constexpr const char* kCompactProperty = "potlabCompact";
 
     static constexpr float kKnobDiameter = 82.0f;
     static constexpr float kCaptionHeight = 20.0f;   // gap + caption row under the knob

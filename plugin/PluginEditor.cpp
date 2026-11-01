@@ -35,27 +35,6 @@ void paintScrew(juce::Graphics& g, juce::Point<float> centre) {
     g.fillRect(r.getX() + 1.0f, r.getY() + 4.0f, r.getWidth() - 2.0f, 1.0f);
 }
 
-void paintIoStrip(juce::Graphics& g, juce::Rectangle<int> strip, const juce::String& label) {
-    g.setColour(theme::ioStrip);
-    g.fillRect(strip);
-    const auto b = strip.toFloat();
-    g.setColour(theme::ioText);
-    g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.14f));
-    g.drawText(label, strip.withTrimmedTop(16).withHeight(13), juce::Justification::centred, false);
-
-    // Placeholder gain knob.
-    const auto gk = juce::Rectangle<float>(36.0f, 36.0f).withCentre({ b.getCentreX(), 51.0f + 18.0f });
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3b3430), gk.getX() + 13.7f, gk.getY() + 11.5f,
-                                           juce::Colour(0xff0d0b0a), gk.getX() + 13.7f + 30.0f, gk.getY() + 11.5f, true));
-    g.fillEllipse(gk);
-
-    // Empty level well.
-    const auto well = juce::Rectangle<float>(14.0f, b.getHeight() - 108.0f - 34.0f)
-                          .withCentre({ b.getCentreX(), 0.0f }).withY(b.getY() + 108.0f);
-    g.setColour(juce::Colour(0xff050505));
-    g.fillRoundedRectangle(well, 3.0f);
-}
-
 }  // namespace
 
 // The drawing surface and parent of all widgets. Always base-sized (900 x 440); the editor
@@ -78,9 +57,6 @@ struct PotLabEditor::Canvas : public juce::Component {
         g.setGradientFill(body);
         g.fillRect(bounds);
         paintWoodGrain(g, bounds, 0x7157u);
-
-        paintIoStrip(g, kInStrip, "IN");
-        paintIoStrip(g, kOutStrip, "OUT");
 
         // Pickguard.
         const auto guard = kGuardRegion.toFloat();
@@ -133,7 +109,9 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       tone1Attachment_(p.apvts, ids::tone1, tone1_),
       tone2Attachment_(p.apvts, ids::tone2, tone2_),
       graph_(p),
-      tabs_(p.apvts) {
+      tabs_(p.apvts),
+      inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
+      outStrip_("OUT", *p.apvts.getParameter(ids::outGain), p.outMeter) {
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
@@ -144,6 +122,10 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     graph_.setBounds(kGraphRegion);
     canvas_->addAndMakeVisible(tabs_);
     tabs_.setBounds(kTabsRegion);
+    canvas_->addAndMakeVisible(inStrip_);
+    inStrip_.setBounds(kInStrip);
+    canvas_->addAndMakeVisible(outStrip_);
+    outStrip_.setBounds(kOutStrip);
 
     // Guard interior layout: four items, "space-around" with 40 px side padding (mockup).
     const float widths[4] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82, 82 };
@@ -160,7 +142,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
         x += 82.0f + free / 4.0f;
     }
 
-    setResizable(true, true);
+    setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
     setResizeLimits(675, 330, 1800, 880);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(kBaseWidth) / kBaseHeight);
     setSize(kBaseWidth, kBaseHeight);
