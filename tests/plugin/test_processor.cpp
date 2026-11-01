@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "plugin/Parameters.h"
@@ -175,4 +176,26 @@ TEST_CASE("processor reads the parameters on the audio thread") {
     p.processBlock(buf, midi);
     CHECK(std::fabs(buf.getSample(0, 511)) < 1e-3f);   // volume 0: (near) silence
     CHECK(p.outMeter.getRmsDbfs() < -60.0f);
+}
+
+TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    setPlain(p, ids::volume, 7.0f);
+    setPlain(p, ids::tbRes, 123456.0f);
+    const juce::String owned("volume");   // distinct pointer from any literal or ids:: constant
+    CHECK(p.plain("volume") == Approx(7.0f));
+    CHECK(p.plain(owned.toRawUTF8()) == Approx(7.0f));
+    CHECK(p.plain("tbRes") == Approx(123456.0f));
+    const std::string copy = "puRearCp";
+    CHECK(p.plain(copy.c_str()) == Approx(110e-12f));
+}
+
+TEST_CASE("parameter layout is pinned by literal IDs") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    CHECK(p.getParameters().size() == 36);
+    for (const char* id : { "volume", "tbRes", "puRearCp" })
+        CHECK(p.apvts.getRawParameterValue(id) != nullptr);
+    CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(110e-12f));
 }

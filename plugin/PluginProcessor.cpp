@@ -2,6 +2,8 @@
 
 #include "plugin/PluginEditor.h"
 
+#include <string_view>
+
 namespace potlab {
 
 PotLabProcessor::PotLabProcessor()
@@ -19,8 +21,10 @@ PotLabProcessor::PotLabProcessor()
 
 float PotLabProcessor::plain(const char* id) const {
     for (std::size_t i = 0; i < kAllParamIds.size(); ++i)
-        if (kAllParamIds[i] == id) return values_[i]->load(std::memory_order_relaxed);
-    jassertfalse;   // IDs must be passed as potlab::ids constants
+        // Pointer fast path, then content compare: no allocation, no dependence on literal merging.
+        if (kAllParamIds[i] == id || std::string_view(kAllParamIds[i]) == std::string_view(id))
+            return values_[i]->load(std::memory_order_relaxed);
+    jassertfalse;   // unknown parameter ID
     return 0.0f;
 }
 

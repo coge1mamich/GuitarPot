@@ -49,9 +49,11 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
-private:
-    // Raw-value pointers cached once, looked up by ID pointer identity (no string compares).
+    // Audio-thread getter: cached raw-value pointers, matched by ID content (allocation-free).
+    // Public so tests can pin the lookup; IDs may be any NUL-terminated string.
     float plain(const char* id) const;
+
+private:
 
     std::array<std::atomic<float>*, kAllParamIds.size()> values_ {};
     std::atomic<float>* inGain_ = nullptr;
