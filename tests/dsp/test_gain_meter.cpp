@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -59,7 +60,8 @@ TEST_CASE("gain change ramps over 20 ms") {
 TEST_CASE("meter reads -18 dBFS RMS for a -18 dBFS-RMS sine") {
     LevelMeter m;
     m.prepare(48000.0);
-    std::vector<float> x(48000);
+    // 2 s: a pure 300 ms one-pole needs several time constants to settle within 0.1 dB.
+    std::vector<float> x(96000);
     for (size_t i = 0; i < x.size(); ++i)
         x[i] = 0.17783f * static_cast<float>(std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(i) / 48000.0));
     const float* ch[1] = { x.data() };
@@ -115,4 +117,25 @@ TEST_CASE("meter takes the max over channels") {
     for (int i = 0; i < 20; ++i) m.process(ch, 2, 4800);
     CHECK(m.getRmsDbfs() == Approx(-20.0).margin(0.1));
     CHECK(m.getPeakDbfs() == Approx(-20.0).margin(0.1));
+}
+
+TEST_CASE("RMS is a pure one-pole: one time constant reads 63% of steady mean square") {
+    LevelMeter m;
+    m.prepare(48000.0);
+    std::vector<float> x(14400, 0.1f);  // 300 ms of DC at -20 dBFS
+    const float* ch[1] = { x.data() };
+    m.process(ch, 1, 14400);
+    CHECK(m.getRmsDbfs() == Approx(-20.0 + 10.0 * std::log10(1.0 - std::exp(-1.0))).margin(0.2));
+}
+
+TEST_CASE("non-finite input does not poison the meter") {
+    LevelMeter m;
+    m.prepare(48000.0);
+    std::vector<float> x(4800, 0.1f);
+    x[10] = std::numeric_limits<float>::quiet_NaN();
+    x[20] = std::numeric_limits<float>::infinity();
+    const float* ch[1] = { x.data() };
+    for (int i = 0; i < 20; ++i) m.process(ch, 1, 4800);
+    CHECK(std::isfinite(m.getRmsDbfs()));
+    CHECK(m.getRmsDbfs() == Approx(-20.0).margin(0.1));
 }

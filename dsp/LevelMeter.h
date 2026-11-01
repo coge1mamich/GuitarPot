@@ -21,7 +21,6 @@ public:
         fs_ = fs;
         coef_ = std::exp(-1.0 / (0.3 * fs));
         for (double& m : meanSquare_) m = 0.0;
-        warmup_ = 1.0;
         peakDb_ = kFloorDbfs;
         holdRemaining_ = 0.0;
         rmsDbfs_.store(kFloorDbfs, std::memory_order_relaxed);
@@ -37,6 +36,7 @@ public:
             double ms = meanSquare_[c];
             for (int i = 0; i < n; ++i) {
                 const float x = ch[c][i];
+                if (!std::isfinite(x)) continue;  // NaN/Inf must not poison the filter state
                 ms = coef_ * ms + (1.0 - coef_) * static_cast<double>(x) * x;
                 if (std::abs(x) > blockPeak) {
                     blockPeak = std::abs(x);
@@ -62,12 +62,8 @@ public:
             }
         }
 
-        // Start-up bias correction: the smoother starts at zero, so scale by 1 / (1 - coef^samples)
-        // to read the true mean square immediately instead of creeping up over ~1 s.
-        warmup_ *= std::pow(coef_, static_cast<double>(n));
         double maxMs = 0.0;
         for (int c = 0; c < nc; ++c) maxMs = std::max(maxMs, meanSquare_[c]);
-        if (warmup_ < 1.0) maxMs /= (1.0 - warmup_);
         const double rmsDb = maxMs > 0.0 ? std::max(static_cast<double>(kFloorDbfs), 10.0 * std::log10(maxMs))
                                          : static_cast<double>(kFloorDbfs);
         rmsDbfs_.store(static_cast<float>(rmsDb), std::memory_order_relaxed);
@@ -85,7 +81,7 @@ private:
     static constexpr double kHoldSeconds = 1.5;
     static constexpr double kFallDbPerSec = 20.0;
 
-    double fs_ = 48000.0, coef_ = 0.0, warmup_ = 1.0;
+    double fs_ = 48000.0, coef_ = 0.0;
     double meanSquare_[kMaxChannels] = {};
     double peakDb_ = kFloorDbfs, holdRemaining_ = 0.0;
     std::atomic<float> rmsDbfs_ { kFloorDbfs }, peakDbfsOut_ { kFloorDbfs };
