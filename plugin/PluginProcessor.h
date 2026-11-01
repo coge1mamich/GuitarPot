@@ -10,6 +10,7 @@
 #include "dsp/GainStage.h"
 #include "dsp/LevelMeter.h"
 #include "dsp/ToneStackProcessor.h"
+#include "plugin/ABState.h"
 #include "plugin/Parameters.h"
 
 namespace potlab {
@@ -21,6 +22,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     dsp::LevelMeter inMeter, outMeter;
+    ABState ab { apvts };
 
     // The next processBlock applies the current parameters via a crossfade (A/B switch).
     void requestCrossfade();
@@ -40,10 +42,10 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.05; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return {}; }
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram_; }
+    void setCurrentProgram(int) override;
+    const juce::String getProgramName(int) override;
     void changeProgramName(int, const juce::String&) override {}
 
     void getStateInformation(juce::MemoryBlock& destData) override;
@@ -62,6 +64,7 @@ private:
     dsp::GainStage inGainStage_, outGainStage_;
     dsp::ToneStackProcessor toneStack_;
     std::atomic<bool> crossfadeRequested_ { false };
+    int currentProgram_ = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabProcessor)
 };

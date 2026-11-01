@@ -20,7 +20,9 @@ juce_add_plugin(PotLab
     COPY_PLUGIN_AFTER_BUILD ${POTLAB_COPY_AFTER_BUILD})
 
 target_sources(PotLab PRIVATE
+    ABState.cpp
     Parameters.cpp
+    Presets.cpp
     PluginProcessor.cpp
     PluginEditor.cpp)
 
@@ -30,7 +32,7 @@ target_compile_definitions(PotLab PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 # Project warning level on our own sources only (the JUCE module sources compile into this target too).
-set_source_files_properties(Parameters.cpp PluginProcessor.cpp PluginEditor.cpp
+set_source_files_properties(ABState.cpp Presets.cpp Parameters.cpp PluginProcessor.cpp PluginEditor.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 target_link_libraries(PotLab

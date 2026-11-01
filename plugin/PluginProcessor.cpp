@@ -1,6 +1,7 @@
 #include "plugin/PluginProcessor.h"
 
 #include "plugin/PluginEditor.h"
+#include "plugin/Presets.h"
 
 #include <string_view>
 
@@ -17,6 +18,7 @@ PotLabProcessor::PotLabProcessor()
     }
     inGain_ = apvts.getRawParameterValue(ids::inGain);
     outGain_ = apvts.getRawParameterValue(ids::outGain);
+    ab.onSwitched = [this] { requestCrossfade(); };
 }
 
 float PotLabProcessor::plain(const char* id) const {
@@ -70,13 +72,37 @@ void PotLabProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
 
 juce::AudioProcessorEditor* PotLabProcessor::createEditor() { return new PotLabEditor(*this); }
 
+int PotLabProcessor::getNumPrograms() { return static_cast<int>(factoryPresets().size()); }
+
+const juce::String PotLabProcessor::getProgramName(int index) {
+    const auto& presets = factoryPresets();
+    return index >= 0 && index < static_cast<int>(presets.size()) ? juce::String(presets[static_cast<std::size_t>(index)].name)
+                                                                  : juce::String();
+}
+
+void PotLabProcessor::setCurrentProgram(int index) {
+    const auto& presets = factoryPresets();
+    if (index < 0 || index >= static_cast<int>(presets.size())) return;
+    const auto& preset = presets[static_cast<std::size_t>(index)];
+    requestCrossfade();   // before the writes, as in A/B switching
+    for (const char* id : kAbParamIds) setPlainValue(apvts, id, defaultPlainValue(apvts, id));
+    for (const auto& [id, value] : preset.values) setPlainValue(apvts, id, value);
+    currentProgram_ = index;
+}
+
 void PotLabProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    if (auto xml = apvts.copyState().createXml()) copyXmlToBinary(*xml, destData);
+    auto state = apvts.copyState();
+    state.removeChild(state.getChildWithName("AB"), nullptr);
+    state.appendChild(ab.toValueTree(), nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
 }
 
 void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    if (auto xml = getXmlFromBinary(data, sizeInBytes); xml && xml->hasTagName(apvts.state.getType()))
-        apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    if (data == nullptr || sizeInBytes <= 0) return;
+    auto xml = getXmlFromBinary(data, sizeInBytes);
+    if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    ab.fromValueTree(apvts.state.getChildWithName("AB"));
 }
 
 }  // namespace potlab
