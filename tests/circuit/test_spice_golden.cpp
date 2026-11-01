@@ -86,13 +86,16 @@ TEST_CASE("analog ratio matches ngspice golden data") {
     for (const auto& e : std::filesystem::directory_iterator(POTLAB_GOLDEN_DIR))
         if (e.path().extension() == ".csv") files.push_back(e.path());
     std::sort(files.begin(), files.end());
-    REQUIRE(files.size() == 46);
+    REQUIRE(files.size() == 54);
 
     for (const auto& f : files) {
         INFO("file: " << f.filename().string());
         const Golden g = load(f);
         REQUIRE(g.unknownKeys.empty());
         REQUIRE(g.rows.size() == 61);
+        const bool nonIdentity = std::any_of(g.rows.begin(), g.rows.end(),
+            [](const Golden::Row& r) { return std::abs(r.magDb) > 0.05; });
+        REQUIRE(nonIdentity);   // a vacuous (identity) config would test nothing
         const auto ratio = makeRatio(makeVirtual(g.user, g.rec), makeRecording(g.user, g.rec));
         for (const auto& row : g.rows) {
             if (row.magDb <= -60.0) continue;

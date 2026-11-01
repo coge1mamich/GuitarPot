@@ -149,7 +149,19 @@ def main():
     cases["extra_cable10"] = dict(cableLen=10)
     cases["extra_pots500k"] = dict(volPot=1, tonePot=1)
     cases["extra_taperB"] = dict(volTaper=1, toneTaper=1, volume=4)
-    cases["extra_inputz2"] = dict(recInputZ=2)
+    cases["extra_inputz2"] = dict(recInputZ=2, volume=4, tone2=3)
+    cases["extra_inputzcustom"] = dict(recInputZ=3, recInputZCustom=3300000, volume=6, tone2=5)
+    cases["extra_recparts"] = dict(recVolPot=2, recTonePot=1, recToneCap=4, recCableLen=7,
+                                   volume=7, tone2=4)
+    cases["extra_recparts2"] = dict(recVolPot=1, recTonePot=2, recToneCap=0, recCableLen=1,
+                                    position=5, tone1=2)
+    cases["extra_captypes"] = dict(position=4, cap1Type=3, cap2Type=1, cap1Value=0, cap2Value=5,
+                                   cap1Dev=0.7, cap2Dev=-0.5, tone1=4, tone2=6)
+    cases["extra_captypes2"] = dict(cap2Type=2, cap2Dev=1, cap2Value=6, tone2=2)
+    cases["extra_tbvalues"] = dict(tbType=2, tbCap=2.2e-9, tbRes=330000, volume=3)
+    cases["extra_tbseries"] = dict(position=1, toneWiring=1, tbType=3, tbCap=4.7e-10,
+                                   tbRes=100000, volume=6, tone2=5)
+    cases["extra_1mpots"] = dict(volPot=2, tonePot=2, volume=5, tone2=4)
     with tempfile.TemporaryDirectory() as tmp:
         for name, params in cases.items():
             write_case(name, params, tmp)
