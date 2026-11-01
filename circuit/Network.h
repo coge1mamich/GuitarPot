@@ -22,7 +22,7 @@ Rational sourceImpedance(const CircuitSettings&);
 
 // H = g * Z_L / (Z_src + Z_L) = g * t * D_s, with Z_src = N_s / D_s.
 struct NetworkPieces {
-    Rational g;   // Z_W / Z_path
+    Rational g;   // Z_W / Z_path = N_W D_ser / (N_ser D_W + N_W D_ser), reduced form
     Rational t;   // N_L / (N_s * D_L + N_L * D_s)
 };
 

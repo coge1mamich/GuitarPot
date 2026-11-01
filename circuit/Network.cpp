@@ -64,15 +64,21 @@ NetworkPieces buildNetwork(const CircuitSettings& s) {
                                  resistor(s.rIn));
     const Rational zPath = series(zSeries, zW);
 
+    // Tone branches are combined first so identical branches collapse to Z/2.
     Rational zL = zPath;
     const ActiveTones tones = activeTones(s.position, s.toneWiring);
-    if (tones.tone1) zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1));
-    if (tones.tone2) zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.tone2, s.cap2));
+    if (tones.tone1 || tones.tone2) {
+        const Rational t1 = toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1);
+        const Rational t2 = toneBranch(s.tonePotR, s.toneTaperA, s.tone2, s.cap2);
+        const Rational zTone = (tones.tone1 && tones.tone2) ? parallel(t1, t2) : (tones.tone1 ? t1 : t2);
+        zL = parallel(zPath, zTone);
+    }
 
     const Rational zSrc = sourceImpedance(s);
 
+    // g = Z_W / (Z_ser + Z_W) in reduced form: N_W D_ser / (N_ser D_W + N_W D_ser).
     NetworkPieces out;
-    out.g = { zW.num * zPath.den, zW.den * zPath.num };
+    out.g = { zW.num * zSeries.den, zSeries.num * zW.den + zW.num * zSeries.den };
     out.t = { zL.num, zSrc.num * zL.den + zL.num * zSrc.den };
     return out;
 }

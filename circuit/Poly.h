@@ -73,13 +73,29 @@ struct Rational {
     std::complex<double> eval(std::complex<double> s) const { return num.eval(s) / den.eval(s); }
 };
 
-// Impedances in series: (Na*Db + Nb*Da) / (Da*Db)
+// Coefficient-equal polynomials (same degree, same coefficients up to it).
+inline bool identical(const Poly& a, const Poly& b) {
+    if (a.degree != b.degree) return false;
+    for (int i = 0; i <= a.degree; ++i)
+        if (a.c[static_cast<std::size_t>(i)] != b.c[static_cast<std::size_t>(i)]) return false;
+    return true;
+}
+
+inline bool identical(const Rational& a, const Rational& b) {
+    return identical(a.num, b.num) && identical(a.den, b.den);
+}
+
+// Impedances in series: (Na*Db + Nb*Da) / (Da*Db); identical impedances give 2Z
+// without squaring the denominator.
 inline Rational series(const Rational& a, const Rational& b) {
+    if (identical(a, b)) return { 2.0 * a.num, a.den };
     return { a.num * b.den + b.num * a.den, a.den * b.den };
 }
 
-// Impedances in parallel: (Na*Nb) / (Na*Db + Nb*Da)
+// Impedances in parallel: (Na*Nb) / (Na*Db + Nb*Da); identical impedances give
+// Z/2 without squaring the numerator.
 inline Rational parallel(const Rational& a, const Rational& b) {
+    if (identical(a, b)) return { 0.5 * a.num, a.den };
     return { a.num * b.num, a.num * b.den + b.num * a.den };
 }
 

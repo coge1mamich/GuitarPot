@@ -115,3 +115,18 @@ TEST_CASE("ratio matches direct complex nodal calculation") {
             REQUIRE(std::abs(evalRatio(makeRatio(v, r), f) / (directH(v, f) / directH(r, f)) - 1.0) < 1e-6);
     }
 }
+
+TEST_CASE("g is built in reduced form") {
+    const CircuitSettings s;   // no treble bleed: Z_ser = R, Z_W first order
+    const NetworkPieces n = buildNetwork(s);
+    REQUIRE(n.g.num.degree == 0);
+    REQUIRE(n.g.den.degree == 1);
+}
+
+TEST_CASE("identical tone branches and pickups add no repeated factors") {
+    UserParams u;
+    u.position = 4;   // neck + middle pickups (identical defaults), both tones
+    const CircuitSettings s = makeVirtual(u, {});
+    REQUIRE(sourceImpedance(s).num.degree == 1);
+    REQUIRE(buildNetwork(s).t.num.degree == 2);
+}

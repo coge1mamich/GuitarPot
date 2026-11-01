@@ -35,3 +35,17 @@ TEST_CASE("pickup impedance (R+sL)||Cp peaks near resonance") {
     REQUIRE(std::abs(z.eval(sAt(f0))) > std::abs(z.eval(sAt(f0 / 3))));
     REQUIRE(std::abs(z.eval(sAt(f0))) > std::abs(z.eval(sAt(f0 * 3))));
 }
+
+TEST_CASE("identical impedances combine without forming products") {
+    const Rational z = parallel(series(resistor(6000.0), inductor(2.4)), capacitor(110e-12));
+    const Rational p = parallel(z, z), s = series(z, z);
+    REQUIRE(p.num.degree == z.num.degree);
+    REQUIRE(p.den.degree == z.den.degree);
+    REQUIRE(s.num.degree == z.num.degree);
+    REQUIRE(s.den.degree == z.den.degree);
+    for (double hz : { 100.0, 5000.0 }) {
+        const auto zv = z.eval(sAt(hz));
+        REQUIRE(std::abs(p.eval(sAt(hz)) - zv / 2.0) < 1e-12 * std::abs(zv));
+        REQUIRE(std::abs(s.eval(sAt(hz)) - zv * 2.0) < 1e-12 * std::abs(zv));
+    }
+}
