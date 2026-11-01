@@ -41,6 +41,7 @@ private:
     std::array<float, kGraphPoints> active_ {}, inactive_ {};
     std::atomic<bool> dirty_ { true };
     int shownSlot_ = -1;
+    int seenRestoreCount_ = 0;   // processor state-restore counter last seen by the timer
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ResponseGraph)
 };

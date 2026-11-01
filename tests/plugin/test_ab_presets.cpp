@@ -163,3 +163,21 @@ TEST_CASE("factory presets apply") {
     CHECK(plainValue(p, ids::tbType) == Approx(0.0f));
     CHECK(plainValue(p, ids::volPotValue) == Approx(0.0f));
 }
+
+TEST_CASE("setCurrentProgram(0) applies on a fresh processor and after a state restore") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    setPlain(p, ids::volume, 4.0f);
+    p.setCurrentProgram(0);
+    CHECK(plainValue(p, ids::volume) == Approx(10.0f));
+
+    PotLabProcessor q;
+    const int before = q.stateRestoredCount();
+    juce::MemoryBlock block;
+    p.getStateInformation(block);
+    q.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+    CHECK(q.stateRestoredCount() == before + 1);
+    setPlain(q, ids::volume, 3.0f);
+    q.setCurrentProgram(0);
+    CHECK(plainValue(q, ids::volume) == Approx(10.0f));
+}

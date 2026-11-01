@@ -24,7 +24,7 @@ bool isAbParam(const char* id) {
 juce::Font monoFont(float h) { return juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), h, juce::Font::plain)); }
 }  // namespace
 
-ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p) {
+ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCount_(p.stateRestoredCount()) {
     for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
 
     for (auto* b : { &aButton_, &bButton_, &copyButton_ }) {
@@ -44,7 +44,15 @@ ResponseGraph::~ResponseGraph() {
 
 void ResponseGraph::parameterChanged(const juce::String&, float) { dirty_.store(true, std::memory_order_relaxed); }
 
-void ResponseGraph::timerCallback() { refreshIfDirty(); }
+void ResponseGraph::timerCallback() {
+    // A restored state may change A/B snapshots without any live parameter notification.
+    const int restored = processor_.stateRestoredCount();
+    if (restored != seenRestoreCount_) {
+        seenRestoreCount_ = restored;
+        dirty_.store(true, std::memory_order_relaxed);
+    }
+    refreshIfDirty();
+}
 
 bool ResponseGraph::refreshIfDirty() {
     if (!dirty_.exchange(false, std::memory_order_relaxed)) return false;

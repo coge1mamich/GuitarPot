@@ -21,7 +21,8 @@ class ToneStackProcessor {
 public:
     // Resets everything, including the parameters (back to defaults until the next setParams).
     void prepare(double sampleRate, int maxBlockSize, int numChannels);
-    // Clears filter state and the sample counter; keeps the last parameters (snapped).
+    // Clears filter state and the sample counter; keeps the last parameters (snapped) and any
+    // pending requestCrossfade.
     void reset();
     // Once per block, before process. Only sets smoother targets and the pending
     // discrete values; the first call after prepare/reset snaps the smoothers.

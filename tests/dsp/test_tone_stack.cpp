@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <new>
 #include <random>
 #include <span>
@@ -435,4 +436,58 @@ TEST_CASE("process and setParams do not allocate") {
     }
     g_countAllocs = false;
     REQUIRE(g_allocs.load() == 0);
+}
+
+TEST_CASE("a non-finite input sample does not latch the filter") {
+    const UserParams u = knobs(3);
+    constexpr int kPre = 4800, kPost = 48000, kBlock = 64;
+    for (float bad : { std::nanf(""), std::numeric_limits<float>::infinity() }) {
+        ToneStackProcessor p, fresh;
+        p.prepare(kFs, kBlock, 1);
+        fresh.prepare(kFs, kBlock, 1);
+        const auto pre = test::noise(0.25f, kPre, 11), post = test::noise(0.25f, kPost, 12);
+        Channels ch { pre };
+        ch[0].insert(ch[0].end(), post.begin(), post.end());
+        ch[0][kPre - 1] = bad;   // last sample of the pre segment
+        render(p, ch, kBlock, [&](ToneStackProcessor& q, int) { q.setParams(u, {}); });
+        REQUIRE(allFinite(ch, 10.0f));
+        CHECK(ch[0][kPre - 1] == 0.0f);
+
+        Channels ref { post };
+        render(fresh, ref, kBlock, [&](ToneStackProcessor& q, int) { q.setParams(u, {}); });
+        constexpr int kSettleSamples = 24000;
+        float worst = 0.0f;
+        for (int i = kSettleSamples; i < kPost; ++i)
+            worst = std::fmax(worst, std::fabs(ch[0][static_cast<std::size_t>(kPre + i)] - ref[0][static_cast<std::size_t>(i)]));
+        CHECK(worst < 1e-5f);
+    }
+}
+
+TEST_CASE("reset keeps a pending crossfade request, applied via snap") {
+    UserParams a = knobs(3), b = knobs(3);
+    b.volume = 2.0f;
+    constexpr int kLen = 2400, kBlock = 64;
+    auto run = [&](bool requestAndReset) {
+        ToneStackProcessor p;
+        p.prepare(kFs, kBlock, 1);
+        Channels warm { test::noise(0.25f, 960, 5) };
+        render(p, warm, kBlock, [&](ToneStackProcessor& q, int) { q.setParams(a, {}); });
+        if (requestAndReset) {
+            p.requestCrossfade();
+            p.reset();
+        } else {
+            p.reset();
+        }
+        Channels ch { test::noise(0.25f, kLen, 6) };
+        render(p, ch, kBlock, [&](ToneStackProcessor& q, int) { q.setParams(b, {}); });
+        return ch;
+    };
+    ToneStackProcessor direct;   // reference: B from the start (snapped, no ramp)
+    direct.prepare(kFs, kBlock, 1);
+    Channels ref { test::noise(0.25f, kLen, 6) };
+    render(direct, ref, kBlock, [&](ToneStackProcessor& q, int) { q.setParams(b, {}); });
+
+    const auto withRequest = run(true), without = run(false);
+    CHECK(maxError(withRequest[0], ref[0]) < 1e-6f);
+    CHECK(maxError(without[0], ref[0]) > 1e-3f);   // sanity: without the request B ramps in over 30 ms
 }

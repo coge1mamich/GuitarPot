@@ -17,7 +17,8 @@ public:
     void setCoeffs(const circuit::CascadeCoeffs&);
     void reset();
     // Filters ch[c][start .. start + n) in place for the first min(numCh, kMaxChannels)
-    // channels. With no sections the output is gain * input.
+    // channels. A non-finite input sample or output clears that channel's state and yields 0.
+    // With no sections the output is gain * input.
     void process(float* const* ch, int numCh, int start, int n);
 
 private:

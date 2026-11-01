@@ -36,11 +36,14 @@ void paintScrew(juce::Graphics& g, juce::Point<float> centre) {
     g.fillRect(r.getX() + 1.0f, r.getY() + 4.0f, r.getWidth() - 2.0f, 1.0f);
 }
 
-}  // namespace
+// Static background (body, wood grain, pickguard, screws, brand). Cached to an image so the
+// 30 Hz meter repaints above it do not regenerate the grain.
+struct Backdrop : public juce::Component {
+    Backdrop() {
+        setInterceptsMouseClicks(false, false);
+        setBufferedToImage(true);
+    }
 
-// The drawing surface and parent of all widgets. Always base-sized (900 x 440); the editor
-// applies one uniform scale transform to it, so painting is vector-crisp at any size.
-struct PotLabEditor::Canvas : public juce::Component {
     void paint(juce::Graphics& g) override {
         const auto bounds = getLocalBounds().toFloat();
         juce::Path clip;
@@ -60,7 +63,7 @@ struct PotLabEditor::Canvas : public juce::Component {
         paintWoodGrain(g, bounds, 0x7157u);
 
         // Pickguard.
-        const auto guard = kGuardRegion.toFloat();
+        const auto guard = PotLabEditor::kGuardRegion.toFloat();
         const juce::Path gp = guardPath(guard);
         juce::DropShadow(juce::Colour(0x88000000), 16, { 0, 6 }).drawForPath(g, gp);
         const float a = juce::degreesToRadians(160.0f);
@@ -92,7 +95,7 @@ struct PotLabEditor::Canvas : public juce::Component {
         g.drawText("Pot Lab", juce::Rectangle<int>(86 + 24, 14 + 12, 140, 22), juce::Justification::centredLeft, false);
 
         // Placeholder panel (tabs); the graph panel paints itself.
-        for (auto r : { kTabsRegion }) {
+        for (auto r : { PotLabEditor::kTabsRegion }) {
             g.setColour(theme::panel);
             g.fillRoundedRectangle(r.toFloat(), 8.0f);
             g.setColour(theme::panelLine);
@@ -101,9 +104,20 @@ struct PotLabEditor::Canvas : public juce::Component {
     }
 };
 
+}  // namespace
+
+// The drawing surface and parent of all widgets. Always base-sized (900 x 440); the editor
+// applies one uniform scale transform to it, so painting is vector-crisp at any size.
+struct PotLabEditor::Canvas : public juce::Component {
+    Canvas() { addAndMakeVisible(backdrop_); }
+    void resized() override { backdrop_.setBounds(getLocalBounds()); }
+
+private:
+    Backdrop backdrop_;
+};
+
 PotLabEditor::PotLabEditor(PotLabProcessor& p)
     : juce::AudioProcessorEditor(p),
-      processor_(p),
       canvas_(std::make_unique<Canvas>()),
       selector_(*p.apvts.getParameter(ids::position)),
       volumeAttachment_(p.apvts, ids::volume, volume_),

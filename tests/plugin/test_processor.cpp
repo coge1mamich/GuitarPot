@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -260,4 +261,31 @@ TEST_CASE("master tone does nothing when no tone network is active") {
     float worst = 0.0f;
     for (std::size_t i = 0; i < ref.size(); ++i) worst = std::fmax(worst, std::fabs(ref[i] - low[i]));
     CHECK(worst < 1e-5f);
+}
+
+TEST_CASE("processor reset recovers from a non-finite block") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    p.prepareToPlay(48000.0, 512);
+    setPlain(p, ids::position, 3.0f);
+    setPlain(p, ids::volume, 6.0f);
+    juce::MidiBuffer midi;
+    auto run = [&](bool bad, std::uint32_t seed) {
+        juce::AudioBuffer<float> buf(2, 512);
+        for (int c = 0; c < 2; ++c) {
+            const auto x = potlab::test::noise(0.25f, 512, seed + static_cast<std::uint32_t>(c));
+            buf.copyFrom(c, 0, x.data(), 512);
+        }
+        if (bad) buf.setSample(0, 100, std::numeric_limits<float>::quiet_NaN());
+        p.processBlock(buf, midi);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 512; ++i)
+                if (!std::isfinite(buf.getSample(c, i))) return false;
+        return true;
+    };
+    for (int b = 0; b < 4; ++b) CHECK(run(false, 1));
+    run(true, 2);   // meters/gain may see the NaN; the filter must not latch
+    p.reset();
+    for (int b = 0; b < 4; ++b) CHECK(run(false, 3));
+    CHECK(std::isfinite(p.outMeter.getRmsDbfs()));
 }

@@ -38,7 +38,6 @@ private:
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    PotLabProcessor& processor_;
     gui::PotLabLookAndFeel lookAndFeel_;
     std::unique_ptr<Canvas> canvas_;
     gui::PositionSelector selector_;

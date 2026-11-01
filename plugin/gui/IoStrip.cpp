@@ -37,6 +37,18 @@ IoStrip::IoStrip(const juce::String& label, juce::RangedAudioParameter& gain, ds
 
 IoStrip::~IoStrip() = default;
 
+IoStrip::Shown IoStrip::currentState() const {
+    return { meterFraction(meter_.getRmsDbfs()), gain_.getValue(), label_ == "IN" ? juce::String() : formatPeakText(meter_.getPeakDbfs()),
+             meter_.getClip() };
+}
+
+void IoStrip::timerCallback() {
+    const Shown now = currentState();
+    if (now == shown_) return;
+    shown_ = now;
+    repaint();
+}
+
 void IoStrip::resized() {
     knob_.setBounds(juce::Rectangle<int>(36, 36).withCentre({ getWidth() / 2, 69 }));
 }

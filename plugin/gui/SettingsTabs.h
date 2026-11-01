@@ -4,6 +4,7 @@
 // to the APVTS (spec 5.3 - 5.5, 6.2). Each tab scrolls vertically inside its viewport.
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -13,7 +14,7 @@ namespace potlab::gui {
 
 class SettingsTabs : public juce::Component,
                      private juce::AudioProcessorValueTreeState::Listener,
-                     private juce::AsyncUpdater {
+                     private juce::Timer {
 public:
     explicit SettingsTabs(juce::AudioProcessorValueTreeState&);
     ~SettingsTabs() override;
@@ -32,8 +33,8 @@ private:
     class Row;
     class Page;
 
-    void parameterChanged(const juce::String&, float) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override;
+    void parameterChanged(const juce::String&, float) override { dirty_.store(true, std::memory_order_relaxed); }   // may run on the audio thread
+    void timerCallback() override;
     void refreshAll();
 
     juce::AudioProcessorValueTreeState& apvts_;
@@ -42,6 +43,7 @@ private:
     std::array<std::unique_ptr<juce::Viewport>, kNumTabs> viewports_;
     std::vector<juce::String> listened_;
     int active_ = 0;
+    std::atomic<bool> dirty_ { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SettingsTabs)
 };

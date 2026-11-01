@@ -34,11 +34,20 @@ void PotLabProcessor::requestCrossfade() { crossfadeRequested_.store(true); }
 
 void PotLabProcessor::prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) {
     const int numChannels = getTotalNumOutputChannels();
+    sampleRate_ = sampleRate;
     inGainStage_.prepare(sampleRate);
     outGainStage_.prepare(sampleRate);
     inMeter.prepare(sampleRate);
     outMeter.prepare(sampleRate);
     toneStack_.prepare(sampleRate, maximumExpectedSamplesPerBlock, numChannels);
+}
+
+void PotLabProcessor::reset() {
+    inGainStage_.prepare(sampleRate_);
+    outGainStage_.prepare(sampleRate_);
+    inMeter.prepare(sampleRate_);
+    outMeter.prepare(sampleRate_);
+    toneStack_.reset();
 }
 
 bool PotLabProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
@@ -103,6 +112,8 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     ab.fromValueTree(apvts.state.getChildWithName("AB"));
+    currentProgram_ = -1;
+    stateRestored_.fetch_add(1, std::memory_order_relaxed);
 }
 
 }  // namespace potlab

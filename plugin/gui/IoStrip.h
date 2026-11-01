@@ -26,7 +26,7 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
 
 private:
-    void timerCallback() override { repaint(); }
+    void timerCallback() override;
     juce::Rectangle<float> barBounds() const;
 
     juce::String label_;
@@ -34,6 +34,14 @@ private:
     dsp::LevelMeter& meter_;
     PotKnob knob_;
     juce::SliderParameterAttachment attachment_;
+    // What the last paint showed; the timer repaints only when this would change.
+    struct Shown {
+        float fraction = -1.0f, gainNorm = -1.0f;
+        juce::String peakText;
+        bool clip = false;
+        bool operator==(const Shown&) const = default;
+    } shown_;
+    Shown currentState() const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(IoStrip)
 };

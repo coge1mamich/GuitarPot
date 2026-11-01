@@ -194,11 +194,12 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     }
     setActiveTab(0);
     refreshAll();
+    startTimerHz(30);
 }
 
 SettingsTabs::~SettingsTabs() {
-    cancelPendingUpdate();
     for (const auto& id : listened_) apvts_.removeParameterListener(id, this);
+    stopTimer();
 }
 
 void SettingsTabs::setActiveTab(int index) {
@@ -219,7 +220,9 @@ void SettingsTabs::refreshAll() {
     pages_[2]->setRowEnabled(5, inZ == 3);                // custom input Z only when Custom
 }
 
-void SettingsTabs::handleAsyncUpdate() { refreshAll(); }
+void SettingsTabs::timerCallback() {
+    if (dirty_.exchange(false, std::memory_order_relaxed)) refreshAll();
+}
 
 void SettingsTabs::resized() {
     auto r = getLocalBounds();

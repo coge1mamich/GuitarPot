@@ -29,6 +29,7 @@ public:
 
     void prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -43,7 +44,8 @@ public:
     double getTailLengthSeconds() const override { return 0.05; }
 
     int getNumPrograms() override;
-    int getCurrentProgram() override { return currentProgram_; }
+    // JUCE needs a valid index: 0 while no factory preset is applied (default/custom state).
+    int getCurrentProgram() override { return currentProgram_ < 0 ? 0 : currentProgram_; }
     void setCurrentProgram(int) override;
     const juce::String getProgramName(int) override;
     void changeProgramName(int, const juce::String&) override {}
@@ -55,6 +57,9 @@ public:
     // Public so tests can pin the lookup; IDs may be any NUL-terminated string.
     float plain(const char* id) const;
 
+    // Incremented by every setStateInformation (message thread); the GUI polls it to resync.
+    int stateRestoredCount() const { return stateRestored_.load(std::memory_order_relaxed); }
+
 private:
 
     std::array<std::atomic<float>*, kAllParamIds.size()> values_ {};
@@ -64,7 +69,9 @@ private:
     dsp::GainStage inGainStage_, outGainStage_;
     dsp::ToneStackProcessor toneStack_;
     std::atomic<bool> crossfadeRequested_ { false };
-    int currentProgram_ = 0;
+    int currentProgram_ = -1;   // -1: no factory preset applied
+    double sampleRate_ = 44100.0;
+    std::atomic<int> stateRestored_ { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabProcessor)
 };

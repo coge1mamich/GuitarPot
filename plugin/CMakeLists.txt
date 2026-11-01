@@ -30,7 +30,7 @@ target_sources(PotLab PRIVATE
     gui/PositionSelector.cpp
     gui/SettingsTabs.cpp
     gui/ResponseData.cpp
-    gui/ResponseGraph.cpp gui/IoStrip.cpp
+    gui/ResponseGraph.cpp
     gui/WoodGrain.cpp
     gui/IoStrip.cpp)
 

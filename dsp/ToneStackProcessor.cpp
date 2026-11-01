@@ -42,6 +42,8 @@ void ToneStackProcessor::prepare(double sampleRate, int /*maxBlockSize*/, int /*
     pending_ = {};
     pendingRec_ = {};
     haveParams_ = false;
+    crossfadeOnNextParams_ = false;
+    forceFade_ = false;
     reset();
 }
 
@@ -56,9 +58,7 @@ void ToneStackProcessor::reset() {
     fading_ = false;
     fadePos_ = 0;
     installed_ = false;
-    snapNext_ = true;
-    crossfadeOnNextParams_ = false;
-    forceFade_ = false;
+    snapNext_ = true;   // a pending crossfadeOnNextParams_ / forceFade_ request survives reset
     failed_ = false;
     sampleIndex_ = 0;
     if (haveParams_) {

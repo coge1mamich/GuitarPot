@@ -1,5 +1,6 @@
 #include "dsp/BiquadCascade.h"
 
+#include <cmath>
 #include <cstddef>
 
 namespace potlab::dsp {
@@ -17,6 +18,11 @@ void BiquadCascade::process(float* const* ch, int numCh, int start, int n) {
         float* x = ch[c] + start;
         for (int i = 0; i < n; ++i) {
             double v = x[i];
+            if (!std::isfinite(v)) {   // never let NaN/Inf latch the recursive state
+                for (auto& z : st) z = {};
+                x[i] = 0.0f;
+                continue;
+            }
             for (int k = 0; k < sections; ++k) {
                 const circuit::Biquad& b = coeffs_.s[static_cast<std::size_t>(k)];
                 auto& z = st[static_cast<std::size_t>(k)];
@@ -25,7 +31,12 @@ void BiquadCascade::process(float* const* ch, int numCh, int start, int n) {
                 z[1] = b.b2 * v - b.a2 * y;
                 v = y;
             }
-            x[i] = static_cast<float>(v * gain);
+            v *= gain;
+            if (!std::isfinite(v)) {
+                for (auto& z : st) z = {};
+                v = 0.0;
+            }
+            x[i] = static_cast<float>(v);
         }
     }
 }
