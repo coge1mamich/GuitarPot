@@ -11,7 +11,10 @@ enum class ToneWiring { Vintage = 0, Modern = 1 };
 enum class TrebleBleed { None = 0, Cap = 1, CapParallelR = 2, CapSeriesR = 3 };
 enum class CapType { Ceramic = 0, Polyester = 1, Polypropylene = 2, PaperInOil = 3 };
 
-struct PickupParams { double L, R, Cp; };
+struct PickupParams {
+    double L, R, Cp;
+    bool operator==(const PickupParams&) const = default;
+};
 
 constexpr std::array<PickupParams, 3> kDefaultPickups {{ {2.4, 6000, 110e-12},   // 0 front (neck)
                                                          {2.4, 6000, 110e-12},   // 1 middle

@@ -223,6 +223,7 @@ bool discretize(const AnalogRatio& ratio, double sampleRate, RootCache& cache, C
     // 1. Roots of every polynomial, warm-started from the cache where the count is unchanged.
     std::array<std::array<cd, kMaxPolyDegree>, kSlots> roots {};
     std::array<int, kSlots> counts {};
+    bool cold = false;
     for (int slot = 0; slot < kSlots; ++slot) {
         const auto us = static_cast<std::size_t>(slot);
         const Rational& piece = ratio.pieces[us / 2];
@@ -233,7 +234,10 @@ bool discretize(const AnalogRatio& ratio, double sampleRate, RootCache& cache, C
             roots[us] = cache.roots[us];
             found = findRoots(p, roots[us].data(), true, kWarmIterations);
         }
-        if (found < 0) found = findRoots(p, roots[us].data(), false, kColdIterations);
+        if (found < 0) {
+            cold = true;
+            found = findRoots(p, roots[us].data(), false, kColdIterations);
+        }
         if (found < 0) return false;
         counts[us] = found;
     }
@@ -274,6 +278,7 @@ bool discretize(const AnalogRatio& ratio, double sampleRate, RootCache& cache, C
     const double g = std::abs(ha) / std::abs(hd);
     result.gain = (ha / hd).real() < 0.0 ? -g : g;
     if (!std::isfinite(result.gain)) return false;
+    result.coldRestart = cold;
 
     out = result;
     cache.roots = roots;

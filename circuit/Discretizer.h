@@ -28,6 +28,7 @@ struct CascadeCoeffs {
     std::array<SectionKind, kMaxSections> kind {};
     int numSections = 0;
     double gain = 1.0;
+    bool coldRestart = false;   // some slot needed a cold root search in this call
     bool sameStructure(const CascadeCoeffs& o) const;   // numSections and kind[] equal
 };
 

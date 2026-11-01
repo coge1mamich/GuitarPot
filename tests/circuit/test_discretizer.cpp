@@ -155,6 +155,19 @@ TEST_CASE("warm update keeps structure for small knob moves") {
     }
 }
 
+TEST_CASE("coldRestart flags a cold root search") {
+    UserParams u;
+    u.tbType = 1;
+    u.volume = 6.0f;
+    RootCache cache;
+    CascadeCoeffs first, second;
+    REQUIRE(discretize(ratioFor(u), 48000.0, cache, first));
+    REQUIRE(first.coldRestart);   // empty cache -> cold search
+    u.volume = 6.01f;
+    REQUIRE(discretize(ratioFor(u), 48000.0, cache, second));
+    REQUIRE_FALSE(second.coldRestart);   // warm update
+}
+
 TEST_CASE("failed discretize leaves output and cache untouched") {
     AnalogRatio bad = ratioFor({});
     bad.pieces[0].num = Poly::constant(0.0);   // identically zero -> root search fails
