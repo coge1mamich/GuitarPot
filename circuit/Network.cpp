@@ -1,0 +1,96 @@
+#include "circuit/Network.h"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace potlab::circuit {
+
+namespace {
+
+constexpr double kResidualOhms = 1.0;
+
+Rational pickupZ(const PickupParams& p) {
+    return parallel(series(resistor(p.R), inductor(p.L)), capacitor(p.Cp));
+}
+
+Rational toneBranch(double potR, bool taperA, double knob, const CapParams& cap) {
+    const double rheostat = potR * taper(knob, taperA) + kResidualOhms;
+    return series(resistor(rheostat + cap.esr), capacitor(cap.C));
+}
+
+}  // namespace
+
+ActiveTones activeTones(int position, ToneWiring wiring) {
+    switch (std::clamp(position, 1, 5)) {
+        case 1: return { false, wiring == ToneWiring::Modern };
+        case 2:
+        case 3: return { false, true };
+        case 4: return { true, true };
+        default: return { true, false };
+    }
+}
+
+Rational sourceImpedance(const CircuitSettings& s) {
+    const auto& pk = s.pickups;
+    switch (std::clamp(s.position, 1, 5)) {
+        case 1: return pickupZ(pk[2]);
+        case 2: return parallel(pickupZ(pk[2]), pickupZ(pk[1]));
+        case 3: return pickupZ(pk[1]);
+        case 4: return parallel(pickupZ(pk[1]), pickupZ(pk[0]));
+        default: return pickupZ(pk[0]);
+    }
+}
+
+NetworkPieces buildNetwork(const CircuitSettings& s) {
+    const double tauVol = taper(s.volume, s.volTaperA);
+    const Rational rTop = resistor(s.volPotR * (1.0 - tauVol) + kResidualOhms);
+    const Rational rBot = resistor(s.volPotR * tauVol + kResidualOhms);
+
+    Rational zSeries = rTop;
+    switch (s.tb) {
+        case TrebleBleed::None: break;
+        case TrebleBleed::Cap:
+            zSeries = parallel(rTop, capacitor(s.tbC));
+            break;
+        case TrebleBleed::CapParallelR:
+            zSeries = parallel(rTop, parallel(capacitor(s.tbC), resistor(s.tbR)));
+            break;
+        case TrebleBleed::CapSeriesR:
+            zSeries = parallel(rTop, series(capacitor(s.tbC), resistor(s.tbR)));
+            break;
+    }
+
+    const Rational zW = parallel(parallel(rBot, capacitor(s.cableMeters * kCablePfPerMetre)),
+                                 resistor(s.rIn));
+    const Rational zPath = series(zSeries, zW);
+
+    Rational zL = zPath;
+    const ActiveTones tones = activeTones(s.position, s.toneWiring);
+    if (tones.tone1) zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1));
+    if (tones.tone2) zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.tone2, s.cap2));
+
+    const Rational zSrc = sourceImpedance(s);
+
+    NetworkPieces out;
+    out.g = { zW.num * zPath.den, zW.den * zPath.num };
+    out.t = { zL.num, zSrc.num * zL.den + zL.num * zSrc.den };
+    return out;
+}
+
+AnalogRatio makeRatio(const CircuitSettings& virt, const CircuitSettings& rec) {
+    const NetworkPieces v = buildNetwork(virt);
+    const NetworkPieces r = buildNetwork(rec);
+    return { { v.g, v.t, r.g, r.t }, { +1, +1, -1, -1 } };
+}
+
+std::complex<double> evalRatio(const AnalogRatio& ratio, double hz) {
+    const std::complex<double> s = sAt(hz);
+    std::complex<double> acc = 1.0;
+    for (std::size_t i = 0; i < ratio.pieces.size(); ++i) {
+        const std::complex<double> v = ratio.pieces[i].eval(s);
+        acc = ratio.sign[i] > 0 ? acc * v : acc / v;
+    }
+    return acc;
+}
+
+}  // namespace potlab::circuit
