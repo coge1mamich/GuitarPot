@@ -146,12 +146,12 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     wiring.slider("Cable", cableLen, [](float v) { return juce::String(v, 1) + " m"; });
 
     auto& parts = *pages_[1];
-    parts.choice("Tone 1 cap", tone1CapValue);
-    parts.choice("Tone 1 type", tone1CapType);
-    parts.slider("Tone 1 dev.", tone1CapDev);
-    parts.choice("Tone 2 cap", tone2CapValue);
-    parts.choice("Tone 2 type", tone2CapType);
-    parts.slider("Tone 2 dev.", tone2CapDev);
+    parts.choice("Front cap", tone1CapValue);
+    parts.choice("Front type", tone1CapType);
+    parts.slider("Front dev.", tone1CapDev);
+    parts.choice("Middle cap", tone2CapValue);
+    parts.choice("Middle type", tone2CapType);
+    parts.slider("Middle dev.", tone2CapDev);
 
     auto& rec = *pages_[2];
     rec.choice("Guitar vol pot", recVolPot);

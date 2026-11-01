@@ -45,12 +45,12 @@ TEST_CASE("A/B switch round-trips values") {
 TEST_CASE("copy active to other") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    setPlain(p, ids::tone1, 2.5f);
+    setPlain(p, ids::tone, 2.5f);
     setPlain(p, ids::tbType, 3.0f);
     p.ab.copyActiveToOther();
-    CHECK(p.ab.snapshotValue(ABState::Slot::B, ids::tone1) == Approx(2.5f));
+    CHECK(p.ab.snapshotValue(ABState::Slot::B, ids::tone) == Approx(2.5f));
     p.ab.switchTo(ABState::Slot::B);
-    CHECK(plainValue(p, ids::tone1) == Approx(2.5f));
+    CHECK(plainValue(p, ids::tone) == Approx(2.5f));
     CHECK(plainValue(p, ids::tbType) == Approx(3.0f));
 }
 
@@ -128,7 +128,7 @@ TEST_CASE("setStateInformation tolerates bad data") {
     setState(p, bad);
     CHECK(p.ab.active() == ABState::Slot::A);
     CHECK(p.ab.snapshotValue(ABState::Slot::A, ids::volume) == Approx(10.0f));
-    CHECK(p.ab.snapshotValue(ABState::Slot::B, ids::tone1) == Approx(10.0f));
+    CHECK(p.ab.snapshotValue(ABState::Slot::B, ids::tone) == Approx(10.0f));
 }
 
 TEST_CASE("factory presets apply") {

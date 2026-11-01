@@ -1,5 +1,6 @@
 #include "plugin/PluginEditor.h"
 
+#include "circuit/Network.h"
 #include "plugin/PluginProcessor.h"
 
 namespace potlab {
@@ -106,8 +107,9 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       canvas_(std::make_unique<Canvas>()),
       selector_(*p.apvts.getParameter(ids::position)),
       volumeAttachment_(p.apvts, ids::volume, volume_),
-      tone1Attachment_(p.apvts, ids::tone1, tone1_),
-      tone2Attachment_(p.apvts, ids::tone2, tone2_),
+      toneAttachment_(p.apvts, ids::tone, tone_),
+      positionWatch_(*p.apvts.getParameter(ids::position), [this](float v) { position_ = juce::roundToInt(v); updateToneDimming(); }),
+      wiringWatch_(*p.apvts.getParameter(ids::toneWiring), [this](float v) { wiring_ = juce::roundToInt(v); updateToneDimming(); }),
       graph_(p),
       tabs_(p.apvts),
       inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
@@ -115,8 +117,10 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
-                                static_cast<juce::Component*>(&tone1_), static_cast<juce::Component*>(&tone2_) })
+                                static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
+    positionWatch_.sendInitialUpdate();
+    wiringWatch_.sendInitialUpdate();
 
     canvas_->addAndMakeVisible(graph_);
     graph_.setBounds(kGraphRegion);
@@ -127,19 +131,21 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     canvas_->addAndMakeVisible(outStrip_);
     outStrip_.setBounds(kOutStrip);
 
-    // Guard interior layout: four items, "space-around" with 40 px side padding (mockup).
-    const float widths[4] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82, 82 };
+    // Guard interior layout: three items, "space-around" with 40 px side padding (mockup).
+    const float widths[3] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82 };
     const float inner = static_cast<float>(kGuardRegion.getWidth()) - 80.0f;
-    const float free = inner - (widths[0] + widths[1] + widths[2] + widths[3]);
-    float x = static_cast<float>(kGuardRegion.getX()) + 40.0f + free / 8.0f;
+    const float free = inner - (widths[0] + widths[1] + widths[2]);
+    float x = static_cast<float>(kGuardRegion.getX()) + 40.0f + free / 6.0f;
+    constexpr int kKnobBlockW = 110;
     const int kKnobBlockH = 82 + static_cast<int>(gui::PotLabLookAndFeel::kCaptionHeight);
     const int cy = kGuardRegion.getCentreY();
     selector_.setBounds(juce::roundToInt(x) - (gui::PositionSelector::kWidth - gui::PositionSelector::kSlotWidth) / 2, cy - gui::PositionSelector::kHeight / 2, gui::PositionSelector::kWidth,
                         gui::PositionSelector::kHeight);
-    x += widths[0] + free / 4.0f;
-    for (auto* k : { &volume_, &tone1_, &tone2_ }) {
-        k->setBounds(juce::roundToInt(x), cy - kKnobBlockH / 2, 82, kKnobBlockH);
-        x += 82.0f + free / 4.0f;
+    x += widths[0] + free / 3.0f;
+    for (auto* k : { &volume_, &tone_ }) {
+        // 82 px knob, centred in a wider block so the "MASTER TONE" caption is not clipped.
+        k->setBounds(juce::roundToInt(x) - (kKnobBlockW - 82) / 2, cy - kKnobBlockH / 2, kKnobBlockW, kKnobBlockH);
+        x += 82.0f + free / 3.0f;
     }
 
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
@@ -149,6 +155,11 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
 }
 
 PotLabEditor::~PotLabEditor() { setLookAndFeel(nullptr); }
+
+void PotLabEditor::updateToneDimming() {
+    const auto tones = circuit::activeTones(position_, static_cast<circuit::ToneWiring>(wiring_));
+    tone_.setAlpha(tones.tone1 || tones.tone2 ? 1.0f : 0.4f);
+}
 
 void PotLabEditor::resized() {
     const float scale = static_cast<float>(getWidth()) / static_cast<float>(kBaseWidth);

@@ -194,8 +194,70 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 36);
+    CHECK(p.getParameters().size() == 35);
     for (const char* id : { "volume", "tbRes", "puRearCp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(110e-12f));
+}
+
+TEST_CASE("master tone replaces tone1 and tone2") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor p;
+    REQUIRE(p.apvts.getParameter("tone") != nullptr);
+    CHECK(p.apvts.getParameter("tone")->getName(64) == "Master Tone");
+    CHECK(p.apvts.getParameter("tone1") == nullptr);
+    CHECK(p.apvts.getParameter("tone2") == nullptr);
+    CHECK(plainValue(p, ids::tone) == Approx(10.0f));
+    CHECK(p.getParameters().size() == 35);
+    CHECK(potlab::kAllParamIds.size() == 35);
+    CHECK(potlab::kAbParamIds.size() == 18);
+    CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Front Cap");
+    CHECK(p.apvts.getParameter(ids::tone2CapType)->getName(64) == "Middle Cap Type");
+    CHECK(p.apvts.getParameter(ids::tone2CapDev)->getName(64) == "Middle Cap Dev.");
+
+    setPlain(p, ids::tone, 3.0f);
+    auto get = [&p](const char* id) { return plainValue(p, id); };
+    const auto u = potlab::makeUserParams(get);
+    CHECK(u.tone1 == Approx(3.0f));
+    CHECK(u.tone2 == Approx(3.0f));
+}
+
+namespace {
+// Renders 8 blocks of fixed noise and returns the last block of channel 0.
+std::vector<float> renderNoise(PotLabProcessor& p) {
+    p.prepareToPlay(48000.0, 512);
+    juce::MidiBuffer midi;
+    std::vector<float> last;
+    for (int b = 0; b < 8; ++b) {
+        juce::AudioBuffer<float> buf(2, 512);
+        for (int c = 0; c < 2; ++c) {
+            const auto x = potlab::test::noise(0.3f, 512, static_cast<std::uint32_t>(7 + 2 * b + c));
+            buf.copyFrom(c, 0, x.data(), 512);
+        }
+        p.processBlock(buf, midi);
+        last.assign(buf.getReadPointer(0), buf.getReadPointer(0) + 512);
+    }
+    return last;
+}
+}  // namespace
+
+TEST_CASE("master tone does nothing when no tone network is active") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::vector<float> ref, low;
+    {
+        PotLabProcessor p;
+        setPlain(p, ids::position, 1.0f);
+        setPlain(p, ids::toneWiring, 0.0f);   // Vintage: position 1 has no tone
+        ref = renderNoise(p);
+    }
+    {
+        PotLabProcessor p;
+        setPlain(p, ids::position, 1.0f);
+        setPlain(p, ids::toneWiring, 0.0f);
+        setPlain(p, ids::tone, 0.0f);
+        low = renderNoise(p);
+    }
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < ref.size(); ++i) worst = std::fmax(worst, std::fabs(ref[i] - low[i]));
+    CHECK(worst < 1e-5f);
 }

@@ -25,7 +25,7 @@ public:
 
     void resized() override;
     void refreshGraphNow() { graph_.refreshIfDirty(); }
-    void setSettingsTab(int index) { tabs_.setActiveTab(index); }   // snapshot tool   // snapshot tool: no timer ticks run
+    void setSettingsTab(int index) { tabs_.setActiveTab(index); }   // snapshot tool: no timer ticks run
 
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
     static inline const juce::Rectangle<int> kGraphRegion { 86, 284, 442, 142 };
@@ -42,8 +42,12 @@ private:
     gui::PotLabLookAndFeel lookAndFeel_;
     std::unique_ptr<Canvas> canvas_;
     gui::PositionSelector selector_;
-    gui::PotKnob volume_ { "Volume" }, tone1_ { "Tone 1" }, tone2_ { "Tone 2" };
-    SliderAttachment volumeAttachment_, tone1Attachment_, tone2Attachment_;
+    gui::PotKnob volume_ { "Volume" }, tone_ { "Master Tone" };
+    SliderAttachment volumeAttachment_, toneAttachment_;
+    // Dim the Master Tone knob while no tone network is active (position 1, Vintage wiring).
+    juce::ParameterAttachment positionWatch_, wiringWatch_;
+    int position_ = 3, wiring_ = 0;
+    void updateToneDimming();
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
     gui::IoStrip inStrip_, outStrip_;

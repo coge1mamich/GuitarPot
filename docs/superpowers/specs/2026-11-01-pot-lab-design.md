@@ -134,7 +134,7 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
    振幅のみ整合させるので、位相はアナログ回路と完全には一致しない。）
 
 ### 4.2 パラメータ変化の扱い
-- 連続パラメータ（Volume, Tone1, Tone2, 値スライダー類）: 値を約 30ms でスムージングし、
+- 連続パラメータ（Volume, Master Tone, 値スライダー類）: 値を約 30ms でスムージングし、
   **32 サンプルごとに係数を再計算**する。各係数セットは安定なので、TDF-II バイクアッドで逐次更新する。
 - 接続が変わる離散パラメータ（Position, 配線, ポット値, 種類の切り替え, A/B 切り替え）:
   新旧 2 つのフィルタを並列に回し、約 20ms で**線形（等ゲイン）**クロスフェードする。
@@ -166,11 +166,12 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 | ID | 名前 | 範囲 | 初期値 |
 |---|---|---|---|
 | `volume` | Volume | 0〜10 | 10 |
-| `tone1` | Tone 1 | 0〜10 | 10 |
-| `tone2` | Tone 2 | 0〜10 | 10 |
+| `tone` | Master Tone | 0〜10 | 10 |
 | `position` | Position | 1〜5 | 3 |
 
 ### 5.3 Wiring / Parts（A/B 対象）
+
+トーン回路は内部に 2 系統（フロント = Tone1、ミドル = Tone2）あるが、ノブは Master Tone 1 つで、両系統に同じ値を与える（`tone` → `UserParams.tone1 = tone2`）。コンデンサーのみ 2 系統を別々に設定できる（ID は `tone1Cap*` / `tone2Cap*` のまま）。
 | ID | 名前 | 選択肢・範囲 | 初期値 |
 |---|---|---|---|
 | `toneWiring` | Tone Wiring | Vintage / Modern | Vintage |
@@ -178,9 +179,9 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
 | `volPotTaper` | Vol Taper | A / B | A |
 | `tonePotValue` | Tone Pot | 250k / 500k / 1M（Tone1/2 共通） | 250k |
 | `tonePotTaper` | Tone Taper | A / B | A |
-| `tone1CapValue` / `tone2CapValue` | Cap | 0.1 / 0.068 / 0.047 / 0.033 / 0.022 / 0.015 / 0.01 µF | 0.047 |
-| `tone1CapType` / `tone2CapType` | Cap Type | Ceramic / Polyester / Polypropylene / Paper in Oil | Ceramic |
-| `tone1CapDev` / `tone2CapDev` | Cap Deviation | −1〜+1（× 種類ごとの範囲。表示は %） | 0 |
+| `tone1CapValue` / `tone2CapValue` | Front Cap / Middle Cap | 0.1 / 0.068 / 0.047 / 0.033 / 0.022 / 0.015 / 0.01 µF | 0.047 |
+| `tone1CapType` / `tone2CapType` | Front Cap Type / Middle Cap Type | Ceramic / Polyester / Polypropylene / Paper in Oil | Ceramic |
+| `tone1CapDev` / `tone2CapDev` | Front Cap Dev. / Middle Cap Dev. | −1〜+1（× 種類ごとの範囲。表示は %） | 0 |
 | `tbType` | Treble Bleed | None / Cap / Cap∥R / Cap+R | None |
 | `tbCap` | TB Cap | 470pF〜2.2nF | 1nF |
 | `tbRes` | TB Res | 100k〜330k | 150k |
@@ -220,6 +221,7 @@ Adv タブで編集可能。将来、他のピックアップのプリセット�
   "Strat" / "Stratocaster" / "Les Paul" / "Gibson" / "Fender" は製品名・GUI に使わない。
 
 ### 6.2 実装
+- ピックガード上の操作は Position セレクター・Volume・Master Tone の 3 つ。ポジションと配線の組み合わせでトーン回路が一つも有効でない場合（ポジション 1 + Vintage）、Master Tone ノブとラベルを減光表示する（操作は可能）。
 - すべてベクター描画（カスタム `LookAndFeel`）。木目も手続き生成。画像アセットなし。
 - 基準サイズ 900×440、縦横比固定で 75〜200% のリサイズ。
 - ノブ: 上下ドラッグ、Shift で微調整、ホイール、ダブルクリックで初期値。中央に値表示（0.0〜10）。

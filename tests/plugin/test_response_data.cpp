@@ -26,7 +26,7 @@ TEST_CASE("tone 0 cuts highs") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::position, 3.0f);
-    potlab::setPlainValue(p.apvts, ids::tone2, 0.0f);
+    potlab::setPlainValue(p.apvts, ids::tone, 0.0f);
     const auto r = responseOf(p);
     int i100 = 0, i5k = 0;
     for (int i = 0; i < potlab::gui::kGraphPoints; ++i) {
@@ -34,6 +34,20 @@ TEST_CASE("tone 0 cuts highs") {
         if (potlab::gui::graphFrequency(i) <= 5000.0) i5k = i;
     }
     CHECK(r[static_cast<std::size_t>(i5k)] < r[static_cast<std::size_t>(i100)] - 6.0f);
+}
+
+TEST_CASE("master tone 0 cuts highs at position 4") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::setPlainValue(p.apvts, ids::position, 4.0f);
+    potlab::setPlainValue(p.apvts, ids::tone, 0.0f);
+    const auto r = responseOf(p);
+    int i100 = 0, i5k = 0;
+    for (int i = 0; i < potlab::gui::kGraphPoints; ++i) {
+        if (potlab::gui::graphFrequency(i) <= 100.0) i100 = i;
+        if (potlab::gui::graphFrequency(i) <= 5000.0) i5k = i;
+    }
+    CHECK(r[static_cast<std::size_t>(i5k)] <= r[static_cast<std::size_t>(i100)] - 6.0f);
 }
 
 TEST_CASE("clamped to -18 dB") {
