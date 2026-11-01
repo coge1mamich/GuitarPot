@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -22,6 +23,10 @@ TEST_CASE("ToneStackProcessor: 10 s stereo with automation under 1% of real time
 
     std::mt19937 rng(1234);
     std::uniform_real_distribution<float> noise(-0.5f, 0.5f);
+    // Input noise is generated up front so RNG cost is outside the timed region.
+    std::vector<float> noiseL(static_cast<size_t>(block) * totalBlocks), noiseR(noiseL.size());
+    for (auto& v : noiseL) v = noise(rng);
+    for (auto& v : noiseR) v = noise(rng);
     std::vector<float> l(block), r(block);
     float* chans[2] = {l.data(), r.data()};
 
@@ -35,7 +40,9 @@ TEST_CASE("ToneStackProcessor: 10 s stereo with automation under 1% of real time
         u.volume = static_cast<float>(10.0 - 8.0 * tri);                              // 10 -> 2 -> 10
         u.tone1 = static_cast<float>(10.0 * (0.5 + 0.5 * std::sin(t * 6.283185307 * 5.0)));
         proc.setParams(u, rec);
-        for (int i = 0; i < block; ++i) { l[i] = noise(rng); r[i] = noise(rng); }
+        const auto off = static_cast<size_t>(b) * block;
+        std::copy_n(noiseL.begin() + static_cast<std::ptrdiff_t>(off), block, l.begin());
+        std::copy_n(noiseR.begin() + static_cast<std::ptrdiff_t>(off), block, r.begin());
         proc.process(chans, 2, block);
     }
     const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

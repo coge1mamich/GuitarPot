@@ -34,7 +34,12 @@ jobs:
         run: cmake --build build
 
       - name: Test
-        run: xvfb-run -a ctest --test-dir build --output-on-failure
+        run: xvfb-run -a ctest --test-dir build --output-on-failure -LE perf
+
+      # Wall-clock benchmark: informative only, so a noisy runner cannot fail the build.
+      - name: Performance benchmark (non-blocking)
+        continue-on-error: true
+        run: ctest --test-dir build --output-on-failure -L perf
 
       - name: pluginval (VST3)
         run: |
@@ -68,7 +73,12 @@ jobs:
         run: cmake --build build
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -LE perf
+
+      # Wall-clock benchmark: informative only, so a noisy runner cannot fail the build.
+      - name: Performance benchmark (non-blocking)
+        continue-on-error: true
+        run: ctest --test-dir build --output-on-failure -L perf
 
       - name: Install AU component and run auval
         run: |

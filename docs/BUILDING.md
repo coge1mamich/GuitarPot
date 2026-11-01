@@ -46,15 +46,19 @@ cmake --build build-core && ctest --test-dir build-core --output-on-failure
 ## テスト
 
 ```sh
-ctest --test-dir build --output-on-failure      # 全テスト
-ctest --test-dir build -L perf                  # 性能ベンチマーク（Release ビルドのみ）
+ctest --test-dir build --output-on-failure -LE perf   # 通常のテスト（性能ベンチマークを除く）
+ctest --test-dir build -L perf                        # 性能ベンチマーク（Release ビルドのみ、実時間計測のため CI では非ブロッキング）
 ```
 
 ## インストール（macOS）
 
 成果物は `build/plugin/PotLab_artefacts/Release/` 以下に出力されます。
 
+macOS ではビルド時に自動でプラグインが `~/Library/Audio/Plug-Ins/` へコピーされます（`COPY_PLUGIN_AFTER_BUILD`）。
+以下の手動コピーは、自動コピーが行われなかった場合の予備手段です。
+
 ```sh
+mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
 cp -R "build/plugin/PotLab_artefacts/Release/VST3/Pot Lab.vst3" ~/Library/Audio/Plug-Ins/VST3/
 cp -R "build/plugin/PotLab_artefacts/Release/AU/Pot Lab.component" ~/Library/Audio/Plug-Ins/Components/
 ```
