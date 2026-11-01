@@ -13,6 +13,7 @@ int main(int argc, char** argv) {
 
     juce::String outPath;
     double scale = 1.0;
+    int tab = 0;
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
     for (int i = 1; i < argc; ++i) {
@@ -20,7 +21,7 @@ int main(int argc, char** argv) {
         if (a == "--scale" && i + 1 < argc) {
             scale = juce::String(argv[++i]).getDoubleValue();
         } else if (a == "--tab" && i + 1 < argc) {
-            ++i;   // accepted and ignored until the tabs exist
+            tab = juce::String(argv[++i]).getIntValue();
         } else if (a == "--set" && i + 1 < argc) {
             const juce::String kv(argv[++i]);
             const int eq = kv.indexOfChar('=');
@@ -63,7 +64,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
     editor->setSize(juce::roundToInt(potlab::gui::kBaseWidth * scale), juce::roundToInt(potlab::gui::kBaseHeight * scale));
 
-    if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) e->refreshGraphNow();
+    if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) { e->setSettingsTab(tab); e->refreshGraphNow(); }
     const juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
     const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile(outPath);
     file.deleteFile();

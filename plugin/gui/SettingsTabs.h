@@ -1,0 +1,49 @@
+#pragma once
+
+// Right-hand lower panel: four tabs (Wiring / Parts / Recording / Adv) of "label ... value" rows bound
+// to the APVTS (spec 5.3 - 5.5, 6.2). Each tab scrolls vertically inside its viewport.
+
+#include <array>
+#include <memory>
+#include <vector>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace potlab::gui {
+
+class SettingsTabs : public juce::Component,
+                     private juce::AudioProcessorValueTreeState::Listener,
+                     private juce::AsyncUpdater {
+public:
+    explicit SettingsTabs(juce::AudioProcessorValueTreeState&);
+    ~SettingsTabs() override;
+
+    void setActiveTab(int index);
+    int getActiveTab() const { return active_; }
+
+    void resized() override;
+    void paint(juce::Graphics&) override;
+
+    static constexpr int kTabHeight = 25;
+    static constexpr int kRowHeight = 22;
+    static constexpr int kNumTabs = 4;
+
+private:
+    class Row;
+    class Page;
+
+    void parameterChanged(const juce::String&, float) override { triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override;
+    void refreshAll();
+
+    juce::AudioProcessorValueTreeState& apvts_;
+    std::array<juce::TextButton, kNumTabs> tabButtons_;
+    std::array<std::unique_ptr<Page>, kNumTabs> pages_;
+    std::array<std::unique_ptr<juce::Viewport>, kNumTabs> viewports_;
+    std::vector<juce::String> listened_;
+    int active_ = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SettingsTabs)
+};
+
+}  // namespace potlab::gui

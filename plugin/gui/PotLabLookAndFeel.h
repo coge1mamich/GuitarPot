@@ -12,6 +12,23 @@ public:
     void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height, float sliderPosProportional,
                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
 
+    // Settings panel (flat accent-on-dark controls).
+    void drawComboBox(juce::Graphics&, int width, int height, bool isButtonDown, int buttonX, int buttonY,
+                      int buttonW, int buttonH, juce::ComboBox&) override;
+    void positionComboBoxText(juce::ComboBox&, juce::Label&) override;
+    juce::Font getComboBoxFont(juce::ComboBox&) override;
+    juce::Font getPopupMenuFont() override;
+    void drawLinearSlider(juce::Graphics&, int x, int y, int width, int height, float sliderPos, float minSliderPos,
+                          float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool isOver, bool isDown) override;
+    void drawButtonText(juce::Graphics&, juce::TextButton&, bool isOver, bool isDown) override;
+    void drawScrollbar(juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height, bool isVertical,
+                       int thumbStart, int thumbSize, bool isMouseOver, bool isMouseDown) override;
+    int getDefaultScrollbarWidth() override { return 6; }
+
+    // A TextButton carrying this property is drawn as a tab (accent underline when toggled on).
+    static constexpr const char* kTabProperty = "potlabTab";
+
     static juce::String formatKnobValue(double v);
     static juce::Font serifFont(float height, int style = juce::Font::plain);
     static juce::Font sansFont(float height, int style = juce::Font::plain);

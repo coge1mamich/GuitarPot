@@ -132,7 +132,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       volumeAttachment_(p.apvts, ids::volume, volume_),
       tone1Attachment_(p.apvts, ids::tone1, tone1_),
       tone2Attachment_(p.apvts, ids::tone2, tone2_),
-      graph_(p) {
+      graph_(p),
+      tabs_(p.apvts) {
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
@@ -141,6 +142,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
 
     canvas_->addAndMakeVisible(graph_);
     graph_.setBounds(kGraphRegion);
+    canvas_->addAndMakeVisible(tabs_);
+    tabs_.setBounds(kTabsRegion);
 
     // Guard interior layout: four items, "space-around" with 40 px side padding (mockup).
     const float widths[4] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82, 82 };

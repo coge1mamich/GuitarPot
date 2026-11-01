@@ -8,6 +8,77 @@ namespace potlab::gui {
 PotLabLookAndFeel::PotLabLookAndFeel() {
     setColour(juce::Slider::rotarySliderFillColourId, theme::accent);
     setColour(juce::Label::textColourId, theme::text);
+    setColour(juce::ComboBox::textColourId, theme::accent);
+    setColour(juce::ComboBox::arrowColourId, theme::dim);
+    setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff1b130c));
+    setColour(juce::PopupMenu::textColourId, theme::text);
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, theme::accent);
+    setColour(juce::PopupMenu::highlightedTextColourId, juce::Colour(0xff1b130c));
+    setColour(juce::ScrollBar::thumbColourId, theme::panelLine.brighter(0.5f));
+}
+
+void PotLabLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool, int, int, int, int,
+                                     juce::ComboBox& box) {
+    const float cy = static_cast<float>(height) * 0.5f;
+    const float x = static_cast<float>(width) - 3.0f;
+    juce::Path arrow;
+    arrow.addTriangle(x - 6.0f, cy - 1.5f, x, cy - 1.5f, x - 3.0f, cy + 2.0f);
+    g.setColour(box.findColour(juce::ComboBox::arrowColourId));
+    g.fillPath(arrow);
+}
+
+void PotLabLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label) {
+    label.setBounds(0, 0, box.getWidth() - 11, box.getHeight());
+    label.setFont(getComboBoxFont(box));
+    label.setJustificationType(juce::Justification::centredRight);
+    label.setBorderSize(juce::BorderSize<int>(0));
+}
+
+juce::Font PotLabLookAndFeel::getComboBoxFont(juce::ComboBox&) { return sansFont(11.0f); }
+juce::Font PotLabLookAndFeel::getPopupMenuFont() { return sansFont(11.0f); }
+
+void PotLabLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                                         float, float, juce::Slider::SliderStyle, juce::Slider& s) {
+    const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+    const float left = static_cast<float>(x) + 3.0f, right = static_cast<float>(x + width) - 3.0f;
+    const float pos = juce::jlimit(left, right, sliderPos);
+    g.setColour(theme::panelLine.brighter(0.3f));
+    g.fillRoundedRectangle(left, cy - 1.0f, right - left, 2.0f, 1.0f);
+    g.setColour(theme::accent.withAlpha(s.isEnabled() ? 0.85f : 0.4f));
+    g.fillRoundedRectangle(left, cy - 1.0f, pos - left, 2.0f, 1.0f);
+    g.setColour(theme::accent);
+    g.fillEllipse(pos - 3.0f, cy - 3.0f, 6.0f, 6.0f);
+}
+
+void PotLabLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool isOver,
+                                             bool) {
+    const auto r = b.getLocalBounds().toFloat();
+    if (b.getProperties().contains(kTabProperty)) {
+        if (b.getToggleState()) {
+            g.setColour(theme::accent);
+            g.fillRect(r.getX(), r.getBottom() - 2.0f, r.getWidth(), 2.0f);
+        }
+        return;
+    }
+    g.setColour(isOver ? theme::accent.withAlpha(0.18f) : juce::Colours::transparentBlack);
+    g.fillRoundedRectangle(r.reduced(0.5f), 3.0f);
+    g.setColour(theme::accent.withAlpha(0.7f));
+    g.drawRoundedRectangle(r.reduced(0.5f), 3.0f, 1.0f);
+}
+
+void PotLabLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool) {
+    const bool tab = b.getProperties().contains(kTabProperty);
+    g.setColour(tab && !b.getToggleState() ? theme::dim : theme::accent);
+    g.setFont(sansFont(11.0f));
+    g.drawText(b.getButtonText(), b.getLocalBounds(), juce::Justification::centred, false);
+}
+
+void PotLabLookAndFeel::drawScrollbar(juce::Graphics& g, juce::ScrollBar& bar, int x, int y, int width, int height,
+                                      bool vertical, int thumbStart, int thumbSize, bool over, bool) {
+    auto r = vertical ? juce::Rectangle<int>(x + width - 4, thumbStart, 3, thumbSize)
+                      : juce::Rectangle<int>(thumbStart, y + height - 4, thumbSize, 3);
+    g.setColour(bar.findColour(juce::ScrollBar::thumbColourId).withAlpha(over ? 1.0f : 0.7f));
+    g.fillRoundedRectangle(r.toFloat(), 1.5f);
 }
 
 juce::String PotLabLookAndFeel::formatKnobValue(double v) {

@@ -28,6 +28,7 @@ target_sources(PotLab PRIVATE
     gui/PotLabLookAndFeel.cpp
     gui/PotKnob.cpp
     gui/PositionSelector.cpp
+    gui/SettingsTabs.cpp
     gui/ResponseData.cpp
     gui/ResponseGraph.cpp
     gui/WoodGrain.cpp)
@@ -39,7 +40,7 @@ target_compile_definitions(PotLab PUBLIC
 
 # Project warning level on our own sources only (the JUCE module sources compile into this target too).
 set_source_files_properties(ABState.cpp Presets.cpp Parameters.cpp PluginProcessor.cpp PluginEditor.cpp
-    gui/PotLabLookAndFeel.cpp gui/PotKnob.cpp gui/PositionSelector.cpp gui/WoodGrain.cpp gui/ResponseData.cpp gui/ResponseGraph.cpp
+    gui/PotLabLookAndFeel.cpp gui/PotKnob.cpp gui/PositionSelector.cpp gui/SettingsTabs.cpp gui/WoodGrain.cpp gui/ResponseData.cpp gui/ResponseGraph.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 target_link_libraries(PotLab
