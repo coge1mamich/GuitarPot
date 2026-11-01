@@ -114,8 +114,8 @@ struct PotLabEditor::Canvas : public juce::Component {
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
         g.drawText("Pot Lab", juce::Rectangle<int>(86 + 24, 14 + 12, 140, 22), juce::Justification::centredLeft, false);
 
-        // Placeholder panels (graph, tabs).
-        for (auto r : { kGraphRegion, kTabsRegion }) {
+        // Placeholder panel (tabs); the graph panel paints itself.
+        for (auto r : { kTabsRegion }) {
             g.setColour(theme::panel);
             g.fillRoundedRectangle(r.toFloat(), 8.0f);
             g.setColour(theme::panelLine);
@@ -131,12 +131,16 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       selector_(*p.apvts.getParameter(ids::position)),
       volumeAttachment_(p.apvts, ids::volume, volume_),
       tone1Attachment_(p.apvts, ids::tone1, tone1_),
-      tone2Attachment_(p.apvts, ids::tone2, tone2_) {
+      tone2Attachment_(p.apvts, ids::tone2, tone2_),
+      graph_(p) {
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone1_), static_cast<juce::Component*>(&tone2_) })
         canvas_->addAndMakeVisible(c);
+
+    canvas_->addAndMakeVisible(graph_);
+    graph_.setBounds(kGraphRegion);
 
     // Guard interior layout: four items, "space-around" with 40 px side padding (mockup).
     const float widths[4] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82, 82 };

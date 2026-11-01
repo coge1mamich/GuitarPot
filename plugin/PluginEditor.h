@@ -9,6 +9,7 @@
 #include "plugin/gui/PositionSelector.h"
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
+#include "plugin/gui/ResponseGraph.h"
 #include "plugin/gui/Theme.h"
 
 namespace potlab {
@@ -21,6 +22,7 @@ public:
     ~PotLabEditor() override;
 
     void resized() override;
+    void refreshGraphNow() { graph_.refreshIfDirty(); }   // snapshot tool: no timer ticks run
 
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
     static inline const juce::Rectangle<int> kGraphRegion { 86, 284, 442, 142 };
@@ -39,6 +41,7 @@ private:
     gui::PositionSelector selector_;
     gui::PotKnob volume_ { "Volume" }, tone1_ { "Tone 1" }, tone2_ { "Tone 2" };
     SliderAttachment volumeAttachment_, tone1Attachment_, tone2Attachment_;
+    gui::ResponseGraph graph_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabEditor)
 };

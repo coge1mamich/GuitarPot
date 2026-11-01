@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
 
     juce::String outPath;
     double scale = 1.0;
-    std::vector<std::pair<juce::String, double>> sets;
+    std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
     for (int i = 1; i < argc; ++i) {
         const juce::String a(argv[i]);
@@ -26,6 +26,11 @@ int main(int argc, char** argv) {
             const int eq = kv.indexOfChar('=');
             if (eq <= 0) { std::fprintf(stderr, "bad --set (want id=value): %s\n", kv.toRawUTF8()); return 2; }
             sets.emplace_back(kv.substring(0, eq), kv.substring(eq + 1).getDoubleValue());
+        } else if (a == "--ab-b" && i + 1 < argc) {
+            const juce::String kv(argv[++i]);
+            const int eq = kv.indexOfChar('=');
+            if (eq <= 0) { std::fprintf(stderr, "bad --ab-b (want id=value): %s\n", kv.toRawUTF8()); return 2; }
+            setsB.emplace_back(kv.substring(0, eq), kv.substring(eq + 1).getDoubleValue());
         } else if (!a.startsWith("--") && outPath.isEmpty()) {
             outPath = a;
         } else {
@@ -34,7 +39,7 @@ int main(int argc, char** argv) {
         }
     }
     if (outPath.isEmpty() || scale < 0.75 || scale > 2.0) {
-        std::fprintf(stderr, "usage: potlab_snapshot <out.png> [--scale 0.75..2.0] [--tab N] [--set id=plainValue]...\n");
+        std::fprintf(stderr, "usage: potlab_snapshot <out.png> [--scale 0.75..2.0] [--tab N] [--set id=plainValue]... [--ab-b id=plainValue]...\n");
         return 2;
     }
 
@@ -45,9 +50,20 @@ int main(int argc, char** argv) {
         p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
     }
 
+    if (!setsB.empty()) {   // build slot B: switch to B, apply, switch back to A
+        processor.ab.switchTo(potlab::ABState::Slot::B);
+        for (const auto& [id, value] : setsB) {
+            auto* p = processor.apvts.getParameter(id);
+            if (p == nullptr) { std::fprintf(stderr, "unknown parameter: %s\n", id.toRawUTF8()); return 2; }
+            p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
+        }
+        processor.ab.switchTo(potlab::ABState::Slot::A);
+    }
+
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
     editor->setSize(juce::roundToInt(potlab::gui::kBaseWidth * scale), juce::roundToInt(potlab::gui::kBaseHeight * scale));
 
+    if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) e->refreshGraphNow();
     const juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
     const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile(outPath);
     file.deleteFile();

@@ -1,0 +1,150 @@
+#include "plugin/gui/ResponseGraph.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+
+#include "plugin/ABState.h"
+#include "plugin/Parameters.h"
+#include "plugin/PluginProcessor.h"
+#include "plugin/gui/PotLabLookAndFeel.h"
+#include "plugin/gui/Theme.h"
+
+namespace potlab::gui {
+
+namespace {
+constexpr float kPlotLeft = 30.0f, kPlotRight = 8.0f, kPlotTop = 26.0f, kPlotBottom = 18.0f;
+constexpr float kDbMax = 18.0f;
+
+bool isAbParam(const char* id) {
+    return std::any_of(kAbParamIds.begin(), kAbParamIds.end(),
+                       [&](const char* a) { return std::string_view(a) == std::string_view(id); });
+}
+
+juce::Font monoFont(float h) { return juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), h, juce::Font::plain)); }
+}  // namespace
+
+ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p) {
+    for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
+
+    for (auto* b : { &aButton_, &bButton_, &copyButton_ }) {
+        b->setConnectedEdges(0);
+        addAndMakeVisible(*b);
+    }
+    aButton_.onClick = [this] { processor_.ab.switchTo(ABState::Slot::A); dirty_ = true; };
+    bButton_.onClick = [this] { processor_.ab.switchTo(ABState::Slot::B); dirty_ = true; };
+    copyButton_.onClick = [this] { processor_.ab.copyActiveToOther(); dirty_ = true; };
+    startTimerHz(30);
+}
+
+ResponseGraph::~ResponseGraph() {
+    stopTimer();
+    for (auto* id : kAllParamIds) processor_.apvts.removeParameterListener(id, this);
+}
+
+void ResponseGraph::parameterChanged(const juce::String&, float) { dirty_.store(true, std::memory_order_relaxed); }
+
+void ResponseGraph::timerCallback() { refreshIfDirty(); }
+
+bool ResponseGraph::refreshIfDirty() {
+    if (!dirty_.exchange(false, std::memory_order_relaxed)) return false;
+    recompute();
+    repaint();
+    return true;
+}
+
+void ResponseGraph::recompute() {
+    auto& apvts = processor_.apvts;
+    auto live = [&](const char* id) { return apvts.getRawParameterValue(id)->load(); };
+    const auto rec = makeRecordingParams(live);
+    active_ = computeResponseDb(makeUserParams(live), rec);
+
+    const auto activeSlot = processor_.ab.active();
+    const auto other = activeSlot == ABState::Slot::A ? ABState::Slot::B : ABState::Slot::A;
+    auto snap = [&](const char* id) { return isAbParam(id) ? processor_.ab.snapshotValue(other, id) : live(id); };
+    inactive_ = computeResponseDb(makeUserParams(snap), rec);
+    shownSlot_ = activeSlot == ABState::Slot::A ? 0 : 1;
+
+    // Active slot's button is filled with the accent colour.
+    const bool aActive = shownSlot_ == 0;
+    auto style = [](juce::TextButton& b, bool on) {
+        b.setColour(juce::TextButton::buttonColourId, on ? theme::accent : juce::Colours::transparentBlack);
+        b.setColour(juce::TextButton::textColourOffId, on ? juce::Colour(0xff1a1208) : theme::dim);
+    };
+    style(aButton_, aActive);
+    style(bButton_, !aActive);
+    style(copyButton_, false);
+}
+
+juce::Rectangle<float> ResponseGraph::plotArea() const {
+    return getLocalBounds().toFloat().withTrimmedLeft(kPlotLeft).withTrimmedRight(kPlotRight)
+        .withTrimmedTop(kPlotTop).withTrimmedBottom(kPlotBottom);
+}
+
+void ResponseGraph::resized() {
+    // Mockup: buttons 10 px from the left, 6 px from the top, 4 px apart.
+    aButton_.setBounds(10, 6, 20, 17);
+    bButton_.setBounds(34, 6, 20, 17);
+    copyButton_.setBounds(58, 6, 34, 17);
+}
+
+void ResponseGraph::paint(juce::Graphics& g) {
+    const auto bounds = getLocalBounds().toFloat();
+    g.setColour(theme::panel);
+    g.fillRoundedRectangle(bounds, 8.0f);
+
+    const auto plot = plotArea();
+    auto yOf = [&](float db) { return plot.getBottom() - (db + kDbMax) / (2.0f * kDbMax) * plot.getHeight(); };
+    auto xOfHz = [&](double hz) {
+        return plot.getX() + static_cast<float>(std::log(hz / 20.0) / std::log(1000.0)) * plot.getWidth();
+    };
+
+    // Grid: 100 Hz / 1 kHz / 10 kHz verticals; 0 / -6 / -12 dB horizontals.
+    g.setColour(theme::panelLine);
+    for (float db : { 0.0f, -6.0f, -12.0f }) g.drawHorizontalLine(juce::roundToInt(yOf(db)), plot.getX(), plot.getRight());
+    for (double hz : { 100.0, 1000.0, 10000.0 }) g.drawVerticalLine(juce::roundToInt(xOfHz(hz)), plot.getY(), plot.getBottom());
+
+    g.setColour(theme::dim);
+    g.setFont(monoFont(9.0f));
+    g.drawText("0dB", 2, juce::roundToInt(yOf(0.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
+    g.drawText("-12", 2, juce::roundToInt(yOf(-12.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
+    for (auto [hz, label] : { std::pair { 100.0, "100" }, std::pair { 1000.0, "1k" }, std::pair { 10000.0, "10k" } })
+        g.drawText(label, juce::roundToInt(xOfHz(hz)) - 18, juce::roundToInt(plot.getBottom()) + 3, 36, 11,
+                   juce::Justification::centred, false);
+
+    auto curve = [&](const std::array<float, kGraphPoints>& v) {
+        juce::Path p;
+        for (int i = 0; i < kGraphPoints; ++i) {
+            const float x = plot.getX() + plot.getWidth() * static_cast<float>(i) / (kGraphPoints - 1);
+            const float y = yOf(v[static_cast<std::size_t>(i)]);
+            if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+        }
+        return p;
+    };
+
+    {
+        juce::Graphics::ScopedSaveState s(g);
+        g.reduceClipRegion(plot.expanded(0.0f, 2.0f).toNearestInt());
+        // Inactive slot: dashed dim 1.3 px (dash 4 / gap 3).
+        const juce::Path ip = curve(inactive_);
+        juce::Path dashed;
+        const float dashes[] = { 4.0f, 3.0f };
+        juce::PathStrokeType(1.3f).createDashedStroke(dashed, ip, dashes, 2);
+        g.setColour(theme::dim);
+        g.fillPath(dashed);
+        // Active slot: solid accent 2 px.
+        g.setColour(theme::accent);
+        g.strokePath(curve(active_), juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // Legend, top right.
+    g.setFont(PotLabLookAndFeel::sansFont(10.0f));
+    const auto legend = juce::Rectangle<int>(getWidth() - 10 - 150, 6, 150, 14);
+    g.setColour(theme::dim);
+    g.drawText(juce::String(juce::CharPointer_UTF8("\xe2\x80\x94 ")) + "active   - - other slot", legend, juce::Justification::centredRight, false);
+
+    g.setColour(theme::panelLine);
+    g.drawRoundedRectangle(bounds.reduced(0.5f), 8.0f, 1.0f);
+}
+
+}  // namespace potlab::gui

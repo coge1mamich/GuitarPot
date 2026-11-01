@@ -1,0 +1,48 @@
+#pragma once
+
+// Frequency-response panel (spec 6.3 / 6.4): H_virt/H_rec of the active A/B slot (solid) and the
+// inactive slot (dashed), plus the A / B / A->B buttons. Message-thread only, except the APVTS
+// listener callback, which only sets an atomic flag.
+
+#include <array>
+#include <atomic>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "plugin/gui/ResponseData.h"
+
+namespace potlab {
+class PotLabProcessor;
+}
+
+namespace potlab::gui {
+
+class ResponseGraph : public juce::Component,
+                      private juce::Timer,
+                      private juce::AudioProcessorValueTreeState::Listener {
+public:
+    explicit ResponseGraph(PotLabProcessor&);
+    ~ResponseGraph() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+
+    // Recomputes now if dirty (the timer calls this at 30 Hz); returns whether it recomputed.
+    bool refreshIfDirty();
+
+private:
+    void timerCallback() override;
+    void parameterChanged(const juce::String&, float) override;   // may run on the audio thread
+    void recompute();
+    juce::Rectangle<float> plotArea() const;
+
+    PotLabProcessor& processor_;
+    juce::TextButton aButton_ { "A" }, bButton_ { "B" }, copyButton_ { juce::CharPointer_UTF8("A\xe2\x86\x92" "B") };
+    std::array<float, kGraphPoints> active_ {}, inactive_ {};
+    std::atomic<bool> dirty_ { true };
+    int shownSlot_ = -1;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ResponseGraph)
+};
+
+}  // namespace potlab::gui
