@@ -85,6 +85,14 @@ struct Backdrop : public juce::Component {
         paintWoodGrain(g, bounds, 0x7157u);
         if (skin.grainStrength < 1.0f) g.endTransparencyLayer();
         if (skin.flame > 0.0f) paintFlame(g, bounds, 0x5a31u, skin.flame);
+        if (skin.binding.getAlpha() > 0) {   // cream binding along the edge, with a dark line either side of it
+            g.setColour(juce::Colour(0x66000000));
+            g.drawRoundedRectangle(bounds.reduced(2.5f), 8.0f, 1.0f);
+            g.setColour(skin.binding);
+            g.drawRoundedRectangle(bounds.reduced(5.5f), 6.0f, 3.2f);
+            g.setColour(juce::Colour(0x55000000));
+            g.drawRoundedRectangle(bounds.reduced(8.5f), 4.0f, 0.8f);
+        }
 
         if (skin.surface != Surface::bare) {
             // Pickguard, or the control plate.
@@ -223,7 +231,7 @@ struct PotLabEditor::Canvas : public juce::Component {
     void lookAndFeelChanged() override { updateHeader(); }
 
     // The skin name sits right of the "Pot Lab" mark, in the skin's header row.
-    void updateHeader() { skinSwitcher.setBounds(176, skinOf(*this).headerY + 2, 150, 18); }
+    void updateHeader() { skinSwitcher.setBounds(176, skinOf(*this).headerY + 2, 210, 18); }
 
     SkinSwitcher skinSwitcher;
 

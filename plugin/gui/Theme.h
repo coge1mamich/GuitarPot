@@ -26,17 +26,17 @@ constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed a
 // The knobs and the pickup selector are drawn at their design sizes (an 82 px knob) and laid out this much larger.
 constexpr float kControlScale = 1.25f;
 
-enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed, lpTopHat };
+enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed, lpTopHat, gretschG };
 
 // The pickup selector: a cream tip sliding in a slot, a Telecaster lever switch with a black rectangular
-// tip, or a Les Paul toggle with an amber tip.
-enum class SelectorStyle { slideTip, lever, toggle };
+// tip, a Les Paul toggle on a lettered plate, or a Gretsch mini toggle with an ivory tip on a nickel nut.
+enum class SelectorStyle { slideTip, lever, toggle, miniToggle };
 
 // What the controls sit on: the pickguard, a control plate on the body (a shorter, rounder panel whose
 // header row sits lower), or nothing: the controls are mounted straight into the body.
 enum class Surface { pickguard, controlPlate, bare };
 
-enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, lpHoneyBurst, count };   // appended: saved ids stay valid
+enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, lpHoneyBurst, tennesseanDarkCherry, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -62,6 +62,7 @@ struct Skin {
     KnobStyle knob;
     SelectorStyle selector;
     bool vintageToggle;    // toggle switch: cream plate with orange lettering and an amber tip, instead of black
+    juce::Colour binding;  // cream binding round the body's edge (transparent = none)
 };
 
 inline const Skin& skinFor(SkinId id) {
@@ -76,7 +77,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff4a3a14), juce::Colour(0xff3d2f10), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::lpSpeed, SelectorStyle::toggle, false },
+          KnobStyle::lpSpeed, SelectorStyle::toggle, false, juce::Colours::transparentBlack },
         { "Strat Sunburst",
           true, 4,
           { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
@@ -87,7 +88,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xfff5f2e9), juce::Colour(0xffe4dfce), juce::Colour(0xffd8d2bf),
           juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::stratHat, SelectorStyle::slideTip, false },
+          KnobStyle::stratHat, SelectorStyle::slideTip, false, juce::Colours::transparentBlack },
         { "Tele Red",
           true, 4,
           { juce::Colour(0xffd9482f), juce::Colour(0xffc43425), juce::Colour(0xff9d2418), juce::Colour(0xff5e100a) },
@@ -98,7 +99,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xffc9c8c1), juce::Colour(0xff8d8c86), juce::Colour(0xffd8d6cf),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::teleBarrel, SelectorStyle::lever, false },
+          KnobStyle::teleBarrel, SelectorStyle::lever, false, juce::Colours::transparentBlack },
         { "LP Honey Burst",
           true, 4,
           { juce::Colour(0xfff0b840), juce::Colour(0xffdd9a2e), juce::Colour(0xffb4481a), juce::Colour(0xff4a170a) },
@@ -109,7 +110,18 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff2f1a08), juce::Colour(0xff2a1606), juce::Colour(0xff8c2410),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::lpTopHat, SelectorStyle::toggle, true },
+          KnobStyle::lpTopHat, SelectorStyle::toggle, true, juce::Colours::transparentBlack },
+        { "Tennessean Dark Cherry",
+          true, 4,
+          { juce::Colour(0xff7e2a16), juce::Colour(0xff651f10), juce::Colour(0xff3f130a), juce::Colour(0xff1d0805) },
+          { 0.0f, 0.4f, 0.74f, 1.0f },
+          1.0f,
+          0.0f,
+          Surface::bare, 26,
+          juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
+          juce::Colour(0xffe6d6ac), juce::Colour(0xffefe2bd), juce::Colour(0xffffcf6a),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::gretschG, SelectorStyle::miniToggle, false, juce::Colour(0xffefe6c8) },
     };
     return skins[static_cast<int>(id)];
 }
