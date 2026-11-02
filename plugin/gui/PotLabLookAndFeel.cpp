@@ -2,6 +2,7 @@
 
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/StratKnob.h"
+#include "plugin/gui/TeleKnob.h"
 #include "plugin/gui/Theme.h"
 
 namespace potlab::gui {
@@ -135,6 +136,11 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
+    if (skin().knob == KnobStyle::teleBarrel) {
+        paintTeleKnob(g, box, startAngle + proportion * (endAngle - startAngle));
+        if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
+        return;
+    }
     if (skin().knob == KnobStyle::stratHat) {
         const float angle = startAngle + proportion * (endAngle - startAngle);
         juce::String top = knob != nullptr ? knob->getCaption() : juce::String();

@@ -50,7 +50,15 @@ struct Backdrop : public juce::Component {
         juce::Path clip;
         clip.addRoundedRectangle(bounds, 10.0f);
         g.reduceClipRegion(clip);
-        const auto guard = PotLabEditor::kGuardRegion.toFloat();
+        const bool plate = skin.surface == Surface::controlPlate;
+        const auto guard = plate ? PotLabEditor::kGuardRegion.toFloat().withSizeKeepingCentre(728.0f, 204.0f)
+                                 : PotLabEditor::kGuardRegion.toFloat();
+        const auto shape = [plate](juce::Rectangle<float> r) {
+            if (!plate) return guardPath(r);
+            juce::Path p;
+            p.addRoundedRectangle(r, 30.0f);
+            return p;
+        };
 
         // Body: the skin's finish + wood grain.
         const float w = bounds.getWidth(), h = bounds.getHeight();
@@ -77,8 +85,8 @@ struct Backdrop : public juce::Component {
         paintWoodGrain(g, bounds, 0x7157u);
         if (skin.grainStrength < 1.0f) g.endTransparencyLayer();
 
-        // Pickguard.
-        const juce::Path gp = guardPath(guard);
+        // Pickguard, or the control plate.
+        const juce::Path gp = shape(guard);
         juce::DropShadow(juce::Colour(0x88000000), 16, { 0, 6 }).drawForPath(g, gp);
         const float a = juce::degreesToRadians(160.0f);
         const juce::Point<float> gd(std::sin(a), -std::cos(a));
@@ -93,20 +101,34 @@ struct Backdrop : public juce::Component {
             g.setColour(skin.guardEdge);
             g.strokePath(gp, juce::PathStrokeType(6.0f));
             g.setColour(juce::Colours::black);
-            juce::Path inner = guardPath(guard.reduced(3.0f));
+            juce::Path inner = shape(guard.reduced(3.0f));
             g.strokePath(inner, juce::PathStrokeType(1.0f));
             g.setColour(juce::Colour(0x14ffffff));
-            g.strokePath(guardPath(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
+            g.strokePath(shape(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
+            if (plate) {   // polished metal: a soft diagonal reflection across the plate
+                juce::Path band;
+                band.addQuadrilateral(guard.getX() + 150.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
+                                      guard.getX() + 560.0f, guard.getY(), guard.getX() + 440.0f, guard.getY());
+                g.setColour(juce::Colour(0x12ffffff));
+                g.fillPath(band);
+            }
         }
-        for (auto p : { juce::Point<float>(guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f),
-                        juce::Point<float>(guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f),
-                        juce::Point<float>(guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f),
-                        juce::Point<float>(guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f) })
-            paintScrew(g, p);
+        std::vector<juce::Point<float>> screws;
+        if (plate)
+            screws = { { guard.getX() + 13.0f, guard.getY() + 13.0f },
+                       { guard.getX() + 13.0f, guard.getBottom() - 13.0f },
+                       { guard.getRight() - 13.0f, guard.getY() + 13.0f },
+                       { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };
+        else
+            screws = { { guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f },
+                       { guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f },
+                       { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
+                       { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
+        for (auto p : screws) paintScrew(g, p);
 
         g.setColour(skin.brand);
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
-        g.drawText("Pot Lab", juce::Rectangle<int>(86 + 24, 14 + 12, 140, 22), juce::Justification::centredLeft, false);
+        g.drawText("Pot Lab", juce::Rectangle<int>(86 + 24, skin.headerY, 140, 22), juce::Justification::centredLeft, false);
 
         // Placeholder panel (tabs); the graph panel paints itself.
         for (auto r : { PotLabEditor::kTabsRegion }) {
@@ -155,9 +177,13 @@ struct PotLabEditor::Canvas : public juce::Component {
     Canvas() {
         addAndMakeVisible(backdrop_);
         addAndMakeVisible(skinSwitcher);
-        skinSwitcher.setBounds(176, 28, 150, 18);   // right of the "Pot Lab" mark
+        updateHeader();
     }
     void resized() override { backdrop_.setBounds(getLocalBounds()); }
+    void lookAndFeelChanged() override { updateHeader(); }
+
+    // The skin name sits right of the "Pot Lab" mark, in the skin's header row.
+    void updateHeader() { skinSwitcher.setBounds(176, skinOf(*this).headerY + 2, 150, 18); }
 
     SkinSwitcher skinSwitcher;
 
@@ -181,6 +207,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     lookAndFeel_.setSkin(storedSkin());
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
+    canvas_->updateHeader();
     canvas_->skinSwitcher.onStep = [this](int delta) {
         const int n = static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins;
         apvts_.state.setProperty(kSkinProperty, n % kNumSkins, nullptr);   // valueTreePropertyChanged applies it

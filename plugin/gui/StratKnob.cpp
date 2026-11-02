@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "plugin/gui/Oblique.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 
 namespace potlab::gui {
@@ -39,26 +40,16 @@ void paintStratKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle, 
     const float R = box.getWidth() * 0.5f * kFill;
     const float k = R / (PotLabLookAndFeel::kKnobDiameter * 0.5f);   // 1.0 at the base size
 
-    // Depths on the guard shrink by sinE, heights lift by cosE.
-    const float elevation = juce::degreesToRadians(kElevationDegrees);
-    const float sinE = std::sin(elevation), cosE = std::cos(elevation);
     const float zFlange = 4.0f * k, zTop = zFlange + kSlopeHeight * k;   // heights of the flange and the flat top
     const float rFlange = R * 0.78f, rTop = R * 0.56f, rNumbers = R * 0.89f;
-    const juce::Point<float> o(box.getCentreX(), box.getBottom() - 4.0f * k - R * sinE);   // centre on the guard
-
-    auto polar = [](float radius, float a) { return juce::Point<float>(radius * std::sin(a), -radius * std::cos(a)); };
-    auto project = [&](juce::Point<float> p, float z) { return juce::Point<float>(o.x + p.x, o.y + p.y * sinE - z * cosE); };
-    auto planeAt = [&](float z) { return juce::AffineTransform::scale(1.0f, sinE).translated(o.x, o.y - z * cosE); };
-    auto circleAt = [&](float radius, float z) {
-        juce::Path p;
-        constexpr int n = 72;
-        for (int i = 0; i < n; ++i) {
-            const auto pt = project(polar(radius, 2.0f * pi * static_cast<float>(i) / n), z);
-            if (i == 0) p.startNewSubPath(pt); else p.lineTo(pt);
-        }
-        p.closeSubPath();
-        return p;
-    };
+    Oblique v(kElevationDegrees, { box.getCentreX(), 0.0f });
+    v.o.y = box.getBottom() - 4.0f * k - R * v.sinE;   // the axis on the guard, above the bottom margin
+    const float sinE = v.sinE, cosE = v.cosE;
+    const auto& o = v.o;
+    auto polar = Oblique::polar;
+    auto project = [&](juce::Point<float> p, float z) { return v.project(p, z); };
+    auto planeAt = [&](float z) { return v.planeAt(z); };
+    auto circleAt = [&](float radius, float z) { return v.circleAt(radius, z); };
 
     {   // Cast shadow of the footprint.
         juce::Path foot;

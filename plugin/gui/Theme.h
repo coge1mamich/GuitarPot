@@ -23,9 +23,13 @@ inline const juce::Colour ioText { 0xffd9c7a4 };
 
 constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed aspect
 
-enum class KnobStyle { juniorKnurled, stratHat };
+enum class KnobStyle { juniorKnurled, stratHat, teleBarrel };
 
-enum class SkinId { juniorTvYellow = 0, stratSunburst, count };
+// What the controls sit on: the pickguard, or a control plate on the body (the plate is a shorter,
+// rounder panel; its header row sits lower).
+enum class Surface { pickguard, controlPlate };
+
+enum class SkinId { juniorTvYellow = 0, stratSunburst, teleButterscotch, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -39,7 +43,9 @@ struct Skin {
     float bodyPos[4];
     float grainStrength;   // 0..1, scales the wood grain overlay
 
-    juce::Colour guardTop, guardBottom, guardEdge;
+    Surface surface;
+    int headerY;           // top of the brand / skin-name row, in base coordinates
+    juce::Colour guardTop, guardBottom, guardEdge;   // the surface fill and its rim (also the selector slot's rim)
     juce::Colour ink;      // captions and position numbers on the guard
     juce::Colour brand;    // the "Pot Lab" mark
     juce::Colour markOn;   // active position number
@@ -55,6 +61,7 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xffe9cf7c), juce::Colour(0xffd9b85d), juce::Colour(0xffc9a34b), juce::Colour() },
           { 0.0f, 0.45f, 1.0f, 1.0f },
           1.0f,
+          Surface::pickguard, 26,
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xffc9b994), juce::Colour(0xffe9d9b0), theme::accent,
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
@@ -64,10 +71,21 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
           { 0.0f, 0.28f, 0.6f, 1.0f },
           0.35f,
+          Surface::pickguard, 26,
           juce::Colour(0xfff5f2e9), juce::Colour(0xffe4dfce), juce::Colour(0xffd8d2bf),
           juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::stratHat },
+        { "Tele Butterscotch",
+          true, 4,
+          { juce::Colour(0xfff5c63a), juce::Colour(0xffeeb62c), juce::Colour(0xffd98f20), juce::Colour(0xff9c520e) },
+          { 0.0f, 0.5f, 0.8f, 1.0f },
+          0.6f,
+          Surface::controlPlate, 52,
+          juce::Colour(0xff2c2f34), juce::Colour(0xff0d0e10), juce::Colour(0xffb9bfc6),
+          juce::Colour(0xffaab1b9), juce::Colour(0xffd6dbe1), juce::Colour(0xfff2c23a),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::teleBarrel },
     };
     return skins[static_cast<int>(id)];
 }
