@@ -160,7 +160,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
-    if (skin().knob == KnobStyle::lpGoldTopHat) {
+    if (skin().knob == KnobStyle::lpTopHat) {
         paintTopHatKnob(g, box, startAngle + proportion * (endAngle - startAngle));
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;

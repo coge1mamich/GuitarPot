@@ -26,7 +26,7 @@ constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed a
 // The knobs and the pickup selector are drawn at their design sizes (an 82 px knob) and laid out this much larger.
 constexpr float kControlScale = 1.25f;
 
-enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed, lpGoldTopHat };
+enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed, lpTopHat };
 
 // The pickup selector: a cream tip sliding in a slot, a Telecaster lever switch with a black rectangular
 // tip, or a Les Paul toggle with an amber tip.
@@ -108,7 +108,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff2f1a08), juce::Colour(0xff2a1606), juce::Colour(0xff8c2410),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::lpGoldTopHat, SelectorStyle::toggle },
+          KnobStyle::lpTopHat, SelectorStyle::toggle },
     };
     return skins[static_cast<int>(id)];
 }
