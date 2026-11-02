@@ -48,7 +48,7 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
 void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     constexpr float pi = juce::MathConstants<float>::pi;
     const Oblique v(66.0f, pivot);
-    constexpr float kRadius = 19.0f, kHole = 7.5f, kThickness = 2.0f;
+    constexpr float kRadius = 26.0f, kHole = 10.0f, kThickness = 2.6f;
 
     juce::Path foot = v.circleAt(kRadius, 0.0f);
     juce::DropShadow(juce::Colour(0x99000000), 6, { 0, 3 }).drawForPath(g, foot);
@@ -68,21 +68,21 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     {   // Gold lettering, turned a quarter either way so it reads along the plate's sides.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(kThickness));
-        g.setFont(PotLabLookAndFeel::serifFont(6.2f, juce::Font::bold).withExtraKerningFactor(0.05f));
-        const struct { const char* text; float x, rotation; } words[] = { { "RHYTHM", -13.8f, -0.5f * pi },
-                                                                       { "TREBLE", 13.8f, 0.5f * pi } };
+        g.setFont(PotLabLookAndFeel::serifFont(7.4f, juce::Font::bold).withExtraKerningFactor(0.02f));
+        const struct { const char* text; float x, rotation; } words[] = { { "RHYTHM", -17.6f, -0.5f * pi },
+                                                                       { "TREBLE", 17.6f, 0.5f * pi } };
         for (const auto& w : words) {
             juce::Graphics::ScopedSaveState word(g);
             g.addTransform(juce::AffineTransform::rotation(w.rotation, w.x, 0.0f));
-            const auto area = juce::Rectangle<float>(26.0f, 8.0f).withCentre({ w.x, 0.0f });
+            const auto area = juce::Rectangle<float>(36.0f, 11.0f).withCentre({ w.x, 0.0f });
             g.setColour(juce::Colour(0xaa000000));
-            g.drawText(w.text, area.translated(0.0f, 0.6f), juce::Justification::centred, false);
+            g.drawText(w.text, area.translated(0.0f, 0.8f), juce::Justification::centred, false);
             g.setColour(juce::Colour(0xffd2ad55));
             g.drawText(w.text, area, juce::Justification::centred, false);
         }
     }
 
-    const auto nut = juce::Rectangle<float>(13.0f, 8.0f).withCentre({ pivot.x, pivot.y - kThickness * v.cosE });
+    const auto nut = juce::Rectangle<float>(17.0f, 10.5f).withCentre({ pivot.x, pivot.y - kThickness * v.cosE });
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
                                            nut.getRight(), nut.getBottom(), false));
     g.fillEllipse(nut);
@@ -243,7 +243,7 @@ void PositionSelector::paint(juce::Graphics& g) {
                juce::Justification::centred, false);
 
     if (toggle) {
-        paintToggle(g, { leverX(1), slot.getCentreY() - 3.0f }, leverStopFor(position_));
+        paintToggle(g, { leverX(1), slot.getCentreY() - 9.0f }, leverStopFor(position_));
         return;
     }
     if (lever) {
