@@ -124,30 +124,41 @@ void paintGretschKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle
     g.setColour(juce::Colour(0xff7b7d82));
     g.strokePath(top, juce::PathStrokeType(0.9f));
 
-    {   // The engraved logo: an arrow with a squared G, turning with the knob so the arrow points where it points.
+    {   // The engraved logo: a squared G with an arrow through it, the head out at the upper left. It turns with
+        // the knob as one piece; the arrow points where the knob points, and with the arrow at the upper left
+        // (the pointer at -45 degrees) the G stands upright.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(height));
-        g.addTransform(juce::AffineTransform::rotation(angle + 0.5f * pi));   // the arrow's tip is at local -x
-        juce::Path logo;
-        logo.startNewSubPath(10.0f * k, 0.0f);                 // the shaft, tail to tip
-        logo.lineTo(-14.0f * k, 0.0f);
-        logo.startNewSubPath(-8.5f * k, -3.6f * k);            // the head
-        logo.lineTo(-14.0f * k, 0.0f);
-        logo.lineTo(-8.5f * k, 3.6f * k);
-        logo.startNewSubPath(7.0f * k, -3.0f * k);             // the fletching
-        logo.lineTo(10.0f * k, 0.0f);
-        logo.lineTo(7.0f * k, 3.0f * k);
-        logo.startNewSubPath(4.5f * k, -10.5f * k);            // the squared G above the shaft
-        logo.lineTo(-4.0f * k, -10.5f * k);
-        logo.lineTo(-4.0f * k, -2.5f * k);
-        logo.lineTo(4.5f * k, -2.5f * k);
-        logo.lineTo(4.5f * k, -6.8f * k);
-        logo.lineTo(0.5f * k, -6.8f * k);
-        const juce::PathStrokeType stroke(1.5f * k, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
-        g.setColour(juce::Colour(0x55000000));
-        g.strokePath(logo, stroke, juce::AffineTransform::translation(0.5f * k, 0.8f * k));
+        g.addTransform(juce::AffineTransform::rotation(angle + 0.25f * pi));
+        auto pt = [&](float x, float y) { return juce::Point<float>(x * k, y * k); };
+        juce::Path letter;   // the G
+        letter.startNewSubPath(pt(6.0f, -6.5f));
+        letter.lineTo(pt(-6.0f, -6.5f));
+        letter.lineTo(pt(-6.0f, 6.5f));
+        letter.lineTo(pt(6.0f, 6.5f));
+        letter.lineTo(pt(6.0f, 0.5f));
+        letter.lineTo(pt(0.0f, 0.5f));
+        juce::Path arrow;    // the shaft, from the tail at the lower right to the tip at the upper left
+        arrow.startNewSubPath(pt(11.0f, 11.0f));
+        arrow.lineTo(pt(-13.0f, -13.0f));
+        arrow.startNewSubPath(pt(-11.25f, -7.26f));   // the head
+        arrow.lineTo(pt(-13.0f, -13.0f));
+        arrow.lineTo(pt(-7.26f, -11.25f));
+        for (const float along : { 6.5f, 10.5f }) {   // two pairs of fletching
+            const float x = along, y = along;
+            arrow.startNewSubPath(pt(x + 2.6f, y - 2.6f));
+            arrow.lineTo(pt(x - 1.5f, y - 1.5f));
+            arrow.lineTo(pt(x - 2.6f, y + 2.6f));
+        }
+        const juce::PathStrokeType letterStroke(1.9f * k, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
+        const juce::PathStrokeType arrowStroke(1.4f * k, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
+        const auto shift = juce::AffineTransform::translation(0.5f * k, 0.8f * k);
+        g.setColour(juce::Colour(0x55000000));   // a dark edge under the engraving
+        g.strokePath(letter, letterStroke, shift);
+        g.strokePath(arrow, arrowStroke, shift);
         g.setColour(juce::Colour(0xffe9dfae));
-        g.strokePath(logo, stroke);
+        g.strokePath(letter, letterStroke);
+        g.strokePath(arrow, arrowStroke);
     }
 }
 
