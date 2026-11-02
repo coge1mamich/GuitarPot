@@ -21,9 +21,9 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
     const float k = box.getWidth() / PotLabLookAndFeel::kKnobDiameter * kSize;   // 1.0 = the design size
 
     // The skirt with a thin brim, then a clear cup (radius r1, to z1) with a small post inside it (r2, to z2).
-    const float R = 27.0f * k, r1 = 0.46f * R, r2 = 0.24f * R;
-    const float zBrim = 2.0f * k, zSkirt = zBrim + 4.0f * k, z1 = zSkirt + 8.5f * k, z2 = zSkirt + 6.0f * k;
-    const float rNumbers = 0.72f * R;
+    const float R = 27.0f * k, r1 = 0.54f * R, r2 = 0.28f * R;
+    const float zBrim = 2.0f * k, zSkirt = zBrim + 4.0f * k, z1 = zSkirt + 7.0f * k, z2 = zSkirt + 5.0f * k;
+    const float rNumbers = 0.77f * R;
     const float zNumbers = zBrim + (R - rNumbers) / (R - r1) * (zSkirt - zBrim);
 
     Oblique v(kElevationDegrees, { box.getCentreX(), 0.0f });
@@ -100,9 +100,9 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
             if (step < 0.9f && n != 0) continue;   // no ticks under the gap at the bottom
             const float a = angle + juce::degreesToRadians(135.0f - 27.0f * step);
             const bool whole = (n % 2) == 0;
-            g.drawLine({ polar((whole ? 0.90f : 0.94f) * R, a), polar(0.985f * R, a) }, (whole ? 1.1f : 0.8f) * k);
+            g.drawLine({ polar((whole ? 0.92f : 0.95f) * R, a), polar(0.985f * R, a) }, (whole ? 1.1f : 0.8f) * k);
         }
-        g.setFont(PotLabLookAndFeel::sansFont(7.4f * k, juce::Font::bold));
+        g.setFont(PotLabLookAndFeel::sansFont(6.8f * k, juce::Font::bold));
         for (int n = 1; n <= 10; ++n) {
             const float a = angle + juce::degreesToRadians(135.0f - 27.0f * static_cast<float>(n));
             const auto p = polar(rNumbers, a);
