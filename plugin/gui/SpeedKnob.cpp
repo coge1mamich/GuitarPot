@@ -17,8 +17,12 @@ constexpr int kFacets = 72;
 void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) {
     constexpr float pi = juce::MathConstants<float>::pi;
     const float k = box.getWidth() / PotLabLookAndFeel::kKnobDiameter;   // 1.0 at the base size
-    const float R = 27.0f * k, zTop = 17.0f * k, rTop = 0.56f * R;
-    const float zNumbers = 5.0f * k, rNumbers = R - (R - rTop) * zNumbers / zTop;   // on the lower slope
+
+    // Two tiers: a flared skirt with a thin vertical brim, and a short cylindrical cap on it.
+    const float R = 27.0f * k, rCap = 0.47f * R;
+    const float zBrim = 2.2f * k, zSkirt = zBrim + 5.0f * k, zCap = zSkirt + 8.0f * k;
+    const float rNumbers = 0.775f * R;
+    const float zNumbers = zBrim + (R - rNumbers) / (R - rCap) * (zSkirt - zBrim);   // the skirt's height there
 
     Oblique v(kElevationDegrees, { box.getCentreX(), 0.0f });
     v.o.y = box.getBottom() - 5.0f * k - R * v.sinE;   // the axis on the body, above the bottom margin
@@ -45,9 +49,32 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
         g.strokePath(v.circleAt(rW * 0.92f, thickness), juce::PathStrokeType(0.7f));
     }
 
-    {   // The bell: a cone of thin facets, far side first, black with a soft sheen.
-        const float dr = R - rTop, len = std::hypot(dr, zTop);
-        const float nr = zTop / len, nz = dr / len;   // outward normal of the cone, radial and vertical parts
+    // The front half of a vertical band at `radius` between two heights, filled with a glossy black that
+    // has a narrow bright reflection on the left and a faint one on the right.
+    auto wall = [&](float radius, float z0, float z1, float highlight) {
+        juce::Path p;
+        constexpr int n = 48;
+        for (int i = 0; i <= n; ++i) {
+            const auto pt = v.project(polar(radius, pi * 0.5f + pi * static_cast<float>(i) / n), z1);
+            if (i == 0) p.startNewSubPath(pt); else p.lineTo(pt);
+        }
+        for (int i = n; i >= 0; --i) p.lineTo(v.project(polar(radius, pi * 0.5f + pi * static_cast<float>(i) / n), z0));
+        p.closeSubPath();
+        juce::ColourGradient fill(juce::Colour(0xff111111), o.x - radius, 0.0f, juce::Colour(0xff0e0e0e), o.x + radius, 0.0f, false);
+        fill.addColour(0.16, juce::Colour(0xff2a2a2a));
+        fill.addColour(0.27, juce::Colour::fromFloatRGBA(0.2f + highlight, 0.2f + highlight, 0.2f + highlight, 1.0f));
+        fill.addColour(0.40, juce::Colour(0xff0a0a0a));
+        fill.addColour(0.86, juce::Colour(0xff060606));
+        fill.addColour(0.93, juce::Colour(0xff1d1d1d));
+        g.setGradientFill(fill);
+        g.fillPath(p);
+    };
+
+    wall(R, 0.0f, zBrim, 0.30f);   // the thin brim
+
+    {   // The skirt: a shallow cone of thin facets, far side first, glossy black with soft sheens.
+        const float dr = R - rCap, dz = zSkirt - zBrim, len = std::hypot(dr, dz);
+        const float nr = dz / len, nz = dr / len;   // outward normal of the cone, radial and vertical parts
         struct Facet { float a0, a1, uy; };
         std::array<Facet, kFacets> facets;
         for (int i = 0; i < kFacets; ++i) {
@@ -57,54 +84,63 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
         std::sort(facets.begin(), facets.end(), [](const Facet& a, const Facet& b) { return a.uy < b.uy; });
         for (const auto& f : facets) {
             const float am = 0.5f * (f.a0 + f.a1), ux = std::sin(am), uy = f.uy;
-            const float lit = juce::jlimit(0.0f, 1.0f, nr * (-0.35f * ux + 0.40f * uy) + nz * 0.85f);
+            const float lit = juce::jlimit(0.0f, 1.0f, nr * (-0.45f * ux + 0.35f * uy) + nz * 0.85f);
             juce::Path p;
-            p.startNewSubPath(v.project(polar(R, f.a0), 0.0f));
-            p.lineTo(v.project(polar(R, f.a1), 0.0f));
-            p.lineTo(v.project(polar(rTop, f.a1), zTop));
-            p.lineTo(v.project(polar(rTop, f.a0), zTop));
+            p.startNewSubPath(v.project(polar(R, f.a0), zBrim));
+            p.lineTo(v.project(polar(R, f.a1), zBrim));
+            p.lineTo(v.project(polar(rCap, f.a1), zSkirt));
+            p.lineTo(v.project(polar(rCap, f.a0), zSkirt));
             p.closeSubPath();
-            const auto colour = juce::Colour(0xff0d0c0b).interpolatedWith(juce::Colour(0xff55514c), lit * lit);
-            g.setColour(colour);
+            g.setColour(juce::Colour(0xff060606).interpolatedWith(juce::Colour(0xff3d3d3d), lit * lit * lit));
             g.fillPath(p);
             g.strokePath(p, juce::PathStrokeType(0.4f));
         }
     }
 
-    {   // White numerals on the slope: n sits at 135 - 27 n degrees, so it is at 12 o'clock when the value is n.
+    {   // The scale in white: ticks at the half steps and numerals 0-10 turning with the knob. n sits at
+        // 135 - 27 n degrees, so it is at 12 o'clock when the value is n. Tops point at the centre.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(zNumbers));
-        g.setFont(PotLabLookAndFeel::sansFont(7.5f * k).withExtraKerningFactor(0.03f));
-        g.setColour(juce::Colour(0xf0efe9dc));
-        for (int n = 1; n <= 10; ++n) {
+        g.setColour(juce::Colour(0xf2f4f1ea));
+        for (int n = 0; n < 10; ++n) {
+            const float a = angle + juce::degreesToRadians(135.0f - 27.0f * (static_cast<float>(n) + 0.5f));
+            g.drawLine({ polar(0.90f * R, a), polar(0.97f * R, a) }, 1.1f * k);
+        }
+        g.setFont(PotLabLookAndFeel::sansFont(8.2f * k, juce::Font::bold).withExtraKerningFactor(0.02f));
+        for (int n = 0; n <= 10; ++n) {
             const float a = angle + juce::degreesToRadians(135.0f - 27.0f * static_cast<float>(n));
             const auto p = polar(rNumbers, a);
             juce::Graphics::ScopedSaveState text(g);
             g.addTransform(juce::AffineTransform::rotation(a + pi, p.x, p.y));
-            g.drawText(juce::String(n), juce::Rectangle<float>(14.0f * k, 9.0f * k).withCentre(p),
+            g.drawText(juce::String(n), juce::Rectangle<float>(15.0f * k, 10.0f * k).withCentre(p),
                        juce::Justification::centred, false);
         }
     }
 
-    // Smoked-amber top.
-    const auto top = v.circleAt(rTop, zTop);
-    const juce::Point<float> topCentre(o.x, o.y - zTop * cosE);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff9a7230), topCentre.x - 0.4f * rTop,
-                                           topCentre.y - 0.35f * rTop * sinE, juce::Colour(0xff1f1407),
-                                           topCentre.x + 1.0f * rTop, topCentre.y + 0.9f * rTop * sinE, true));
+    wall(rCap, zSkirt, zCap, 0.36f);   // the cap's vertical wall
+
+    // The cap's top: glossy black, with a bright reflection along the far edge.
+    const auto top = v.circleAt(rCap, zCap);
+    const juce::Point<float> topCentre(o.x, o.y - zCap * cosE);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2b2b2d), topCentre.x - 0.3f * rCap,
+                                           topCentre.y - 0.3f * rCap * sinE, juce::Colour(0xff010101),
+                                           topCentre.x + 0.9f * rCap, topCentre.y + 0.8f * rCap * sinE, true));
     g.fillPath(top);
-    g.setColour(juce::Colour(0x40ffd9a0));
-    g.strokePath(v.circleAt(rTop * 0.8f, zTop), juce::PathStrokeType(0.7f));
-    g.setColour(juce::Colour(0xff060504));
-    g.strokePath(top, juce::PathStrokeType(1.0f));
-    {   // A soft reflection on the gloss.
-        auto gloss = v.circleAt(rTop * 0.5f, zTop);
-        gloss.applyTransform(juce::AffineTransform::translation(-0.25f * rTop, -0.2f * rTop * sinE));
-        g.setColour(juce::Colour(0x22ffffff));
-        g.fillPath(gloss);
+    g.setColour(juce::Colour(0x66ffffff));
+    g.strokePath(top, juce::PathStrokeType(0.8f));
+    {
+        juce::Path glint;
+        constexpr int n = 24;
+        for (int i = 0; i <= n; ++i) {
+            const float a = juce::degreesToRadians(-70.0f + 140.0f * static_cast<float>(i) / n);
+            const auto pt = v.project(polar(0.9f * rCap, a), zCap);
+            if (i == 0) glint.startNewSubPath(pt); else glint.lineTo(pt);
+        }
+        g.setColour(juce::Colour(0xb0ffffff));
+        g.strokePath(glint, juce::PathStrokeType(1.3f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    // Fixed index at 12 o'clock, beyond the far side of the bell.
+    // Fixed index at 12 o'clock, beyond the far side of the skirt.
     const float tipY = v.project(polar(R, 0.0f), 0.0f).y - 1.5f * k;
     juce::Path index;
     index.addTriangle(o.x - 3.2f * k, tipY - 5.0f * k, o.x + 3.2f * k, tipY - 5.0f * k, o.x, tipY);
