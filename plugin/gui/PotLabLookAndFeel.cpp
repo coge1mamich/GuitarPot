@@ -1,6 +1,7 @@
 #include "plugin/gui/PotLabLookAndFeel.h"
 
 #include "plugin/gui/PotKnob.h"
+#include "plugin/gui/SpeedKnob.h"
 #include "plugin/gui/StratKnob.h"
 #include "plugin/gui/TeleKnob.h"
 #include "plugin/gui/Theme.h"
@@ -158,6 +159,11 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
+    if (skin().knob == KnobStyle::lpSpeed) {
+        paintSpeedKnob(g, box, startAngle + proportion * (endAngle - startAngle));   // seats itself in its washer
+        if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
+        return;
+    }
     if (skin().knob == KnobStyle::teleBarrel) {
         paintTeleKnob(g, box, startAngle + proportion * (endAngle - startAngle));
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);

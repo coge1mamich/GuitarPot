@@ -2,7 +2,7 @@
 
 // Pot Lab colours. `theme` holds what every skin shares (panels, text, accent); a `Skin` holds what
 // changes per guitar: body finish, pickguard, caption ink and knob style.
-// The junior skin is the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
+// The junior skin started as the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
 
 #include <cstdint>
 
@@ -23,10 +23,11 @@ inline const juce::Colour ioText { 0xffd9c7a4 };
 
 constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed aspect
 
-enum class KnobStyle { juniorKnurled, stratHat, teleBarrel };
+enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed };
 
-// The pickup selector: a cream tip sliding in a slot, or a lever switch with a black rectangular tip.
-enum class SelectorStyle { slideTip, lever };
+// The pickup selector: a cream tip sliding in a slot, a Telecaster lever switch with a black rectangular
+// tip, or a Les Paul toggle with an amber tip.
+enum class SelectorStyle { slideTip, lever, toggle };
 
 // What the controls sit on: the pickguard, a control plate on the body (a shorter, rounder panel whose
 // header row sits lower), or nothing: the controls are mounted straight into the body.
@@ -62,14 +63,14 @@ inline const Skin& skinFor(SkinId id) {
     static const Skin skins[kNumSkins] = {
         { "LP Junior TV Yellow",
           false, 3,
-          { juce::Colour(0xffe9cf7c), juce::Colour(0xffd9b85d), juce::Colour(0xffc9a34b), juce::Colour() },
+          { juce::Colour(0xffeed97c), juce::Colour(0xffe0c85e), juce::Colour(0xffc7ac45), juce::Colour() },
           { 0.0f, 0.45f, 1.0f, 1.0f },
           1.0f,
           Surface::bare, 26,
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff4a3a14), juce::Colour(0xff3d2f10), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::juniorKnurled, SelectorStyle::slideTip },
+          KnobStyle::lpSpeed, SelectorStyle::toggle },
         { "Strat Sunburst",
           true, 4,
           { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },

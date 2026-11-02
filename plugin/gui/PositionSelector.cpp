@@ -18,6 +18,7 @@ constexpr float kSlotW = 150.0f, kSlotH = 12.0f, kSlotY = 22.0f, kMarkPad = 9.0f
 // MIX uses rear + centre, which is the same circuit while the centre and front pickups share values.
 constexpr int kLeverPositions[3] = { 5, 2, 1 };
 const char* const kLeverLabels[3] = { "FRONT", "MIX", "REAR" };
+const char* const kToggleLabels[3] = { "RHYTHM", "BOTH", "TREBLE" };   // the Les Paul toggle: same stops, same positions
 constexpr float kLeverPad = 26.0f;   // from the slot end to the outer stops
 
 // The lever stop nearest to a circuit position (positions 3 and 4 have no stop of their own).
@@ -39,6 +40,41 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
             pts.push_back({ corner[c].x + r * std::sin(a), corner[c].y - r * std::cos(a) });
         }
     return pts;
+}
+
+// A Les Paul toggle switch: a small black bezel with a chrome nut, and a chrome lever with an amber tip
+// that leans left, upright or right with the stop.
+void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
+    const auto bezel = juce::Rectangle<float>(50.0f, 26.0f).withCentre(pivot);
+    juce::Path shape;
+    shape.addRoundedRectangle(bezel, 11.0f);
+    juce::DropShadow(juce::Colour(0x88000000), 5, { 0, 3 }).drawForPath(g, shape);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2b2a29), 0.0f, bezel.getY(), juce::Colour(0xff090909), 0.0f,
+                                           bezel.getBottom(), false));
+    g.fillPath(shape);
+    g.setColour(juce::Colour(0x44ffffff));
+    g.strokePath(shape, juce::PathStrokeType(0.8f));
+
+    const auto nut = juce::Rectangle<float>(18.0f, 11.0f).withCentre(pivot);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
+                                           nut.getRight(), nut.getBottom(), false));
+    g.fillEllipse(nut);
+    g.setColour(juce::Colour(0xff55555a));
+    g.drawEllipse(nut, 0.8f);
+
+    const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
+    const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
+    const auto tip = pivot + dir * 25.0f, shoulder = pivot + dir * 14.0f;
+    g.setColour(juce::Colour(0xff6b6b70));
+    g.drawLine({ pivot, shoulder }, 5.0f);
+    g.setColour(juce::Colour(0xffe9e9ea));
+    g.drawLine({ pivot, shoulder }, 3.0f);
+    g.setColour(juce::Colour(0xffa95f0f));
+    g.drawLine({ shoulder, tip }, 8.0f);
+    g.setColour(juce::Colour(0xfff3b13a));
+    g.drawLine({ shoulder, tip }, 5.5f);
+    g.setColour(juce::Colour(0x99ffffff));
+    g.drawLine({ shoulder + juce::Point<float>(-1.2f, -0.5f), tip + juce::Point<float>(-1.2f, -0.5f) }, 1.0f);
 }
 
 // The Telecaster switch tip seen obliquely: a black square flange with a glossy rectangular tip on it.
@@ -115,8 +151,9 @@ void PositionSelector::paint(juce::Graphics& g) {
     const juce::Rectangle<float> slot(left, kSlotY, kSlotW, kSlotH);
 
     const Skin& skin = skinOf(*this);
-    const bool lever = skin.selector == SelectorStyle::lever;
-    if (skin.surface == Surface::bare) {   // no guard to sit in: a small nickel plate holds the slot
+    const bool toggle = skin.selector == SelectorStyle::toggle;
+    const bool lever = skin.selector != SelectorStyle::slideTip;   // three stops
+    if (skin.surface == Surface::bare && !toggle) {   // no guard to sit in: a small nickel plate holds the slot
         const auto plate = slot.expanded(12.0f, 6.0f);
         juce::Path shape;
         shape.addRoundedRectangle(plate, 7.0f);
@@ -134,12 +171,14 @@ void PositionSelector::paint(juce::Graphics& g) {
             g.drawLine(screw.getX() + 0.8f, screw.getCentreY(), screw.getRight() - 0.8f, screw.getCentreY(), 0.8f);
         }
     }
-    g.setColour(skin.guardEdge);
-    g.fillRoundedRectangle(slot.expanded(1.0f), kSlotH * 0.5f + 1.0f);
-    g.setColour(juce::Colours::black);
-    g.fillRoundedRectangle(slot, kSlotH * 0.5f);
-    g.setColour(juce::Colour(0xff000000));
-    g.drawHorizontalLine(static_cast<int>(slot.getY()) + 1, slot.getX() + 6, slot.getRight() - 6);
+    if (!toggle) {
+        g.setColour(skin.guardEdge);
+        g.fillRoundedRectangle(slot.expanded(1.0f), kSlotH * 0.5f + 1.0f);
+        g.setColour(juce::Colours::black);
+        g.fillRoundedRectangle(slot, kSlotH * 0.5f);
+        g.setColour(juce::Colour(0xff000000));
+        g.drawHorizontalLine(static_cast<int>(slot.getY()) + 1, slot.getX() + 6, slot.getRight() - 6);
+    }
 
     // Marks and numbers.
     if (lever) {
@@ -148,7 +187,7 @@ void PositionSelector::paint(juce::Graphics& g) {
             g.setColour(i == active ? skin.markOn : skin.ink);
             g.setFont(PotLabLookAndFeel::sansFont(10.0f, i == active ? juce::Font::bold : juce::Font::plain)
                           .withExtraKerningFactor(0.12f));
-            g.drawText(kLeverLabels[i],
+            g.drawText(toggle ? kToggleLabels[i] : kLeverLabels[i],
                        juce::Rectangle<float>(leverX(i) - 24.0f, slot.getBottom() + 9.0f, 48.0f, 13.0f).toNearestInt(),
                        juce::Justification::centred, false);
         }
@@ -167,6 +206,10 @@ void PositionSelector::paint(juce::Graphics& g) {
     g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, getWidth(), 13),
                juce::Justification::centred, false);
 
+    if (toggle) {
+        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));
+        return;
+    }
     if (lever) {
         paintLeverTip(g, { leverX(leverStopFor(position_)), slot.getCentreY() });
         return;
