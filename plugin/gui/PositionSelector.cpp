@@ -42,10 +42,11 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
     return pts;
 }
 
-// A Les Paul toggle switch: a round black plate with a hole and gold lettering (RHYTHM on the left, TREBLE on
-// the right), a chrome nut in the hole, and a chrome lever with a glossy black tip that leans left, upright
-// or right with the stop.
-void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
+// A Les Paul toggle switch: a round plate with a hole and lettering (RHYTHM on the left, TREBLE on the right),
+// a nut in the hole, and a chrome lever with a tip that leans left, upright or right with the stop. The plate
+// is black with gold lettering and a glossy black tip, or (vintage) cream with orange lettering, a knurled
+// nickel ring in the hole and an amber tip.
+void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vintage) {
     constexpr float pi = juce::MathConstants<float>::pi;
     constexpr float kSize = 1.2f;   // the toggle is drawn this much larger than its design size, about its hole
     juce::Graphics::ScopedSaveState scaled(g);
@@ -55,42 +56,63 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
 
     juce::Path foot = v.circleAt(kRadius, 0.0f);
     juce::DropShadow(juce::Colour(0x99000000), 6, { 0, 3 }).drawForPath(g, foot);
-    g.setColour(juce::Colour(0xff1b1b1c));
+    g.setColour(vintage ? juce::Colour(0xffcbbd98) : juce::Colour(0xff1b1b1c));
     g.fillPath(v.circleAt(kRadius, 0.0f));
     g.fillPath(v.circleAt(kRadius, 0.5f * kThickness));
     const auto face = v.circleAt(kRadius, kThickness);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3a3a3c), pivot.x - 0.6f * kRadius,
-                                           pivot.y - 0.6f * kRadius * v.sinE - kThickness * v.cosE, juce::Colour(0xff0a0a0a),
+    g.setGradientFill(juce::ColourGradient(vintage ? juce::Colour(0xfff6eed8) : juce::Colour(0xff3a3a3c), pivot.x - 0.6f * kRadius,
+                                           pivot.y - 0.6f * kRadius * v.sinE - kThickness * v.cosE,
+                                           vintage ? juce::Colour(0xffdccfae) : juce::Colour(0xff0a0a0a),
                                            pivot.x + kRadius, pivot.y + 0.9f * kRadius * v.sinE, true));
     g.fillPath(face);
-    g.setColour(juce::Colour(0x44ffffff));
+    g.setColour(vintage ? juce::Colour(0x40000000) : juce::Colour(0x44ffffff));
     g.strokePath(face, juce::PathStrokeType(0.7f));
-    g.setColour(juce::Colour(0xff030303));
+    g.setColour(vintage ? juce::Colour(0xff3a352b) : juce::Colour(0xff030303));
     g.fillPath(v.circleAt(kHole, kThickness));
 
     {   // Gold lettering, turned a quarter either way so it reads along the plate's sides.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(kThickness));
-        g.setFont(PotLabLookAndFeel::serifFont(7.4f, juce::Font::bold).withExtraKerningFactor(0.02f));
+        g.setFont(vintage ? PotLabLookAndFeel::sansFont(7.6f, juce::Font::bold).withExtraKerningFactor(0.06f)
+                          : PotLabLookAndFeel::serifFont(7.4f, juce::Font::bold).withExtraKerningFactor(0.02f));
         const struct { const char* text; float x, rotation; } words[] = { { "RHYTHM", -17.6f, -0.5f * pi },
                                                                        { "TREBLE", 17.6f, 0.5f * pi } };
         for (const auto& w : words) {
             juce::Graphics::ScopedSaveState word(g);
             g.addTransform(juce::AffineTransform::rotation(w.rotation, w.x, 0.0f));
             const auto area = juce::Rectangle<float>(36.0f, 11.0f).withCentre({ w.x, 0.0f });
-            g.setColour(juce::Colour(0xaa000000));
+            g.setColour(vintage ? juce::Colour(0x22000000) : juce::Colour(0xaa000000));
             g.drawText(w.text, area.translated(0.0f, 0.8f), juce::Justification::centred, false);
-            g.setColour(juce::Colour(0xffd2ad55));
+            g.setColour(vintage ? juce::Colour(0xffe39a2c) : juce::Colour(0xffd2ad55));
             g.drawText(w.text, area, juce::Justification::centred, false);
         }
     }
 
-    const auto nut = juce::Rectangle<float>(17.0f, 10.5f).withCentre({ pivot.x, pivot.y - kThickness * v.cosE });
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
-                                           nut.getRight(), nut.getBottom(), false));
-    g.fillEllipse(nut);
-    g.setColour(juce::Colour(0xff55555a));
-    g.drawEllipse(nut, 0.8f);
+    if (vintage) {   // a dished nickel ring with a knurled edge, seated in the hole
+        const float zRing = kThickness + 0.8f;
+        const auto ring = v.circleAt(11.5f, zRing);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffe9eaeb), pivot.x - 8.0f, pivot.y - 8.0f * v.sinE - zRing * v.cosE,
+                                               juce::Colour(0xff7b7d82), pivot.x + 11.0f, pivot.y + 9.0f * v.sinE - zRing * v.cosE, true));
+        g.fillPath(ring);
+        g.setColour(juce::Colour(0xff4e5056));
+        g.strokePath(ring, juce::PathStrokeType(0.7f));
+        g.setColour(juce::Colour(0x70000000));
+        for (int i = 0; i < 48; ++i) {
+            const float a = 2.0f * pi * static_cast<float>(i) / 48.0f;
+            g.drawLine({ v.project(Oblique::polar(11.5f, a), zRing), v.project(Oblique::polar(10.4f, a), zRing) }, 0.5f);
+        }
+        const auto dish = v.circleAt(7.8f, zRing - 0.5f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2e3034), pivot.x - 6.0f, pivot.y - 6.0f * v.sinE - zRing * v.cosE,
+                                               juce::Colour(0xffb1b3b8), pivot.x + 7.0f, pivot.y + 6.0f * v.sinE - zRing * v.cosE, false));
+        g.fillPath(dish);
+    } else {
+        const auto nut = juce::Rectangle<float>(17.0f, 10.5f).withCentre({ pivot.x, pivot.y - kThickness * v.cosE });
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
+                                               nut.getRight(), nut.getBottom(), false));
+        g.fillEllipse(nut);
+        g.setColour(juce::Colour(0xff55555a));
+        g.drawEllipse(nut, 0.8f);
+    }
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
@@ -100,7 +122,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     g.setColour(juce::Colour(0xffe9e9ea));
     g.drawLine({ pivot, shoulder }, 3.0f);
 
-    // The tip: a fat rounded black cylinder with a soft sheen on its lit side and a thin glint.
+    // The tip: a fat rounded cylinder (black, or amber) with a soft sheen on its lit side and a thin glint.
     const juce::Point<float> side(-dir.y, dir.x);   // across the tip
     const juce::PathStrokeType round(1.0f);
     auto stroke = [&](juce::Point<float> a, juce::Point<float> b, float width, juce::Colour colour) {
@@ -110,9 +132,10 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
         g.setColour(colour);
         g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     };
-    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 17.0f, juce::Colour(0x55000000));
-    stroke(shoulder, tip, 17.0f, juce::Colour(0xff050505));
-    stroke(shoulder - side * 3.2f, tip - side * 3.2f, 5.6f, juce::Colour(0xff2e2e32));
+    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 17.0f,
+           vintage ? juce::Colour(0x55301204) : juce::Colour(0x55000000));
+    stroke(shoulder, tip, 17.0f, vintage ? juce::Colour(0xffd68c1d) : juce::Colour(0xff050505));
+    stroke(shoulder - side * 3.2f, tip - side * 3.2f, 5.6f, vintage ? juce::Colour(0xfff2bd4a) : juce::Colour(0xff2e2e32));
     stroke(shoulder - side * 4.6f, tip - side * 4.6f, 1.3f, juce::Colour(0x99ffffff));
 }
 
@@ -248,7 +271,7 @@ void PositionSelector::paint(juce::Graphics& g) {
                juce::Justification::centred, false);
 
     if (toggle) {
-        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));
+        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_), skin.vintageToggle);
         return;
     }
     if (lever) {
