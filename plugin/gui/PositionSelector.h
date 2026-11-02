@@ -5,6 +5,7 @@
 namespace potlab::gui {
 
 // Five-way pickup selector: a slot with five numbered marks and a cream tip over the active one.
+// On the Telecaster skin it is a three-stop lever (front, mix, rear) over the same five positions.
 // Click or drag selects. Bound to an integer parameter (1..5) through a ParameterAttachment.
 class PositionSelector : public juce::Component {
 public:
@@ -21,6 +22,7 @@ public:
 
 private:
     float markX(int index0) const;
+    float leverX(int stop) const;   // x of one of the three lever stops (Telecaster skin)
     void select(float mouseX);
 
     juce::RangedAudioParameter& param_;

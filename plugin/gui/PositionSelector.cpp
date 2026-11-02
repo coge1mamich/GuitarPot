@@ -13,6 +13,21 @@ namespace potlab::gui {
 namespace {
 constexpr float kSlotW = 150.0f, kSlotH = 12.0f, kSlotY = 22.0f, kMarkPad = 9.0f;
 
+// The Telecaster lever has three stops, left to right: front, mix, rear. Each stands for one of the
+// five circuit positions (1 rear, 2 rear + centre, 5 front). There is no rear + front position, so
+// MIX uses rear + centre, which is the same circuit while the centre and front pickups share values.
+constexpr int kLeverPositions[3] = { 5, 2, 1 };
+const char* const kLeverLabels[3] = { "FRONT", "MIX", "REAR" };
+constexpr float kLeverPad = 26.0f;   // from the slot end to the outer stops
+
+// The lever stop nearest to a circuit position (positions 3 and 4 have no stop of their own).
+int leverStopFor(int position) {
+    int best = 0;
+    for (int i = 1; i < 3; ++i)
+        if (std::abs(position - kLeverPositions[i]) < std::abs(position - kLeverPositions[best])) best = i;
+    return best;
+}
+
 // Corner points of a rounded rectangle on the guard plane (half extents hw x hd, corner radius r).
 std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) {
     constexpr float pi = juce::MathConstants<float>::pi;
@@ -90,11 +105,17 @@ float PositionSelector::markX(int i) const {
     return left + kMarkPad + static_cast<float>(i) * (kSlotW - 2.0f * kMarkPad) / 4.0f;
 }
 
+float PositionSelector::leverX(int stop) const {
+    const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
+    return left + kLeverPad + static_cast<float>(stop) * (kSlotW - 2.0f * kLeverPad) / 2.0f;
+}
+
 void PositionSelector::paint(juce::Graphics& g) {
     const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
     const juce::Rectangle<float> slot(left, kSlotY, kSlotW, kSlotH);
 
     const Skin& skin = skinOf(*this);
+    const bool lever = skin.selector == SelectorStyle::lever;
     g.setColour(skin.guardEdge);
     g.fillRoundedRectangle(slot.expanded(1.0f), kSlotH * 0.5f + 1.0f);
     g.setColour(juce::Colours::black);
@@ -103,7 +124,18 @@ void PositionSelector::paint(juce::Graphics& g) {
     g.drawHorizontalLine(static_cast<int>(slot.getY()) + 1, slot.getX() + 6, slot.getRight() - 6);
 
     // Marks and numbers.
-    for (int i = 0; i < 5; ++i) {
+    if (lever) {
+        const int active = leverStopFor(position_);
+        for (int i = 0; i < 3; ++i) {
+            g.setColour(i == active ? skin.markOn : skin.ink);
+            g.setFont(PotLabLookAndFeel::sansFont(10.0f, i == active ? juce::Font::bold : juce::Font::plain)
+                          .withExtraKerningFactor(0.12f));
+            g.drawText(kLeverLabels[i],
+                       juce::Rectangle<float>(leverX(i) - 24.0f, slot.getBottom() + 9.0f, 48.0f, 13.0f).toNearestInt(),
+                       juce::Justification::centred, false);
+        }
+    }
+    for (int i = 0; i < 5 && !lever; ++i) {
         const bool on = (i + 1) == position_;
         g.setColour(on ? skin.markOn : skin.ink);
         g.setFont(PotLabLookAndFeel::sansFont(10.0f, on ? juce::Font::bold : juce::Font::plain)
@@ -117,8 +149,8 @@ void PositionSelector::paint(juce::Graphics& g) {
     g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, getWidth(), 13),
                juce::Justification::centred, false);
 
-    if (skin.selector == SelectorStyle::lever) {
-        paintLeverTip(g, { markX(position_ - 1), slot.getCentreY() });
+    if (lever) {
+        paintLeverTip(g, { leverX(leverStopFor(position_)), slot.getCentreY() });
         return;
     }
 
@@ -135,6 +167,13 @@ void PositionSelector::paint(juce::Graphics& g) {
 }
 
 void PositionSelector::select(float mouseX) {
+    if (skinOf(*this).selector == SelectorStyle::lever) {
+        int stop = 0;
+        for (int i = 1; i < 3; ++i)
+            if (std::abs(mouseX - leverX(i)) < std::abs(mouseX - leverX(stop))) stop = i;
+        attachment_.setValueAsPartOfGesture(static_cast<float>(kLeverPositions[stop]));
+        return;
+    }
     int best = 0;
     for (int i = 1; i < 5; ++i)
         if (std::abs(mouseX - markX(i)) < std::abs(mouseX - markX(best))) best = i;
