@@ -94,7 +94,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
-    const auto tip = pivot + dir * 34.0f, shoulder = pivot + dir * 25.0f;
+    const auto tip = pivot + dir * 31.5f, shoulder = pivot + dir * 22.5f;
     g.setColour(juce::Colour(0xff6b6b70));
     g.drawLine({ pivot, shoulder }, 5.0f);
     g.setColour(juce::Colour(0xffe9e9ea));
