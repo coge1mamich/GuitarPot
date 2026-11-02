@@ -38,6 +38,32 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
             .drawForPath(g, foot);
     }
 
+    {   // Pointer washer under the bell: a flat black washer whose tab points, at 12 o'clock, at the value.
+        const float rW = 1.13f * R, tab = 8.5f * k, half = 5.0f * k, thickness = 1.4f * k;
+        auto tabAt = [&](float z) {
+            juce::Path t;
+            t.startNewSubPath(v.project({ -half, -rW + 0.8f * k }, z));
+            t.lineTo(v.project({ 0.0f, -(rW + tab) }, z));
+            t.lineTo(v.project({ half, -rW + 0.8f * k }, z));
+            t.closeSubPath();
+            return t;
+        };
+        g.setColour(juce::Colour(0xff040404));
+        for (float z = 0.0f; z < thickness; z += 0.4f * k) {
+            g.fillPath(v.circleAt(rW, z));
+            g.fillPath(tabAt(z));
+        }
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff4a4a4d), o.x - rW, o.y - rW * sinE, juce::Colour(0xff0a0a0b),
+                                               o.x + rW, o.y + rW * sinE, false));
+        g.fillPath(v.circleAt(rW, thickness));
+        g.fillPath(tabAt(thickness));
+        g.setColour(juce::Colour(0x30ffffff));   // a faint edge light on the tab only
+        const auto left = v.project({ -half, -rW + 0.8f * k }, thickness), tip = v.project({ 0.0f, -(rW + tab) }, thickness),
+                   right = v.project({ half, -rW + 0.8f * k }, thickness);
+        g.drawLine({ left, tip }, 0.7f);
+        g.drawLine({ tip, right }, 0.7f);
+    }
+
     // The front half of a vertical band at `radius` between two heights, filled with a glossy black that
     // has a narrow bright reflection on the left and a faint one on the right.
     auto wall = [&](float radius, float z0, float z1, float highlight) {
@@ -126,13 +152,6 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
         g.setColour(juce::Colour(0xb0ffffff));
         g.strokePath(glint, juce::PathStrokeType(1.3f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-
-    // Fixed index at 12 o'clock, beyond the far side of the skirt.
-    const float tipY = v.project(polar(R, 0.0f), 0.0f).y - 1.5f * k;
-    juce::Path index;
-    index.addTriangle(o.x - 3.2f * k, tipY - 5.0f * k, o.x + 3.2f * k, tipY - 5.0f * k, o.x, tipY);
-    g.setColour(juce::Colour(0xff2a1f12));
-    g.fillPath(index);
 }
 
 }  // namespace potlab::gui
