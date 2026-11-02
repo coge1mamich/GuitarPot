@@ -84,6 +84,7 @@ struct Backdrop : public juce::Component {
         if (skin.grainStrength < 1.0f) g.beginTransparencyLayer(skin.grainStrength);
         paintWoodGrain(g, bounds, 0x7157u);
         if (skin.grainStrength < 1.0f) g.endTransparencyLayer();
+        if (skin.flame > 0.0f) paintFlame(g, bounds, 0x5a31u, skin.flame);
 
         if (skin.surface != Surface::bare) {
             // Pickguard, or the control plate.

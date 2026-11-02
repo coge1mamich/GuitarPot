@@ -61,4 +61,29 @@ void paintWoodGrain(juce::Graphics& g, juce::Rectangle<float> area, uint32_t see
     }
 }
 
+void paintFlame(juce::Graphics& g, juce::Rectangle<float> area, uint32_t seed, float strength) {
+    juce::Graphics::ScopedSaveState state(g);
+    g.reduceClipRegion(area.toNearestInt());
+    juce::Random rng(static_cast<juce::int64>(seed) * 2246822519LL + 11);
+
+    const float w = area.getWidth(), h = area.getHeight();
+    const float skew = 0.22f * h;   // the figure leans a little, as it does across a carved top
+    for (float x = area.getX() - skew; x < area.getRight() + 20.0f; x += 4.0f + rng.nextFloat() * 9.0f) {
+        const float amp = 3.0f + rng.nextFloat() * 9.0f, phase = rng.nextFloat() * 6.28f;
+        const float freq = 1.0f + rng.nextFloat() * 2.6f, width = 1.6f + rng.nextFloat() * 4.4f;
+        juce::Path p;
+        constexpr int n = 28;
+        for (int i = 0; i <= n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(n);
+            const float px = x + t * skew + amp * std::sin(phase + t * freq * 6.28f);
+            if (i == 0) p.startNewSubPath(px, area.getY()); else p.lineTo(px, area.getY() + t * h);
+        }
+        const bool light = rng.nextFloat() < 0.5f;
+        const float a = (0.08f + rng.nextFloat() * 0.14f) * strength;
+        g.setColour(light ? juce::Colour::fromFloatRGBA(1.0f, 0.88f, 0.45f, a) : juce::Colour::fromFloatRGBA(0.42f, 0.13f, 0.03f, a));
+        g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    juce::ignoreUnused(w);
+}
+
 }  // namespace potlab::gui

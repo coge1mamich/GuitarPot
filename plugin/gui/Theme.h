@@ -26,7 +26,7 @@ constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed a
 // The knobs and the pickup selector are drawn at their design sizes (an 82 px knob) and laid out this much larger.
 constexpr float kControlScale = 1.25f;
 
-enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed };
+enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed, lpGoldTopHat };
 
 // The pickup selector: a cream tip sliding in a slot, a Telecaster lever switch with a black rectangular
 // tip, or a Les Paul toggle with an amber tip.
@@ -36,7 +36,7 @@ enum class SelectorStyle { slideTip, lever, toggle };
 // header row sits lower), or nothing: the controls are mounted straight into the body.
 enum class Surface { pickguard, controlPlate, bare };
 
-enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, count };   // appended: saved ids stay valid
+enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, lpHoneyBurst, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -49,6 +49,7 @@ struct Skin {
     juce::Colour bodyColour[4];
     float bodyPos[4];
     float grainStrength;   // 0..1, scales the wood grain overlay
+    float flame;           // 0..1, strength of the flamed-maple figure across the body (0 = none)
 
     Surface surface;
     int headerY;           // top of the brand / skin-name row, in base coordinates
@@ -69,6 +70,7 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xffeed97c), juce::Colour(0xffe0c85e), juce::Colour(0xffc7ac45), juce::Colour() },
           { 0.0f, 0.45f, 1.0f, 1.0f },
           1.0f,
+          0.0f,
           Surface::bare, 26,
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff4a3a14), juce::Colour(0xff3d2f10), juce::Colour(0xffa8321a),
@@ -79,6 +81,7 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
           { 0.0f, 0.28f, 0.6f, 1.0f },
           0.35f,
+          0.0f,
           Surface::pickguard, 26,
           juce::Colour(0xfff5f2e9), juce::Colour(0xffe4dfce), juce::Colour(0xffd8d2bf),
           juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
@@ -89,16 +92,31 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xffd9482f), juce::Colour(0xffc43425), juce::Colour(0xff9d2418), juce::Colour(0xff5e100a) },
           { 0.0f, 0.5f, 0.8f, 1.0f },
           0.25f,
+          0.0f,
           Surface::controlPlate, 52,
           juce::Colour(0xffc9c8c1), juce::Colour(0xff8d8c86), juce::Colour(0xffd8d6cf),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::teleBarrel, SelectorStyle::lever },
+        { "LP Honey Burst",
+          true, 4,
+          { juce::Colour(0xfff0b840), juce::Colour(0xffdd9a2e), juce::Colour(0xffb4481a), juce::Colour(0xff4a170a) },
+          { 0.0f, 0.36f, 0.66f, 1.0f },
+          0.55f,
+          1.0f,
+          Surface::bare, 26,
+          juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
+          juce::Colour(0xff2f1a08), juce::Colour(0xff2a1606), juce::Colour(0xff8c2410),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::lpGoldTopHat, SelectorStyle::toggle },
     };
     return skins[static_cast<int>(id)];
 }
 
 // Procedural, deterministic wood grain over `area`, running left to right (same seed -> same pixels).
 void paintWoodGrain(juce::Graphics&, juce::Rectangle<float> area, uint32_t seed);
+
+// Flamed-maple "tiger stripes": wavy light and dark bands running across the body (same seed -> same pixels).
+void paintFlame(juce::Graphics&, juce::Rectangle<float> area, uint32_t seed, float strength);
 
 }  // namespace potlab::gui
