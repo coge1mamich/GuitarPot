@@ -124,7 +124,7 @@ void paintGretschKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle
     g.setColour(juce::Colour(0xff7b7d82));
     g.strokePath(top, juce::PathStrokeType(0.9f));
 
-    {   // The engraved logo: a squared G with an arrow through it, the head out at the upper left. It turns with
+    {   // The engraved logo: a tall, narrow squared G with an arrow through it, the head out at the upper left. It turns with
         // the knob as one piece; the arrow points where the knob points, and with the arrow at the upper left
         // (the pointer at -45 degrees) the G stands upright.
         juce::Graphics::ScopedSaveState state(g);
@@ -132,12 +132,12 @@ void paintGretschKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle
         g.addTransform(juce::AffineTransform::rotation(angle + 0.25f * pi));
         auto pt = [&](float x, float y) { return juce::Point<float>(x * k, y * k); };
         juce::Path letter;   // the G
-        letter.startNewSubPath(pt(6.0f, -6.5f));
-        letter.lineTo(pt(-6.0f, -6.5f));
-        letter.lineTo(pt(-6.0f, 6.5f));
-        letter.lineTo(pt(6.0f, 6.5f));
-        letter.lineTo(pt(6.0f, 0.5f));
-        letter.lineTo(pt(0.0f, 0.5f));
+        letter.startNewSubPath(pt(3.8f, -10.5f));
+        letter.lineTo(pt(-3.8f, -10.5f));
+        letter.lineTo(pt(-3.8f, 10.5f));
+        letter.lineTo(pt(3.8f, 10.5f));
+        letter.lineTo(pt(3.8f, 1.5f));
+        letter.lineTo(pt(-0.2f, 1.5f));
         juce::Path arrow;    // the shaft, from the tail at the lower right to the tip at the upper left
         arrow.startNewSubPath(pt(11.0f, 11.0f));
         arrow.lineTo(pt(-13.0f, -13.0f));
