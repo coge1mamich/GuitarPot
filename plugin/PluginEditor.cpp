@@ -106,15 +106,42 @@ struct Backdrop : public juce::Component {
                 g.strokePath(inner, juce::PathStrokeType(1.0f));
                 g.setColour(juce::Colour(0x14ffffff));
                 g.strokePath(shape(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
-                if (plate) {   // brushed nickel: fine lines along the plate and a soft diagonal sheen
-                    for (float y = guard.getY(); y < guard.getBottom(); y += 2.0f) {
-                        g.setColour(static_cast<int>(y * 0.5f) % 3 == 0 ? juce::Colour(0x18ffffff) : juce::Colour(0x0d000000));
-                        g.fillRect(guard.getX(), y, guard.getWidth(), 1.0f);
+                if (plate) {   // aged nickel: patina toward the rim, soft blotches, pits and a few fine scratches
+                    const auto c = guard.getCentre();
+                    juce::ColourGradient patina(juce::Colour(0x00000000), c, juce::Colour(0x7a2c2618),
+                                                c.translated(guard.getWidth() * 0.56f, 0.0f), true);
+                    patina.addColour(0.6, juce::Colour(0x00000000));
+                    g.setFillType(juce::FillType(patina).transformed(
+                        juce::AffineTransform::scale(1.0f, guard.getHeight() / guard.getWidth() * 1.15f, c.x, c.y)));
+                    g.fillRect(guard);
+
+                    juce::Random rng(0x91a7);
+                    auto at = [&] { return juce::Point<float>(guard.getX() + rng.nextFloat() * guard.getWidth(),
+                                                              guard.getY() + rng.nextFloat() * guard.getHeight()); };
+                    for (int i = 0; i < 46; ++i) {   // soft blotches, warm and dark or pale
+                        const auto p = at();
+                        const float r = 14.0f + rng.nextFloat() * 46.0f;
+                        const auto tint = rng.nextFloat() < 0.6f ? juce::Colour(0x185a4a2a) : juce::Colour(0x14ffffff);
+                        g.setGradientFill(juce::ColourGradient(tint, p, tint.withAlpha(0.0f), p.translated(r, 0.0f), true));
+                        g.fillEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r * 0.6f).withCentre(p));
                     }
-                    juce::Path band;
+                    for (int i = 0; i < 160; ++i) {   // pits
+                        const auto p = at();
+                        const float r = 0.35f + rng.nextFloat() * 0.8f;
+                        g.setColour(rng.nextFloat() < 0.75f ? juce::Colour(0x30301f0c) : juce::Colour(0x28ffffff));
+                        g.fillEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(p));
+                    }
+                    for (int i = 0; i < 16; ++i) {   // fine scratches
+                        const auto p = at();
+                        const float len = 18.0f + rng.nextFloat() * 70.0f, a = juce::degreesToRadians(-35.0f + rng.nextFloat() * 70.0f);
+                        g.setColour(rng.nextFloat() < 0.5f ? juce::Colour(0x2affffff) : juce::Colour(0x22000000));
+                        g.drawLine({ p, p + juce::Point<float>(std::cos(a), std::sin(a)) * len }, 0.5f);
+                    }
+
+                    juce::Path band;   // a faint sheen
                     band.addQuadrilateral(guard.getX() + 120.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
                                           guard.getX() + 600.0f, guard.getY(), guard.getX() + 460.0f, guard.getY());
-                    g.setColour(juce::Colour(0x30ffffff));
+                    g.setColour(juce::Colour(0x14ffffff));
                     g.fillPath(band);
                 }
             }
