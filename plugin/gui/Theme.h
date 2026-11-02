@@ -90,8 +90,8 @@ inline const Skin& skinFor(SkinId id) {
           { 0.0f, 0.5f, 0.8f, 1.0f },
           0.6f,
           Surface::controlPlate, 52,
-          juce::Colour(0xff2c2f34), juce::Colour(0xff0d0e10), juce::Colour(0xffb9bfc6),
-          juce::Colour(0xffaab1b9), juce::Colour(0xffd6dbe1), juce::Colour(0xfff2c23a),
+          juce::Colour(0xffe2e4e6), juce::Colour(0xff9ca1a7), juce::Colour(0xffeef0f1),
+          juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::teleBarrel, SelectorStyle::lever },
     };

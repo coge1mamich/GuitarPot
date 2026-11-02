@@ -33,9 +33,9 @@ void paintTeleKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) {
         for (int n = 0; n <= 10; ++n) {
             const float a = juce::degreesToRadians(-135.0f + 27.0f * static_cast<float>(n));
             const auto tickIn = polar(rScale - 7.0f * k, a), tickOut = polar(rScale - 4.0f * k, a), text = polar(rScale, a);
-            g.setColour(juce::Colour(0xffaab1b9));
+            g.setColour(juce::Colour(0xff4a5058));
             g.drawLine({ tickIn, tickOut }, 1.0f * k);
-            g.setColour(juce::Colour(0xffd3d8de));
+            g.setColour(juce::Colour(0xff252a30));
             g.drawText(juce::String(n), juce::Rectangle<float>(14.0f * k, 9.0f * k).withCentre(text),
                        juce::Justification::centred, false);
         }

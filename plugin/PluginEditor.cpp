@@ -106,11 +106,15 @@ struct Backdrop : public juce::Component {
                 g.strokePath(inner, juce::PathStrokeType(1.0f));
                 g.setColour(juce::Colour(0x14ffffff));
                 g.strokePath(shape(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
-                if (plate) {   // polished metal: a soft diagonal reflection across the plate
+                if (plate) {   // brushed nickel: fine lines along the plate and a soft diagonal sheen
+                    for (float y = guard.getY(); y < guard.getBottom(); y += 2.0f) {
+                        g.setColour(static_cast<int>(y * 0.5f) % 3 == 0 ? juce::Colour(0x18ffffff) : juce::Colour(0x0d000000));
+                        g.fillRect(guard.getX(), y, guard.getWidth(), 1.0f);
+                    }
                     juce::Path band;
-                    band.addQuadrilateral(guard.getX() + 150.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
-                                          guard.getX() + 560.0f, guard.getY(), guard.getX() + 440.0f, guard.getY());
-                    g.setColour(juce::Colour(0x12ffffff));
+                    band.addQuadrilateral(guard.getX() + 120.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
+                                          guard.getX() + 600.0f, guard.getY(), guard.getX() + 460.0f, guard.getY());
+                    g.setColour(juce::Colour(0x30ffffff));
                     g.fillPath(band);
                 }
             }
@@ -125,7 +129,13 @@ struct Backdrop : public juce::Component {
                            { guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f },
                            { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
                            { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
-            for (auto p : screws) paintScrew(g, p);
+            for (auto p : screws) {
+                paintScrew(g, p);
+                if (plate) {   // a dark rim, so the screws do not vanish into the silver
+                    g.setColour(juce::Colour(0x77000000));
+                    g.drawEllipse(juce::Rectangle<float>(9.0f, 9.0f).withCentre(p), 0.8f);
+                }
+            }
         }
 
         g.setColour(skin.brand);
