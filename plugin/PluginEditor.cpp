@@ -45,38 +45,52 @@ struct Backdrop : public juce::Component {
     }
 
     void paint(juce::Graphics& g) override {
+        const Skin& skin = skinOf(*this);
         const auto bounds = getLocalBounds().toFloat();
         juce::Path clip;
         clip.addRoundedRectangle(bounds, 10.0f);
         g.reduceClipRegion(clip);
+        const auto guard = PotLabEditor::kGuardRegion.toFloat();
 
-        // Body: 170deg gradient (TV yellow) + wood grain.
+        // Body: the skin's finish + wood grain.
         const float w = bounds.getWidth(), h = bounds.getHeight();
-        const float ang = juce::degreesToRadians(170.0f);
-        const juce::Point<float> dir(std::sin(ang), -std::cos(ang));
-        const float len = std::abs(w * std::sin(ang)) + std::abs(h * std::cos(ang));
-        const auto c = bounds.getCentre();
-        juce::ColourGradient body(theme::bodyTop, c - dir * (len * 0.5f), theme::bodyBottom, c + dir * (len * 0.5f), false);
-        body.addColour(0.45, theme::bodyMid);
-        g.setGradientFill(body);
+        const int last = skin.bodyCount - 1;
+        if (skin.bodyRadial) {
+            // Sunburst: a circle stretched to an ellipse, centred on the pickguard.
+            const auto centre = guard.getCentre();
+            juce::ColourGradient body(skin.bodyColour[0], centre, skin.bodyColour[last], centre.translated(560.0f, 0.0f),
+                                      true);
+            for (int i = 1; i < last; ++i) body.addColour(skin.bodyPos[i], skin.bodyColour[i]);
+            g.setFillType(juce::FillType(body).transformed(juce::AffineTransform::scale(1.0f, 0.7f, centre.x, centre.y)));
+        } else {
+            const float ang = juce::degreesToRadians(170.0f);
+            const juce::Point<float> dir(std::sin(ang), -std::cos(ang));
+            const float len = std::abs(w * std::sin(ang)) + std::abs(h * std::cos(ang));
+            const auto c = bounds.getCentre();
+            juce::ColourGradient body(skin.bodyColour[0], c - dir * (len * 0.5f), skin.bodyColour[last],
+                                      c + dir * (len * 0.5f), false);
+            for (int i = 1; i < last; ++i) body.addColour(skin.bodyPos[i], skin.bodyColour[i]);
+            g.setGradientFill(body);
+        }
         g.fillRect(bounds);
+        if (skin.grainStrength < 1.0f) g.beginTransparencyLayer(skin.grainStrength);
         paintWoodGrain(g, bounds, 0x7157u);
+        if (skin.grainStrength < 1.0f) g.endTransparencyLayer();
 
         // Pickguard.
-        const auto guard = PotLabEditor::kGuardRegion.toFloat();
         const juce::Path gp = guardPath(guard);
         juce::DropShadow(juce::Colour(0x88000000), 16, { 0, 6 }).drawForPath(g, gp);
         const float a = juce::degreesToRadians(160.0f);
         const juce::Point<float> gd(std::sin(a), -std::cos(a));
         const float gl = std::abs(guard.getWidth() * std::sin(a)) + std::abs(guard.getHeight() * std::cos(a));
-        g.setGradientFill(juce::ColourGradient(theme::guardTop, guard.getCentre() - gd * (gl * 0.5f), theme::guardBottom,
+        g.setGradientFill(juce::ColourGradient(skin.guardTop, guard.getCentre() - gd * (gl * 0.5f), skin.guardBottom,
                                                guard.getCentre() + gd * (gl * 0.5f), false));
         g.fillPath(gp);
         // Bevel: 3px edge ring plus a 1px black line just inside it.
         {
             juce::Graphics::ScopedSaveState s(g);
             g.reduceClipRegion(gp);
-            g.setColour(theme::guardEdge);
+            g.setColour(skin.guardEdge);
             g.strokePath(gp, juce::PathStrokeType(6.0f));
             g.setColour(juce::Colours::black);
             juce::Path inner = guardPath(guard.reduced(3.0f));
@@ -90,7 +104,7 @@ struct Backdrop : public juce::Component {
                         juce::Point<float>(guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f) })
             paintScrew(g, p);
 
-        g.setColour(theme::brand);
+        g.setColour(skin.brand);
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
         g.drawText("Pot Lab", juce::Rectangle<int>(86 + 24, 14 + 12, 140, 22), juce::Justification::centredLeft, false);
 
@@ -104,13 +118,48 @@ struct Backdrop : public juce::Component {
     }
 };
 
+// "< Skin name >" next to the brand mark; the arrows step to the previous / next skin.
+struct SkinSwitcher : public juce::Component {
+    std::function<void(int)> onStep;
+
+    void paint(juce::Graphics& g) override {
+        const Skin& skin = skinOf(*this);
+        const float cy = static_cast<float>(getHeight()) * 0.5f, right = static_cast<float>(getWidth());
+        juce::Path left, rightArrow;
+        left.addTriangle(10.0f, cy - 4.0f, 10.0f, cy + 4.0f, 4.0f, cy);
+        rightArrow.addTriangle(right - 10.0f, cy - 4.0f, right - 10.0f, cy + 4.0f, right - 4.0f, cy);
+        g.setColour(skin.ink);
+        g.fillPath(left);
+        g.fillPath(rightArrow);
+        g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.1f));
+        g.drawText(skin.name, getLocalBounds().reduced(18, 0), juce::Justification::centred, false);
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!onStep || !getLocalBounds().contains(e.getPosition())) return;
+        if (e.x < 28) onStep(-1);
+        else if (e.x > getWidth() - 28) onStep(1);
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override {
+        const bool onArrow = e.x < 28 || e.x > getWidth() - 28;
+        setMouseCursor(onArrow ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+};
+
 }  // namespace
 
 // The drawing surface and parent of all widgets. Always base-sized (900 x 440); the editor
 // applies one uniform scale transform to it, so painting is vector-crisp at any size.
 struct PotLabEditor::Canvas : public juce::Component {
-    Canvas() { addAndMakeVisible(backdrop_); }
+    Canvas() {
+        addAndMakeVisible(backdrop_);
+        addAndMakeVisible(skinSwitcher);
+        skinSwitcher.setBounds(176, 28, 150, 18);   // right of the "Pot Lab" mark
+    }
     void resized() override { backdrop_.setBounds(getLocalBounds()); }
+
+    SkinSwitcher skinSwitcher;
 
 private:
     Backdrop backdrop_;
@@ -118,6 +167,7 @@ private:
 
 PotLabEditor::PotLabEditor(PotLabProcessor& p)
     : juce::AudioProcessorEditor(p),
+      apvts_(p.apvts),
       canvas_(std::make_unique<Canvas>()),
       selector_(*p.apvts.getParameter(ids::position)),
       volumeAttachment_(p.apvts, ids::volume, volume_),
@@ -128,8 +178,14 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       tabs_(p.apvts),
       inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
       outStrip_("OUT", *p.apvts.getParameter(ids::outGain), p.outMeter) {
+    lookAndFeel_.setSkin(storedSkin());
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
+    canvas_->skinSwitcher.onStep = [this](int delta) {
+        const int n = static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins;
+        apvts_.state.setProperty(kSkinProperty, n % kNumSkins, nullptr);   // valueTreePropertyChanged applies it
+    };
+    apvts_.state.addListener(this);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
@@ -168,7 +224,27 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setSize(kBaseWidth, kBaseHeight);
 }
 
-PotLabEditor::~PotLabEditor() { setLookAndFeel(nullptr); }
+PotLabEditor::~PotLabEditor() {
+    apvts_.state.removeListener(this);
+    setLookAndFeel(nullptr);
+}
+
+SkinId PotLabEditor::storedSkin() const {
+    const int id = static_cast<int>(apvts_.state.getProperty(kSkinProperty, 0));
+    return static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, id));
+}
+
+// The skin lives in the plugin state, so it is saved with the project and also follows a state restore.
+void PotLabEditor::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property) {
+    if (property != kSkinProperty) return;
+    auto apply = [safe = juce::Component::SafePointer<PotLabEditor>(this)] {
+        if (safe == nullptr || safe->storedSkin() == safe->lookAndFeel_.skinId()) return;
+        safe->lookAndFeel_.setSkin(safe->storedSkin());
+        safe->sendLookAndFeelChange();
+    };
+    if (juce::MessageManager::existsAndIsCurrentThread()) apply();
+    else juce::MessageManager::callAsync(apply);
+}
 
 void PotLabEditor::updateToneDimming() {
     const auto tones = circuit::activeTones(position_, static_cast<circuit::ToneWiring>(wiring_));

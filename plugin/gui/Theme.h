@@ -1,6 +1,8 @@
 #pragma once
 
-// Pot Lab colours: the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
+// Pot Lab colours. `theme` holds what every skin shares (panels, text, accent); a `Skin` holds what
+// changes per guitar: body finish, pickguard, caption ink and knob style.
+// The junior skin is the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
 
 #include <cstdint>
 
@@ -9,11 +11,7 @@
 namespace potlab::gui {
 
 namespace theme {
-inline const juce::Colour bodyTop { 0xffe9cf7c }, bodyMid { 0xffd9b85d }, bodyBottom { 0xffc9a34b };
-inline const juce::Colour guardTop { 0xff1d1b1a }, guardBottom { 0xff0b0a0a }, guardEdge { 0xff3a3633 };
-inline const juce::Colour ink { 0xffc9b994 };           // pickguard captions
 inline const juce::Colour knobNumbers { 0xffefe2c0 };   // cream
-inline const juce::Colour brand { 0xffe9d9b0 };
 inline const juce::Colour accent { 0xfff0c35a };
 inline const juce::Colour panel = juce::Colour::fromFloatRGBA(12 / 255.0f, 7 / 255.0f, 3 / 255.0f, 0.88f);
 inline const juce::Colour panelLine { 0xff3c2a1a };
@@ -21,10 +19,58 @@ inline const juce::Colour dim { 0xffa8916c };
 inline const juce::Colour text { 0xffe8dcc4 };
 inline const juce::Colour ioStrip = juce::Colour::fromFloatRGBA(15 / 255.0f, 8 / 255.0f, 3 / 255.0f, 0.72f);
 inline const juce::Colour ioText { 0xffd9c7a4 };
-inline const juce::Colour selectorTipTop { 0xfff3e8cc }, selectorTipBottom { 0xffcdb98a };
 }  // namespace theme
 
 constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed aspect
+
+enum class KnobStyle { juniorKnurled, stratHat };
+
+enum class SkinId { juniorTvYellow = 0, stratSunburst, count };
+constexpr int kNumSkins = static_cast<int>(SkinId::count);
+
+struct Skin {
+    const char* name;
+
+    // Body finish: a 170 degree linear gradient, or a radial sunburst centred on the pickguard.
+    // bodyColour[0] is at 0, bodyColour[bodyCount - 1] at 1, the rest at bodyPos[i].
+    bool bodyRadial;
+    int bodyCount;
+    juce::Colour bodyColour[4];
+    float bodyPos[4];
+    float grainStrength;   // 0..1, scales the wood grain overlay
+
+    juce::Colour guardTop, guardBottom, guardEdge;
+    juce::Colour ink;      // captions and position numbers on the guard
+    juce::Colour brand;    // the "Pot Lab" mark
+    juce::Colour markOn;   // active position number
+    juce::Colour selectorTipTop, selectorTipBottom;
+
+    KnobStyle knob;
+};
+
+inline const Skin& skinFor(SkinId id) {
+    static const Skin skins[kNumSkins] = {
+        { "LP Junior TV Yellow",
+          false, 3,
+          { juce::Colour(0xffe9cf7c), juce::Colour(0xffd9b85d), juce::Colour(0xffc9a34b), juce::Colour() },
+          { 0.0f, 0.45f, 1.0f, 1.0f },
+          1.0f,
+          juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
+          juce::Colour(0xffc9b994), juce::Colour(0xffe9d9b0), theme::accent,
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::juniorKnurled },
+        { "Strat Sunburst",
+          true, 4,
+          { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
+          { 0.0f, 0.28f, 0.6f, 1.0f },
+          0.35f,
+          juce::Colour(0xfff5f2e9), juce::Colour(0xffe4dfce), juce::Colour(0xffd8d2bf),
+          juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::stratHat },
+    };
+    return skins[static_cast<int>(id)];
+}
 
 // Procedural, deterministic wood grain over `area` (same seed -> same pixels).
 void paintWoodGrain(juce::Graphics&, juce::Rectangle<float> area, uint32_t seed);

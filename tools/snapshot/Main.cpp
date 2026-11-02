@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 1.0|2.0] [--tab N] [--signal] [--set id=plainValue]...
+// potlab_snapshot <out.png> [--scale 1.0|2.0] [--tab N] [--skin N] [--signal] [--set id=plainValue]...
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
     juce::String outPath;
     double scale = 1.0;
     int tab = 0;
+    int skin = 0;         // gui::SkinId: 0 = LP Junior TV Yellow, 1 = Strat Sunburst
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
@@ -23,6 +24,8 @@ int main(int argc, char** argv) {
             scale = juce::String(argv[++i]).getDoubleValue();
         } else if (a == "--tab" && i + 1 < argc) {
             tab = juce::String(argv[++i]).getIntValue();
+        } else if (a == "--skin" && i + 1 < argc) {
+            skin = juce::String(argv[++i]).getIntValue();
         } else if (a == "--signal") {
             signal = true;
         } else if (a == "--set" && i + 1 < argc) {
@@ -48,6 +51,7 @@ int main(int argc, char** argv) {
     }
 
     potlab::PotLabProcessor processor;
+    processor.apvts.state.setProperty(potlab::PotLabEditor::kSkinProperty, skin, nullptr);
     for (const auto& [id, value] : sets) {
         auto* p = processor.apvts.getParameter(id);
         if (p == nullptr) { std::fprintf(stderr, "unknown parameter: %s\n", id.toRawUTF8()); return 2; }

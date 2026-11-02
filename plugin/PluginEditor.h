@@ -18,10 +18,13 @@ namespace potlab {
 
 class PotLabProcessor;
 
-class PotLabEditor : public juce::AudioProcessorEditor {
+class PotLabEditor : public juce::AudioProcessorEditor, private juce::ValueTree::Listener {
 public:
     explicit PotLabEditor(PotLabProcessor&);
     ~PotLabEditor() override;
+
+    // Plugin-state property holding the chosen gui::SkinId (an int; absent = junior).
+    static inline const juce::Identifier kSkinProperty { "skin" };
 
     void resized() override;
     void refreshGraphNow() { graph_.refreshIfDirty(); }
@@ -38,6 +41,10 @@ private:
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
+    void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&) override;
+    gui::SkinId storedSkin() const;
+
+    juce::AudioProcessorValueTreeState& apvts_;
     gui::PotLabLookAndFeel lookAndFeel_;
     std::unique_ptr<Canvas> canvas_;
     gui::PositionSelector selector_;

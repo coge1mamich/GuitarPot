@@ -31,7 +31,8 @@ void PositionSelector::paint(juce::Graphics& g) {
     const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
     const juce::Rectangle<float> slot(left, kSlotY, kSlotW, kSlotH);
 
-    g.setColour(theme::guardEdge);
+    const Skin& skin = skinOf(*this);
+    g.setColour(skin.guardEdge);
     g.fillRoundedRectangle(slot.expanded(1.0f), kSlotH * 0.5f + 1.0f);
     g.setColour(juce::Colours::black);
     g.fillRoundedRectangle(slot, kSlotH * 0.5f);
@@ -41,14 +42,14 @@ void PositionSelector::paint(juce::Graphics& g) {
     // Marks and numbers.
     for (int i = 0; i < 5; ++i) {
         const bool on = (i + 1) == position_;
-        g.setColour(on ? theme::accent : theme::ink);
+        g.setColour(on ? skin.markOn : skin.ink);
         g.setFont(PotLabLookAndFeel::sansFont(10.0f, on ? juce::Font::bold : juce::Font::plain)
                       .withExtraKerningFactor(0.12f));
         g.drawText(juce::String(i + 1),
                    juce::Rectangle<float>(markX(i) - 10.0f, slot.getBottom() + 9.0f, 20.0f, 13.0f).toNearestInt(),
                    juce::Justification::centred, false);
     }
-    g.setColour(theme::ink);
+    g.setColour(skin.ink);
     g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.12f));
     g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, getWidth(), 13),
                juce::Justification::centred, false);
@@ -58,7 +59,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     juce::Path tipPath;
     tipPath.addRoundedRectangle(tip, 9.0f);
     juce::DropShadow(juce::Colour(0xaa000000), 5, { 0, 2 }).drawForPath(g, tipPath);
-    g.setGradientFill(juce::ColourGradient(theme::selectorTipTop, 0.0f, tip.getY(), theme::selectorTipBottom, 0.0f,
+    g.setGradientFill(juce::ColourGradient(skin.selectorTipTop, 0.0f, tip.getY(), skin.selectorTipBottom, 0.0f,
                                            tip.getBottom(), false));
     g.fillPath(tipPath);
     g.setColour(juce::Colour(0x33000000));

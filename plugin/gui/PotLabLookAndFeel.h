@@ -2,12 +2,21 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "plugin/gui/Theme.h"
+
 namespace potlab::gui {
 
-// Knurled barrel knob with a cream value readout ("0.0" - "10") and a caption below.
+class PotKnob;
+
+// Knob with a caption below: knurled barrel with a cream value readout ("0.0" - "10") on the junior
+// skin, a numbered hat on the strat skin. Carries the editor's skin; see skinOf().
 class PotLabLookAndFeel : public juce::LookAndFeel_V4 {
 public:
     PotLabLookAndFeel();
+
+    const Skin& skin() const { return skinFor(skinId_); }
+    SkinId skinId() const { return skinId_; }
+    void setSkin(SkinId id) { skinId_ = id; }
 
     void drawCompactKnob(juce::Graphics&, juce::Rectangle<float>, float proportion, float startAngle, float endAngle,
                          juce::Slider&);
@@ -40,6 +49,14 @@ public:
 
     static constexpr float kKnobDiameter = 82.0f;
     static constexpr float kCaptionHeight = 20.0f;   // gap + caption row under the knob
+
+private:
+    void drawKnobCaption(juce::Graphics&, const PotKnob&, juce::Rectangle<float> box, int x, int width, float k);
+
+    SkinId skinId_ = SkinId::juniorTvYellow;
 };
+
+// The skin of the look-and-feel `c` is drawn with; the junior skin outside a PotLabLookAndFeel.
+const Skin& skinOf(const juce::Component& c);
 
 }  // namespace potlab::gui

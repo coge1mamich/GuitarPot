@@ -1,9 +1,15 @@
 #include "plugin/gui/PotLabLookAndFeel.h"
 
 #include "plugin/gui/PotKnob.h"
+#include "plugin/gui/StratKnob.h"
 #include "plugin/gui/Theme.h"
 
 namespace potlab::gui {
+
+const Skin& skinOf(const juce::Component& c) {
+    if (const auto* lf = dynamic_cast<const PotLabLookAndFeel*>(&c.getLookAndFeel())) return lf->skin();
+    return skinFor(SkinId::juniorTvYellow);
+}
 
 PotLabLookAndFeel::PotLabLookAndFeel() {
     setColour(juce::Slider::rotarySliderFillColourId, theme::accent);
@@ -129,6 +135,15 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
+    if (skin().knob == KnobStyle::stratHat) {
+        const float angle = startAngle + proportion * (endAngle - startAngle);
+        juce::String top = knob != nullptr ? knob->getCaption() : juce::String();
+        top = top.substring(top.lastIndexOfChar(' ') + 1).toUpperCase();   // "Master Tone" -> "TONE"
+        paintStratKnob(g, box, angle, top);
+        if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
+        return;
+    }
+
     // Cast shadow.
     {
         juce::Path disc;
@@ -181,15 +196,18 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     g.setFont(serifFont(16.0f * k));
     g.drawText(formatKnobValue(slider.getValue()), cap.toNearestInt(), juce::Justification::centred, false);
 
-    if (knob != nullptr) {
-        g.setColour(theme::ink);
-        g.setFont(sansFont(10.0f * k, juce::Font::plain).withExtraKerningFactor(0.2f));
-        g.drawText(knob->getCaption().toUpperCase(),
-                   juce::Rectangle<float>(static_cast<float>(x), box.getBottom() + 8.0f * k,
-                                          static_cast<float>(width), 12.0f * k).toNearestInt(),
-                   juce::Justification::centred, false);
-    }
+    if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
     juce::ignoreUnused(r);
+}
+
+void PotLabLookAndFeel::drawKnobCaption(juce::Graphics& g, const PotKnob& knob, juce::Rectangle<float> box, int x,
+                                        int width, float k) {
+    g.setColour(skin().ink);
+    g.setFont(sansFont(10.0f * k, juce::Font::plain).withExtraKerningFactor(0.2f));
+    g.drawText(knob.getCaption().toUpperCase(),
+               juce::Rectangle<float>(static_cast<float>(x), box.getBottom() + 8.0f * k, static_cast<float>(width),
+                                      12.0f * k).toNearestInt(),
+               juce::Justification::centred, false);
 }
 
 }  // namespace potlab::gui
