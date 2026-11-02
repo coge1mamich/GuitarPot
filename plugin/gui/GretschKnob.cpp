@@ -125,11 +125,13 @@ void paintGretschKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle
     g.strokePath(top, juce::PathStrokeType(0.9f));
 
     {   // The engraved logo: a tall, narrow squared G with an arrow through it, the head out at the upper left. It turns with
-        // the knob as one piece; the arrow points where the knob points, and with the arrow at the upper left
-        // (the pointer at -45 degrees) the G stands upright.
+        // the knob as one piece; the arrow points where the knob points.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(height));
-        g.addTransform(juce::AffineTransform::rotation(angle + 0.25f * pi));
+        // The arrow is turned a little clockwise from the diagonal, against the G; the whole is turned so the arrow
+        // itself points at the value.
+        const float tilt = juce::degreesToRadians(9.0f);
+        g.addTransform(juce::AffineTransform::rotation(angle + 0.25f * pi - tilt));
         auto pt = [&](float x, float y) { return juce::Point<float>(x * k, y * k); };
         juce::Path letter;   // the G
         letter.startNewSubPath(pt(3.8f, -10.5f));
@@ -153,12 +155,13 @@ void paintGretschKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle
         const juce::PathStrokeType letterStroke(1.9f * k, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
         const juce::PathStrokeType arrowStroke(1.4f * k, juce::PathStrokeType::mitered, juce::PathStrokeType::butt);
         const auto shift = juce::AffineTransform::translation(0.5f * k, 0.8f * k);
+        const auto turn = juce::AffineTransform::rotation(tilt);
         g.setColour(juce::Colour(0x55000000));   // a dark edge under the engraving
         g.strokePath(letter, letterStroke, shift);
-        g.strokePath(arrow, arrowStroke, shift);
+        g.strokePath(arrow, arrowStroke, turn.followedBy(shift));
         g.setColour(juce::Colour(0xffe9dfae));
         g.strokePath(letter, letterStroke);
-        g.strokePath(arrow, arrowStroke);
+        g.strokePath(arrow, arrowStroke, turn);
     }
 }
 
