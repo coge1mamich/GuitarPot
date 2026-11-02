@@ -47,6 +47,9 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
 // or right with the stop.
 void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     constexpr float pi = juce::MathConstants<float>::pi;
+    constexpr float kSize = 1.2f;   // the toggle is drawn this much larger than its design size, about its hole
+    juce::Graphics::ScopedSaveState scaled(g);
+    g.addTransform(juce::AffineTransform::scale(kSize, kSize, pivot.x, pivot.y));
     const Oblique v(66.0f, pivot);
     constexpr float kRadius = 26.0f, kHole = 10.0f, kThickness = 2.6f;
 
@@ -190,7 +193,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     const Skin& skin = skinOf(*this);
     const bool toggle = skin.selector == SelectorStyle::toggle;
     const bool lever = skin.selector != SelectorStyle::slideTip;   // three stops
-    const float labelDy = toggle ? 18.0f : 0.0f;   // the toggle's plate takes the room the slot's labels would use
+    const float labelDy = toggle ? 24.0f : 0.0f;   // the toggle's plate takes the room the slot's labels would use
     if (skin.surface == Surface::bare && !toggle) {   // no guard to sit in: a small nickel plate holds the slot
         const auto plate = slot.expanded(12.0f, 6.0f);
         juce::Path shape;
