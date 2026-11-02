@@ -19,9 +19,9 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
     const float k = box.getWidth() / PotLabLookAndFeel::kKnobDiameter;   // 1.0 at the base size
 
     // Two tiers: a flared skirt with a thin vertical brim, and a short cylindrical cap on it.
-    const float R = 27.0f * k, rCap = 0.47f * R;
-    const float zBrim = 2.2f * k, zSkirt = zBrim + 5.0f * k, zCap = zSkirt + 8.0f * k;
-    const float rNumbers = 0.775f * R;
+    const float R = 27.0f * k, rCap = 0.54f * R;
+    const float zBrim = 2.2f * k, zSkirt = zBrim + 5.0f * k, zCap = zSkirt + 6.5f * k;
+    const float rNumbers = 0.80f * R;
     const float zNumbers = zBrim + (R - rNumbers) / (R - rCap) * (zSkirt - zBrim);   // the skirt's height there
 
     Oblique v(kElevationDegrees, { box.getCentreX(), 0.0f });
