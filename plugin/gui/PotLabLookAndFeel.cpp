@@ -120,6 +120,23 @@ void PotLabLookAndFeel::drawCompactKnob(juce::Graphics& g, juce::Rectangle<float
     g.fillPath(bar, juce::AffineTransform::rotation(angle, centre.x, centre.y));
 }
 
+namespace {
+// The nickel washer a knob is seated in when the controls are mounted straight into the body.
+void paintNickelWasher(juce::Graphics& g, juce::Rectangle<float> box) {
+    juce::Path disc;
+    disc.addEllipse(box);
+    juce::DropShadow(juce::Colour(0x88000000), 6, { 0, 3 }).drawForPath(g, disc);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f2ea), box.getX() + 0.3f * box.getWidth(),
+                                           box.getY() + 0.25f * box.getHeight(), juce::Colour(0xff9c9a92),
+                                           box.getRight(), box.getBottom(), true));
+    g.fillEllipse(box);
+    g.setColour(juce::Colour(0xff6f6d66));
+    g.drawEllipse(box.reduced(0.5f), 1.0f);
+    g.setColour(juce::Colour(0x55ffffff));
+    g.drawEllipse(box.reduced(box.getWidth() * 0.04f), 0.8f);
+}
+}  // namespace
+
 void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                                          float proportion, float startAngle, float endAngle, juce::Slider& slider) {
     if (slider.getProperties().getWithDefault(kCompactProperty, false)) {
@@ -129,9 +146,14 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     }
     const auto* knob = dynamic_cast<PotKnob*>(&slider);
     const float captionH = knob != nullptr ? kCaptionHeight : 0.0f;
-    const float d = juce::jmin(static_cast<float>(width), static_cast<float>(height) - captionH);
-    const auto box = juce::Rectangle<float>(static_cast<float>(x) + (static_cast<float>(width) - d) * 0.5f,
-                                            static_cast<float>(y), d, d);
+    const float dFull = juce::jmin(static_cast<float>(width), static_cast<float>(height) - captionH);
+    const auto fullBox = juce::Rectangle<float>(static_cast<float>(x) + (static_cast<float>(width) - dFull) * 0.5f,
+                                                static_cast<float>(y), dFull, dFull);
+    const float kFull = dFull / kKnobDiameter;
+    // On a bare body the knob sits in a washer that takes the outer part of its square.
+    const bool washer = skin().surface == Surface::bare && skin().knob == KnobStyle::juniorKnurled;
+    const float d = washer ? dFull * 0.84f : dFull;
+    const auto box = washer ? juce::Rectangle<float>(d, d).withCentre(fullBox.getCentre()) : fullBox;
     const auto centre = box.getCentre();
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
@@ -149,6 +171,8 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
         return;
     }
+
+    if (washer) paintNickelWasher(g, fullBox);
 
     // Cast shadow.
     {
@@ -202,7 +226,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     g.setFont(serifFont(16.0f * k));
     g.drawText(formatKnobValue(slider.getValue()), cap.toNearestInt(), juce::Justification::centred, false);
 
-    if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
+    if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
     juce::ignoreUnused(r);
 }
 

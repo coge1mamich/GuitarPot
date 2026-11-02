@@ -28,9 +28,9 @@ enum class KnobStyle { juniorKnurled, stratHat, teleBarrel };
 // The pickup selector: a cream tip sliding in a slot, or a lever switch with a black rectangular tip.
 enum class SelectorStyle { slideTip, lever };
 
-// What the controls sit on: the pickguard, or a control plate on the body (the plate is a shorter,
-// rounder panel; its header row sits lower).
-enum class Surface { pickguard, controlPlate };
+// What the controls sit on: the pickguard, a control plate on the body (a shorter, rounder panel whose
+// header row sits lower), or nothing: the controls are mounted straight into the body.
+enum class Surface { pickguard, controlPlate, bare };
 
 enum class SkinId { juniorTvYellow = 0, stratSunburst, teleButterscotch, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
@@ -65,9 +65,9 @@ inline const Skin& skinFor(SkinId id) {
           { juce::Colour(0xffe9cf7c), juce::Colour(0xffd9b85d), juce::Colour(0xffc9a34b), juce::Colour() },
           { 0.0f, 0.45f, 1.0f, 1.0f },
           1.0f,
-          Surface::pickguard, 26,
+          Surface::bare, 26,
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
-          juce::Colour(0xffc9b994), juce::Colour(0xffe9d9b0), theme::accent,
+          juce::Colour(0xff4a3a14), juce::Colour(0xff3d2f10), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::juniorKnurled, SelectorStyle::slideTip },
         { "Strat Sunburst",

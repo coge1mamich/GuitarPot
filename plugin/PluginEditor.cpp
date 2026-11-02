@@ -85,46 +85,48 @@ struct Backdrop : public juce::Component {
         paintWoodGrain(g, bounds, 0x7157u);
         if (skin.grainStrength < 1.0f) g.endTransparencyLayer();
 
-        // Pickguard, or the control plate.
-        const juce::Path gp = shape(guard);
-        juce::DropShadow(juce::Colour(0x88000000), 16, { 0, 6 }).drawForPath(g, gp);
-        const float a = juce::degreesToRadians(160.0f);
-        const juce::Point<float> gd(std::sin(a), -std::cos(a));
-        const float gl = std::abs(guard.getWidth() * std::sin(a)) + std::abs(guard.getHeight() * std::cos(a));
-        g.setGradientFill(juce::ColourGradient(skin.guardTop, guard.getCentre() - gd * (gl * 0.5f), skin.guardBottom,
-                                               guard.getCentre() + gd * (gl * 0.5f), false));
-        g.fillPath(gp);
-        // Bevel: 3px edge ring plus a 1px black line just inside it.
-        {
-            juce::Graphics::ScopedSaveState s(g);
-            g.reduceClipRegion(gp);
-            g.setColour(skin.guardEdge);
-            g.strokePath(gp, juce::PathStrokeType(6.0f));
-            g.setColour(juce::Colours::black);
-            juce::Path inner = shape(guard.reduced(3.0f));
-            g.strokePath(inner, juce::PathStrokeType(1.0f));
-            g.setColour(juce::Colour(0x14ffffff));
-            g.strokePath(shape(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
-            if (plate) {   // polished metal: a soft diagonal reflection across the plate
-                juce::Path band;
-                band.addQuadrilateral(guard.getX() + 150.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
-                                      guard.getX() + 560.0f, guard.getY(), guard.getX() + 440.0f, guard.getY());
-                g.setColour(juce::Colour(0x12ffffff));
-                g.fillPath(band);
+        if (skin.surface != Surface::bare) {
+            // Pickguard, or the control plate.
+            const juce::Path gp = shape(guard);
+            juce::DropShadow(juce::Colour(0x88000000), 16, { 0, 6 }).drawForPath(g, gp);
+            const float a = juce::degreesToRadians(160.0f);
+            const juce::Point<float> gd(std::sin(a), -std::cos(a));
+            const float gl = std::abs(guard.getWidth() * std::sin(a)) + std::abs(guard.getHeight() * std::cos(a));
+            g.setGradientFill(juce::ColourGradient(skin.guardTop, guard.getCentre() - gd * (gl * 0.5f), skin.guardBottom,
+                                                   guard.getCentre() + gd * (gl * 0.5f), false));
+            g.fillPath(gp);
+            // Bevel: 3px edge ring plus a 1px black line just inside it.
+            {
+                juce::Graphics::ScopedSaveState s(g);
+                g.reduceClipRegion(gp);
+                g.setColour(skin.guardEdge);
+                g.strokePath(gp, juce::PathStrokeType(6.0f));
+                g.setColour(juce::Colours::black);
+                juce::Path inner = shape(guard.reduced(3.0f));
+                g.strokePath(inner, juce::PathStrokeType(1.0f));
+                g.setColour(juce::Colour(0x14ffffff));
+                g.strokePath(shape(guard.reduced(1.5f)), juce::PathStrokeType(0.8f));
+                if (plate) {   // polished metal: a soft diagonal reflection across the plate
+                    juce::Path band;
+                    band.addQuadrilateral(guard.getX() + 150.0f, guard.getBottom(), guard.getX() + 330.0f, guard.getBottom(),
+                                          guard.getX() + 560.0f, guard.getY(), guard.getX() + 440.0f, guard.getY());
+                    g.setColour(juce::Colour(0x12ffffff));
+                    g.fillPath(band);
+                }
             }
+            std::vector<juce::Point<float>> screws;
+            if (plate)
+                screws = { { guard.getX() + 13.0f, guard.getY() + 13.0f },
+                           { guard.getX() + 13.0f, guard.getBottom() - 13.0f },
+                           { guard.getRight() - 13.0f, guard.getY() + 13.0f },
+                           { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };
+            else
+                screws = { { guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f },
+                           { guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f },
+                           { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
+                           { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
+            for (auto p : screws) paintScrew(g, p);
         }
-        std::vector<juce::Point<float>> screws;
-        if (plate)
-            screws = { { guard.getX() + 13.0f, guard.getY() + 13.0f },
-                       { guard.getX() + 13.0f, guard.getBottom() - 13.0f },
-                       { guard.getRight() - 13.0f, guard.getY() + 13.0f },
-                       { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };
-        else
-            screws = { { guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f },
-                       { guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f },
-                       { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
-                       { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
-        for (auto p : screws) paintScrew(g, p);
 
         g.setColour(skin.brand);
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));

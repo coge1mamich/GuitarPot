@@ -116,6 +116,24 @@ void PositionSelector::paint(juce::Graphics& g) {
 
     const Skin& skin = skinOf(*this);
     const bool lever = skin.selector == SelectorStyle::lever;
+    if (skin.surface == Surface::bare) {   // no guard to sit in: a small nickel plate holds the slot
+        const auto plate = slot.expanded(12.0f, 6.0f);
+        juce::Path shape;
+        shape.addRoundedRectangle(plate, 7.0f);
+        juce::DropShadow(juce::Colour(0x88000000), 6, { 0, 3 }).drawForPath(g, shape);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff1efe8), 0.0f, plate.getY(), juce::Colour(0xffa9a79f), 0.0f,
+                                               plate.getBottom(), false));
+        g.fillPath(shape);
+        g.setColour(juce::Colour(0xff77756e));
+        g.strokePath(shape, juce::PathStrokeType(1.0f));
+        for (const float sx : { plate.getX() + 6.0f, plate.getRight() - 6.0f}) {
+            const auto screw = juce::Rectangle<float>(5.0f, 5.0f).withCentre({ sx, plate.getCentreY() });
+            g.setColour(juce::Colour(0xff8d8b84));
+            g.fillEllipse(screw);
+            g.setColour(juce::Colour(0xff55534e));
+            g.drawLine(screw.getX() + 0.8f, screw.getCentreY(), screw.getRight() - 0.8f, screw.getCentreY(), 0.8f);
+        }
+    }
     g.setColour(skin.guardEdge);
     g.fillRoundedRectangle(slot.expanded(1.0f), kSlotH * 0.5f + 1.0f);
     g.setColour(juce::Colours::black);
