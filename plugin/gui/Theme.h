@@ -36,7 +36,7 @@ enum class SelectorStyle { slideTip, lever, toggle };
 // header row sits lower), or nothing: the controls are mounted straight into the body.
 enum class Surface { pickguard, controlPlate, bare };
 
-enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleButterscotch, count };   // appended: saved ids stay valid
+enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -84,11 +84,11 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::stratHat, SelectorStyle::slideTip },
-        { "Tele Butterscotch",
+        { "Tele Red",
           true, 4,
-          { juce::Colour(0xfff5c63a), juce::Colour(0xffeeb62c), juce::Colour(0xffd98f20), juce::Colour(0xff9c520e) },
+          { juce::Colour(0xffd9482f), juce::Colour(0xffc43425), juce::Colour(0xff9d2418), juce::Colour(0xff5e100a) },
           { 0.0f, 0.5f, 0.8f, 1.0f },
-          0.6f,
+          0.25f,
           Surface::controlPlate, 52,
           juce::Colour(0xffe2e4e6), juce::Colour(0xff9ca1a7), juce::Colour(0xffeef0f1),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
