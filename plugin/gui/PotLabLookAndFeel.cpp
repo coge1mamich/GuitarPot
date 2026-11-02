@@ -10,7 +10,7 @@ namespace potlab::gui {
 
 const Skin& skinOf(const juce::Component& c) {
     if (const auto* lf = dynamic_cast<const PotLabLookAndFeel*>(&c.getLookAndFeel())) return lf->skin();
-    return skinFor(SkinId::juniorTvYellow);
+    return skinFor(SkinId::lpSpecialTvYellow);
 }
 
 PotLabLookAndFeel::PotLabLookAndFeel() {

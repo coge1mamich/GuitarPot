@@ -2,7 +2,7 @@
 
 // Pot Lab colours. `theme` holds what every skin shares (panels, text, accent); a `Skin` holds what
 // changes per guitar: body finish, pickguard, caption ink and knob style.
-// The junior skin started as the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
+// The LP Special skin started as the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
 
 #include <cstdint>
 
@@ -36,7 +36,7 @@ enum class SelectorStyle { slideTip, lever, toggle };
 // header row sits lower), or nothing: the controls are mounted straight into the body.
 enum class Surface { pickguard, controlPlate, bare };
 
-enum class SkinId { juniorTvYellow = 0, stratSunburst, teleButterscotch, count };   // appended: saved ids stay valid
+enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleButterscotch, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -64,7 +64,7 @@ struct Skin {
 
 inline const Skin& skinFor(SkinId id) {
     static const Skin skins[kNumSkins] = {
-        { "LP Junior TV Yellow",
+        { "LP Special TV Yellow",
           false, 3,
           { juce::Colour(0xffeed97c), juce::Colour(0xffe0c85e), juce::Colour(0xffc7ac45), juce::Colour() },
           { 0.0f, 0.45f, 1.0f, 1.0f },

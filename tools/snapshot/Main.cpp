@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
     juce::String outPath;
     double scale = 1.0;
     int tab = 0;
-    int skin = 0;         // gui::SkinId: 0 = LP Junior TV Yellow, 1 = Strat Sunburst
+    int skin = 0;         // gui::SkinId: 0 = LP Special TV Yellow, 1 = Strat Sunburst
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 

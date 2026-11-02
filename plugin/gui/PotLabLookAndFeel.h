@@ -8,8 +8,9 @@ namespace potlab::gui {
 
 class PotKnob;
 
-// Knob with a caption below: knurled barrel with a cream value readout ("0.0" - "10") on the junior
-// skin, a numbered hat on the strat skin. Carries the editor's skin; see skinOf().
+// Knob with a caption below, drawn per skin: a numbered hat (strat), a dome with a printed scale (tele) or a
+// numbered bell (LP). The knurled barrel with a cream value readout is the first design, now unused.
+// Carries the editor's skin; see skinOf().
 class PotLabLookAndFeel : public juce::LookAndFeel_V4 {
 public:
     PotLabLookAndFeel();
@@ -53,10 +54,10 @@ public:
 private:
     void drawKnobCaption(juce::Graphics&, const PotKnob&, juce::Rectangle<float> box, int x, int width, float k);
 
-    SkinId skinId_ = SkinId::juniorTvYellow;
+    SkinId skinId_ = SkinId::lpSpecialTvYellow;
 };
 
-// The skin of the look-and-feel `c` is drawn with; the junior skin outside a PotLabLookAndFeel.
+// The skin of the look-and-feel `c` is drawn with; the LP Special skin outside a PotLabLookAndFeel.
 const Skin& skinOf(const juce::Component& c);
 
 }  // namespace potlab::gui

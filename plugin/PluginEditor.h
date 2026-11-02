@@ -23,7 +23,7 @@ public:
     explicit PotLabEditor(PotLabProcessor&);
     ~PotLabEditor() override;
 
-    // Plugin-state property holding the chosen gui::SkinId (an int; absent = junior).
+    // Plugin-state property holding the chosen gui::SkinId (an int; absent = LP Special).
     static inline const juce::Identifier kSkinProperty { "skin" };
 
     void resized() override;
