@@ -42,12 +42,12 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
     return pts;
 }
 
-// A Les Paul toggle switch: a small black bezel with a chrome nut, and a chrome lever with an amber tip
-// that leans left, upright or right with the stop.
+// A Les Paul toggle switch: a small black bezel with a chrome nut, and a chrome lever with a glossy
+// black tip that leans left, upright or right with the stop.
 void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
-    const auto bezel = juce::Rectangle<float>(50.0f, 26.0f).withCentre(pivot);
+    const auto bezel = juce::Rectangle<float>(46.0f, 22.0f).withCentre(pivot);
     juce::Path shape;
-    shape.addRoundedRectangle(bezel, 11.0f);
+    shape.addRoundedRectangle(bezel, 10.0f);
     juce::DropShadow(juce::Colour(0x88000000), 5, { 0, 3 }).drawForPath(g, shape);
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2b2a29), 0.0f, bezel.getY(), juce::Colour(0xff090909), 0.0f,
                                            bezel.getBottom(), false));
@@ -55,7 +55,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     g.setColour(juce::Colour(0x44ffffff));
     g.strokePath(shape, juce::PathStrokeType(0.8f));
 
-    const auto nut = juce::Rectangle<float>(18.0f, 11.0f).withCentre(pivot);
+    const auto nut = juce::Rectangle<float>(18.0f, 10.0f).withCentre(pivot);
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
                                            nut.getRight(), nut.getBottom(), false));
     g.fillEllipse(nut);
@@ -64,17 +64,26 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
-    const auto tip = pivot + dir * 25.0f, shoulder = pivot + dir * 14.0f;
+    const auto tip = pivot + dir * 23.0f, shoulder = pivot + dir * 9.0f;
     g.setColour(juce::Colour(0xff6b6b70));
     g.drawLine({ pivot, shoulder }, 5.0f);
     g.setColour(juce::Colour(0xffe9e9ea));
     g.drawLine({ pivot, shoulder }, 3.0f);
-    g.setColour(juce::Colour(0xffa95f0f));
-    g.drawLine({ shoulder, tip }, 8.0f);
-    g.setColour(juce::Colour(0xfff3b13a));
-    g.drawLine({ shoulder, tip }, 5.5f);
-    g.setColour(juce::Colour(0x99ffffff));
-    g.drawLine({ shoulder + juce::Point<float>(-1.2f, -0.5f), tip + juce::Point<float>(-1.2f, -0.5f) }, 1.0f);
+
+    // The tip: a fat rounded black cylinder with a soft sheen on its lit side and a thin glint.
+    const juce::Point<float> side(-dir.y, dir.x);   // across the tip
+    const juce::PathStrokeType round(1.0f);
+    auto stroke = [&](juce::Point<float> a, juce::Point<float> b, float width, juce::Colour colour) {
+        juce::Path p;
+        p.startNewSubPath(a);
+        p.lineTo(b);
+        g.setColour(colour);
+        g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    };
+    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 15.0f, juce::Colour(0x55000000));
+    stroke(shoulder, tip, 15.0f, juce::Colour(0xff050505));
+    stroke(shoulder - side * 2.8f, tip - side * 2.8f, 5.0f, juce::Colour(0xff2e2e32));
+    stroke(shoulder - side * 4.0f, tip - side * 4.0f, 1.2f, juce::Colour(0x99ffffff));
 }
 
 // The Telecaster switch tip seen obliquely: a black square flange with a glossy rectangular tip on it.
@@ -207,7 +216,7 @@ void PositionSelector::paint(juce::Graphics& g) {
                juce::Justification::centred, false);
 
     if (toggle) {
-        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));
+        paintToggle(g, { leverX(1), slot.getCentreY() + 5.0f }, leverStopFor(position_));
         return;
     }
     if (lever) {
