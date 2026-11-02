@@ -21,7 +21,9 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
 
     // Three tiers: the skirt (with a thin brim), a ring and a small cap.
     const float R = 27.0f * k, r1 = 0.56f * R, r2 = 0.36f * R;
-    const float zBrim = 2.0f * k, zSkirt = zBrim + 4.0f * k, z1 = zSkirt + 5.0f * k, z2 = z1 + 4.5f * k;
+    const float zBrim = 2.0f * k, zSkirt = zBrim + 4.0f * k;
+    const float kTier = 6.0f * k;   // the ring and the cap are the same height
+    const float z1 = zSkirt + kTier, z2 = z1 + kTier;
     const float rNumbers = 0.80f * R;
     const float zNumbers = zBrim + (R - rNumbers) / (R - r1) * (zSkirt - zBrim);
 
