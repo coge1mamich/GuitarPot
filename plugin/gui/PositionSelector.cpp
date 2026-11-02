@@ -140,7 +140,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
     stroke(shoulder - side * 4.6f, tip - side * 4.6f, 1.3f, juce::Colour(0x99ffffff));
 }
 
-// A Gretsch mini toggle: a small nickel nut seated in the body with a short chrome lever and an ivory tip,
+// A Gretsch mini toggle: a small nickel nut seated in the body with a short chrome lever and a silver tip,
 // leaning left, upright or right with the stop.
 void paintMiniToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     constexpr float kSize = 1.6f;   // drawn this much larger than its design size, about the lever's base
@@ -182,9 +182,9 @@ void paintMiniToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
     stroke(base, shoulder, 2.0f, juce::Colour(0xffe9e9ea));
     const juce::Point<float> side(-dir.y, dir.x);
     stroke(shoulder + juce::Point<float>(0.8f, 1.5f), tip + juce::Point<float>(0.8f, 1.5f), 8.4f, juce::Colour(0x55000000));
-    stroke(shoulder, tip, 8.4f, juce::Colour(0xffd6ccaa));
-    stroke(shoulder - side * 0.8f, tip - side * 0.8f, 6.2f, juce::Colour(0xfff3ecd6));
-    stroke(shoulder - side * 2.0f, tip - side * 2.0f, 1.0f, juce::Colour(0xccfffdf4));
+    stroke(shoulder, tip, 8.4f, juce::Colour(0xff86878d));
+    stroke(shoulder - side * 0.8f, tip - side * 0.8f, 6.2f, juce::Colour(0xffd9dadd));
+    stroke(shoulder - side * 2.0f, tip - side * 2.0f, 1.2f, juce::Colour(0xf0ffffff));
 }
 
 // The Telecaster switch tip seen obliquely: a black square flange with a glossy rectangular tip on it.
