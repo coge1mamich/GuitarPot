@@ -18,7 +18,10 @@ public:
 
     int getPosition() const { return position_; }
 
-    static constexpr int kWidth = 170, kHeight = 90, kSlotWidth = 150;   // the tip may overhang the slot ends
+    // Room above the slot for a tall switch tip; the editor centres the whole component, so the slot stays
+    // where it was and the height grows by twice the headroom.
+    static constexpr int kHeadroom = 10;
+    static constexpr int kWidth = 170, kHeight = 90 + 2 * kHeadroom, kSlotWidth = 150;   // the tip may overhang the slot ends
 
 private:
     float markX(int index0) const;

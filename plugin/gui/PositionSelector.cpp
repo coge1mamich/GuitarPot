@@ -11,7 +11,7 @@
 namespace potlab::gui {
 
 namespace {
-constexpr float kSlotW = 150.0f, kSlotH = 12.0f, kSlotY = 22.0f, kMarkPad = 9.0f;
+constexpr float kSlotW = 150.0f, kSlotH = 12.0f, kSlotY = 22.0f + PositionSelector::kHeadroom, kMarkPad = 9.0f;
 
 // The Telecaster lever has three stops, left to right: front, mix, rear. Each stands for one of the
 // five circuit positions (1 rear, 2 rear + centre, 5 front). There is no rear + front position, so
@@ -64,7 +64,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
-    const auto tip = pivot + dir * 23.0f, shoulder = pivot + dir * 9.0f;
+    const auto tip = pivot + dir * 34.0f, shoulder = pivot + dir * 13.0f;
     g.setColour(juce::Colour(0xff6b6b70));
     g.drawLine({ pivot, shoulder }, 5.0f);
     g.setColour(juce::Colour(0xffe9e9ea));
