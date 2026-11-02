@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/gui/Theme.h"
+
 namespace potlab::gui {
 
 // Five-way pickup selector: a slot with five numbered marks and a cream tip over the active one.
@@ -19,9 +21,13 @@ public:
     int getPosition() const { return position_; }
 
     // Room above the slot for a tall switch tip; the editor centres the whole component, so the slot stays
-    // where it was and the height grows by twice the headroom.
+    // where it was and the height grows by twice the headroom. Drawn at design size, laid out kControlScale larger.
     static constexpr int kHeadroom = 24;
-    static constexpr int kWidth = 170, kHeight = 90 + 2 * kHeadroom, kSlotWidth = 150;   // the tip may overhang the slot ends
+    static constexpr float kDesignWidth = 170.0f, kDesignSlot = 150.0f;   // the tip may overhang the slot ends
+    static constexpr int kDesignHeight = 90 + 2 * kHeadroom;
+    static constexpr int kWidth = static_cast<int>(kDesignWidth * kControlScale + 0.5f),
+                         kHeight = static_cast<int>(static_cast<float>(kDesignHeight) * kControlScale + 0.5f),
+                         kSlotWidth = static_cast<int>(kDesignSlot * kControlScale + 0.5f);
 
 private:
     float markX(int index0) const;

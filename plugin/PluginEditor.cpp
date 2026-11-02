@@ -231,20 +231,22 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     outStrip_.setBounds(kOutStrip);
 
     // Guard interior layout: three items, "space-around" with 40 px side padding (mockup).
-    const float widths[3] = { static_cast<float>(gui::PositionSelector::kSlotWidth), 82, 82 };
+    const int knobD = juce::roundToInt(gui::PotLabLookAndFeel::kKnobDiameter * gui::kControlScale);
+    const float widths[3] = { static_cast<float>(gui::PositionSelector::kSlotWidth), static_cast<float>(knobD),
+                              static_cast<float>(knobD) };
     const float inner = static_cast<float>(kGuardRegion.getWidth()) - 80.0f;
     const float free = inner - (widths[0] + widths[1] + widths[2]);
     float x = static_cast<float>(kGuardRegion.getX()) + 40.0f + free / 6.0f;
-    constexpr int kKnobBlockW = 110;
-    const int kKnobBlockH = 82 + static_cast<int>(gui::PotLabLookAndFeel::kCaptionHeight);
+    const int kKnobBlockW = juce::roundToInt(110.0f * gui::kControlScale);
+    const int kKnobBlockH = knobD + juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
     const int cy = kGuardRegion.getCentreY();
     selector_.setBounds(juce::roundToInt(x) - (gui::PositionSelector::kWidth - gui::PositionSelector::kSlotWidth) / 2, cy - gui::PositionSelector::kHeight / 2, gui::PositionSelector::kWidth,
                         gui::PositionSelector::kHeight);
     x += widths[0] + free / 3.0f;
     for (auto* k : { &volume_, &tone_ }) {
-        // 82 px knob, centred in a wider block so the "MASTER TONE" caption is not clipped.
-        k->setBounds(juce::roundToInt(x) - (kKnobBlockW - 82) / 2, cy - kKnobBlockH / 2, kKnobBlockW, kKnobBlockH);
-        x += 82.0f + free / 3.0f;
+        // The knob, centred in a wider block so the "MASTER TONE" caption is not clipped.
+        k->setBounds(juce::roundToInt(x) - (kKnobBlockW - knobD) / 2, cy - kKnobBlockH / 2, kKnobBlockW, kKnobBlockH);
+        x += static_cast<float>(knobD) + free / 3.0f;
     }
 
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip

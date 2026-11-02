@@ -173,17 +173,18 @@ PositionSelector::PositionSelector(juce::RangedAudioParameter& position)
 }
 
 float PositionSelector::markX(int i) const {
-    const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
+    const float left = (kDesignWidth - kSlotW) * 0.5f;
     return left + kMarkPad + static_cast<float>(i) * (kSlotW - 2.0f * kMarkPad) / 4.0f;
 }
 
 float PositionSelector::leverX(int stop) const {
-    const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
+    const float left = (kDesignWidth - kSlotW) * 0.5f;
     return left + kLeverPad + static_cast<float>(stop) * (kSlotW - 2.0f * kLeverPad) / 2.0f;
 }
 
 void PositionSelector::paint(juce::Graphics& g) {
-    const float left = (static_cast<float>(getWidth()) - kSlotW) * 0.5f;
+    g.addTransform(juce::AffineTransform::scale(kControlScale));   // everything below is in design units
+    const float left = (kDesignWidth - kSlotW) * 0.5f;
     const juce::Rectangle<float> slot(left, kSlotY, kSlotW, kSlotH);
 
     const Skin& skin = skinOf(*this);
@@ -239,7 +240,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     }
     g.setColour(skin.ink);
     g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.12f));
-    g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, getWidth(), 13),
+    g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, static_cast<int>(kDesignWidth), 13),
                juce::Justification::centred, false);
 
     if (toggle) {
@@ -264,6 +265,7 @@ void PositionSelector::paint(juce::Graphics& g) {
 }
 
 void PositionSelector::select(float mouseX) {
+    mouseX /= kControlScale;
     if (skinOf(*this).selector == SelectorStyle::lever) {
         int stop = 0;
         for (int i = 1; i < 3; ++i)

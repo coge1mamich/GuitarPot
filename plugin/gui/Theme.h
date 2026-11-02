@@ -23,6 +23,9 @@ inline const juce::Colour ioText { 0xffd9c7a4 };
 
 constexpr int kBaseWidth = 900, kBaseHeight = 440;   // resize 75-200 %, fixed aspect
 
+// The knobs and the pickup selector are drawn at their design sizes (an 82 px knob) and laid out this much larger.
+constexpr float kControlScale = 1.25f;
+
 enum class KnobStyle { juniorKnurled, stratHat, teleBarrel, lpSpeed };
 
 // The pickup selector: a cream tip sliding in a slot, a Telecaster lever switch with a black rectangular

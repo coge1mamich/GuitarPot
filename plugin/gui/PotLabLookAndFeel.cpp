@@ -146,7 +146,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
         return;
     }
     const auto* knob = dynamic_cast<PotKnob*>(&slider);
-    const float captionH = knob != nullptr ? kCaptionHeight : 0.0f;
+    const float captionH = knob != nullptr ? kCaptionHeight * kControlScale : 0.0f;
     const float dFull = juce::jmin(static_cast<float>(width), static_cast<float>(height) - captionH);
     const auto fullBox = juce::Rectangle<float>(static_cast<float>(x) + (static_cast<float>(width) - dFull) * 0.5f,
                                                 static_cast<float>(y), dFull, dFull);
