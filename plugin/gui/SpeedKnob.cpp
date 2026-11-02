@@ -30,23 +30,11 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
     const auto o = v.o;
     auto polar = Oblique::polar;
 
-    {   // The nickel washer the knob is seated in, on the body.
-        const float rW = 1.14f * R, thickness = 1.6f * k;
+    {   // Cast shadow on the body.
         juce::Path foot;
-        foot.addEllipse(juce::Rectangle<float>(2.0f * rW, 2.0f * rW * sinE).withCentre(o));
+        foot.addEllipse(juce::Rectangle<float>(2.0f * R, 2.0f * R * sinE).withCentre(o));
         juce::DropShadow(juce::Colour(0xbb000000), juce::roundToInt(8 * k), { 0, juce::roundToInt(3 * k) })
             .drawForPath(g, foot);
-        const auto top = v.circleAt(rW, thickness);
-        g.setColour(juce::Colour(0xff7d7b74));
-        g.fillPath(v.circleAt(rW, 0.0f));
-        g.fillPath(v.circleAt(rW, 0.5f * thickness));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff6f4ec), o.x - 0.5f * rW, o.y - 0.6f * rW * sinE,
-                                               juce::Colour(0xff9b9991), o.x + rW, o.y + 0.8f * rW * sinE, true));
-        g.fillPath(top);
-        g.setColour(juce::Colour(0xff6c6a63));
-        g.strokePath(top, juce::PathStrokeType(0.8f));
-        g.setColour(juce::Colour(0x55ffffff));
-        g.strokePath(v.circleAt(rW * 0.92f, thickness), juce::PathStrokeType(0.7f));
     }
 
     // The front half of a vertical band at `radius` between two heights, filled with a glossy black that
@@ -126,8 +114,6 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
                                            topCentre.y - 0.3f * rCap * sinE, juce::Colour(0xff010101),
                                            topCentre.x + 0.9f * rCap, topCentre.y + 0.8f * rCap * sinE, true));
     g.fillPath(top);
-    g.setColour(juce::Colour(0x66ffffff));
-    g.strokePath(top, juce::PathStrokeType(0.8f));
     {
         juce::Path glint;
         constexpr int n = 24;
