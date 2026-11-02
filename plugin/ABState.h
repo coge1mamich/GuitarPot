@@ -1,6 +1,6 @@
 #pragma once
 
-// A/B comparison slots (spec 6.4): each slot holds plain values for the 18 A/B-target
+// A/B comparison slots (spec 6.4): each slot holds plain values for the 20 A/B-target
 // parameters (kAbParamIds). Message-thread only.
 
 #include <array>

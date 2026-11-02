@@ -161,23 +161,38 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
+    // A pulled-up knob (full up, bypassed) stands higher: a soft shadow is left where it stood, and the knob is raised.
+    const bool up = static_cast<bool>(slider.getProperties().getWithDefault(PotKnob::kPulledUpProperty, false));
+    auto lifted = [&](auto&& paint) {
+        juce::Graphics::ScopedSaveState state(g);
+        if (up) {
+            juce::Path footprint;
+            footprint.addEllipse(juce::Rectangle<float>(0.70f * dFull, 0.62f * dFull)
+                                     .withCentre({ fullBox.getCentreX(), fullBox.getBottom() - 0.39f * dFull }));
+            juce::DropShadow(juce::Colour(0xb4000000), juce::roundToInt(0.09f * dFull),
+                             { 0, juce::roundToInt(0.03f * dFull) }).drawForPath(g, footprint);
+            g.addTransform(juce::AffineTransform::translation(0.0f, -0.085f * dFull));
+        }
+        paint();
+    };
+
     if (skin().knob == KnobStyle::gretschG) {
-        paintGretschKnob(g, box, startAngle + proportion * (endAngle - startAngle));
+        lifted([&] { paintGretschKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::lpTopHat) {
-        paintTopHatKnob(g, box, startAngle + proportion * (endAngle - startAngle));
+        lifted([&] { paintTopHatKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::lpSpeed) {
-        paintSpeedKnob(g, box, startAngle + proportion * (endAngle - startAngle));   // seats itself in its washer
+        lifted([&] { paintSpeedKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::teleBarrel) {
-        paintTeleKnob(g, box, startAngle + proportion * (endAngle - startAngle));
+        lifted([&] { paintTeleKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
         return;
     }
@@ -185,7 +200,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
         const float angle = startAngle + proportion * (endAngle - startAngle);
         juce::String top = knob != nullptr ? knob->getCaption() : juce::String();
         top = top.substring(top.lastIndexOfChar(' ') + 1).toUpperCase();   // "Master Tone" -> "TONE"
-        paintStratKnob(g, box, angle, top);
+        lifted([&] { paintStratKnob(g, box, angle, top); });
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
         return;
     }
@@ -250,9 +265,10 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
 
 void PotLabLookAndFeel::drawKnobCaption(juce::Graphics& g, const PotKnob& knob, juce::Rectangle<float> box, int x,
                                         int width, float k) {
-    g.setColour(skin().ink);
-    g.setFont(sansFont(10.0f * k, juce::Font::plain).withExtraKerningFactor(0.2f));
-    g.drawText(knob.getCaption().toUpperCase(),
+    const bool up = static_cast<bool>(knob.getProperties().getWithDefault(PotKnob::kPulledUpProperty, false));
+    g.setColour(up ? skin().markOn : skin().ink);   // a pulled-up knob's caption is marked, in the accent colour
+    g.setFont(sansFont(10.0f * k, up ? juce::Font::bold : juce::Font::plain).withExtraKerningFactor(0.2f));
+    g.drawText(knob.getCaption().toUpperCase() + (up ? "  UP" : ""),
                juce::Rectangle<float>(static_cast<float>(x), box.getBottom() + 8.0f * k, static_cast<float>(width),
                                       12.0f * k).toNearestInt(),
                juce::Justification::centred, false);

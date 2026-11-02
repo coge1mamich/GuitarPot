@@ -21,6 +21,8 @@ inline constexpr char outGain[] = "outGain";
 // 5.2 Main
 inline constexpr char volume[] = "volume";
 inline constexpr char tone[] = "tone";   // Master Tone: drives both tone networks
+inline constexpr char volumeUp[] = "volumeUp";   // pulled up (full up): the volume pot is bypassed, as if at 10
+inline constexpr char toneUp[] = "toneUp";       // pulled up (full up): the master tone is bypassed, as if at 10
 inline constexpr char position[] = "position";
 // 5.3 Wiring / Parts
 inline constexpr char toneWiring[] = "toneWiring";
@@ -57,8 +59,8 @@ inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
 }  // namespace ids
 
-extern const std::array<const char*, 35> kAllParamIds;   // every parameter, spec 5.1 - 5.5
-extern const std::array<const char*, 18> kAbParamIds;    // spec 5.2 (3) + 5.3 (15)
+extern const std::array<const char*, 37> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 20> kAbParamIds;    // spec 5.2 (5) + 5.3 (15)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
 inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
@@ -73,8 +75,9 @@ template <typename Get>
 circuit::UserParams makeUserParams(Get&& getPlain) {
     auto i = [&](const char* id) { return static_cast<int>(std::lround(getPlain(id))); };
     circuit::UserParams u;
-    u.volume = getPlain(ids::volume);
-    u.tone1 = u.tone2 = getPlain(ids::tone);   // one master knob feeds both tone networks
+    // Pulled up, a pot is bypassed: the circuit sees it full up (10) wherever its knob is.
+    u.volume = getPlain(ids::volumeUp) > 0.5f ? 10.0f : getPlain(ids::volume);
+    u.tone1 = u.tone2 = getPlain(ids::toneUp) > 0.5f ? 10.0f : getPlain(ids::tone);   // one master knob feeds both tone networks
     u.cap1Dev = getPlain(ids::tone1CapDev);
     u.cap2Dev = getPlain(ids::tone2CapDev);
     u.tbCap = getPlain(ids::tbCap);

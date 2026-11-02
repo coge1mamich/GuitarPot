@@ -36,6 +36,11 @@ void PotKnob::mouseDrag(const juce::MouseEvent& e) {
     setValue(proportionOfLengthToValue(p), juce::sendNotificationSync);
 }
 
+void PotKnob::mouseDoubleClick(const juce::MouseEvent& e) {
+    if (e.mods.isAltDown()) { juce::Slider::mouseDoubleClick(e); return; }   // back to the default value
+    if (onDoubleClick) onDoubleClick();
+}
+
 void PotKnob::mouseUp(const juce::MouseEvent&) {
     if (!dragging_) return;
     dragging_ = false;

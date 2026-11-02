@@ -4,16 +4,22 @@
 
 namespace potlab::gui {
 
-// Rotary knob: vertical drag (Shift = 1/10 sensitivity), wheel, double-click -> default.
+// Rotary knob: vertical drag (Shift = 1/10 sensitivity), wheel. Double-click pulls the knob up (onDoubleClick,
+// when set); Alt + double-click returns it to its default.
 class PotKnob : public juce::Slider {
 public:
     explicit PotKnob(juce::String caption);
 
     const juce::String& getCaption() const { return caption_; }
 
+    // Slider property: the knob is pulled up (full up, bypassed); drawn standing higher, its caption marked UP.
+    static constexpr const char* kPulledUpProperty = "potlabPulledUp";
+    std::function<void()> onDoubleClick;
+
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
 
 private:
     static constexpr float kPixelsForFullRange = 220.0f;

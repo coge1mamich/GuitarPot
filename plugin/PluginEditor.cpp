@@ -9,6 +9,13 @@ using namespace gui;
 
 namespace {
 
+// Mirrors a pull-up parameter onto its knob, which draws itself raised and marks its caption.
+void showPulledUp(gui::PotKnob& knob, bool& flag, bool up) {
+    flag = up;
+    knob.getProperties().set(gui::PotKnob::kPulledUpProperty, up);
+    knob.repaint();
+}
+
 // Pickguard outline: corner radii TL 18, TR 90, BR 18, BL 18 (CSS "18px 90px 18px 18px").
 juce::Path guardPath(juce::Rectangle<float> r) {
     constexpr float pi = juce::MathConstants<float>::pi;
@@ -246,6 +253,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       selector_(*p.apvts.getParameter(ids::position)),
       volumeAttachment_(p.apvts, ids::volume, volume_),
       toneAttachment_(p.apvts, ids::tone, tone_),
+      volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
+      toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
       positionWatch_(*p.apvts.getParameter(ids::position), [this](float v) { position_ = juce::roundToInt(v); updateToneDimming(); }),
       wiringWatch_(*p.apvts.getParameter(ids::toneWiring), [this](float v) { wiring_ = juce::roundToInt(v); updateToneDimming(); }),
       graph_(p),
@@ -266,6 +275,10 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
         canvas_->addAndMakeVisible(c);
     positionWatch_.sendInitialUpdate();
     wiringWatch_.sendInitialUpdate();
+    volumeUpWatch_.sendInitialUpdate();
+    toneUpWatch_.sendInitialUpdate();
+    volume_.onDoubleClick = [this] { volumeUpWatch_.setValueAsCompleteGesture(volumeUp_ ? 0.0f : 1.0f); };
+    tone_.onDoubleClick = [this] { toneUpWatch_.setValueAsCompleteGesture(toneUp_ ? 0.0f : 1.0f); };
 
     canvas_->addAndMakeVisible(graph_);
     graph_.setBounds(kGraphRegion);
