@@ -94,7 +94,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
-    const auto tip = pivot + dir * 31.5f, shoulder = pivot + dir * 22.5f;
+    const auto tip = pivot + dir * 32.5f, shoulder = pivot + dir * 22.5f;
     g.setColour(juce::Colour(0xff6b6b70));
     g.drawLine({ pivot, shoulder }, 5.0f);
     g.setColour(juce::Colour(0xffe9e9ea));
@@ -110,10 +110,10 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) {
         g.setColour(colour);
         g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     };
-    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 15.0f, juce::Colour(0x55000000));
-    stroke(shoulder, tip, 15.0f, juce::Colour(0xff050505));
-    stroke(shoulder - side * 2.8f, tip - side * 2.8f, 5.0f, juce::Colour(0xff2e2e32));
-    stroke(shoulder - side * 4.0f, tip - side * 4.0f, 1.2f, juce::Colour(0x99ffffff));
+    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 17.0f, juce::Colour(0x55000000));
+    stroke(shoulder, tip, 17.0f, juce::Colour(0xff050505));
+    stroke(shoulder - side * 3.2f, tip - side * 3.2f, 5.6f, juce::Colour(0xff2e2e32));
+    stroke(shoulder - side * 4.6f, tip - side * 4.6f, 1.3f, juce::Colour(0x99ffffff));
 }
 
 // The Telecaster switch tip seen obliquely: a black square flange with a glossy rectangular tip on it.
