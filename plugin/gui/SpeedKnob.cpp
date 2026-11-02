@@ -12,11 +12,12 @@ namespace potlab::gui {
 namespace {
 constexpr float kElevationDegrees = 66.0f;   // as the other knobs
 constexpr int kFacets = 72;
+constexpr float kSize = 1.22f;   // the bell is drawn this much larger than its 27 px design radius, to match the other knobs
 }  // namespace
 
 void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) {
     constexpr float pi = juce::MathConstants<float>::pi;
-    const float k = box.getWidth() / PotLabLookAndFeel::kKnobDiameter;   // 1.0 at the base size
+    const float k = box.getWidth() / PotLabLookAndFeel::kKnobDiameter * kSize;   // 1.0 = the design size
 
     // Two tiers: a flared skirt with a thin vertical brim, and a short cylindrical cap on it.
     const float R = 27.0f * k, rCap = 0.60f * R;

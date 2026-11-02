@@ -190,6 +190,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     const Skin& skin = skinOf(*this);
     const bool toggle = skin.selector == SelectorStyle::toggle;
     const bool lever = skin.selector != SelectorStyle::slideTip;   // three stops
+    const float labelDy = toggle ? 18.0f : 0.0f;   // the toggle's plate takes the room the slot's labels would use
     if (skin.surface == Surface::bare && !toggle) {   // no guard to sit in: a small nickel plate holds the slot
         const auto plate = slot.expanded(12.0f, 6.0f);
         juce::Path shape;
@@ -225,7 +226,7 @@ void PositionSelector::paint(juce::Graphics& g) {
             g.setFont(PotLabLookAndFeel::sansFont(10.0f, i == active ? juce::Font::bold : juce::Font::plain)
                           .withExtraKerningFactor(0.12f));
             g.drawText(toggle ? kToggleLabels[i] : kLeverLabels[i],
-                       juce::Rectangle<float>(leverX(i) - 24.0f, slot.getBottom() + 9.0f, 48.0f, 13.0f).toNearestInt(),
+                       juce::Rectangle<float>(leverX(i) - 24.0f, slot.getBottom() + 9.0f + labelDy, 48.0f, 13.0f).toNearestInt(),
                        juce::Justification::centred, false);
         }
     }
@@ -240,11 +241,11 @@ void PositionSelector::paint(juce::Graphics& g) {
     }
     g.setColour(skin.ink);
     g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.12f));
-    g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom()) + 31, static_cast<int>(kDesignWidth), 13),
+    g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom() + 31.0f + labelDy), static_cast<int>(kDesignWidth), 13),
                juce::Justification::centred, false);
 
     if (toggle) {
-        paintToggle(g, { leverX(1), slot.getCentreY() - 9.0f }, leverStopFor(position_));
+        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));
         return;
     }
     if (lever) {
