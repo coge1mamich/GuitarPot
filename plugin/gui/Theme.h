@@ -98,7 +98,7 @@ inline const Skin& skinFor(SkinId id) {
     return skins[static_cast<int>(id)];
 }
 
-// Procedural, deterministic wood grain over `area` (same seed -> same pixels).
+// Procedural, deterministic wood grain over `area`, running left to right (same seed -> same pixels).
 void paintWoodGrain(juce::Graphics&, juce::Rectangle<float> area, uint32_t seed);
 
 }  // namespace potlab::gui

@@ -7,6 +7,9 @@ namespace potlab::gui {
 void paintWoodGrain(juce::Graphics& g, juce::Rectangle<float> area, uint32_t seed) {
     juce::Graphics::ScopedSaveState state(g);
     g.reduceClipRegion(area.toNearestInt());
+    // The grain below is drawn running down a rectangle; swapping x and y lays it along the body instead.
+    g.addTransform(juce::AffineTransform(0.0f, 1.0f, area.getX(), 1.0f, 0.0f, area.getY()));
+    area = juce::Rectangle<float>(0.0f, 0.0f, area.getHeight(), area.getWidth());
     juce::Random rng(static_cast<juce::int64>(seed) * 2654435761LL + 17);
 
     const float h = area.getHeight();
