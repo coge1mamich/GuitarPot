@@ -12,6 +12,9 @@ namespace {
 
 constexpr double kSmoothSeconds = 0.030;
 constexpr double kFadeSeconds = 0.020;
+// Cascades whose trailing gain is this large hold near-cancelling sections: moving their coefficients under a live
+// state throws transients far above the (modest) response, so they are rebuilt with a crossfade instead.
+constexpr double kMaxInPlaceGain = 1.0e5;
 
 bool sameDiscrete(const circuit::UserParams& a, const circuit::UserParams& b) {
     return a.position == b.position && a.toneWiring == b.toneWiring && a.volPot == b.volPot &&
@@ -125,7 +128,7 @@ ToneStackProcessor::InPlace ToneStackProcessor::updateInPlace(Slot& s, const cir
     circuit::RootCache trial = s.cache;   // committed only if the update is applied
     circuit::CascadeCoeffs c;
     if (!circuit::discretize(ratioFor(u, rec), fs_, trial, c)) return InPlace::Failed;
-    if (c.coldRestart || !c.sameStructure(s.coeffs)) return InPlace::NeedsFade;
+    if (c.coldRestart || !c.sameStructure(s.coeffs) || c.gain > kMaxInPlaceGain) return InPlace::NeedsFade;
     s.cache = trial;
     s.coeffs = c;
     s.cascade.setCoeffs(c);
