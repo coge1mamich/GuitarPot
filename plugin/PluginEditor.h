@@ -1,6 +1,6 @@
 #pragma once
 
-// Pot Lab editor: vector-drawn, laid out in base coordinates (900 x 440) and scaled uniformly.
+// GtVol editor: vector-drawn, laid out in base coordinates (900 x 440) and scaled uniformly.
 
 #include <memory>
 

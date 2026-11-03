@@ -1,6 +1,6 @@
 #pragma once
 
-// Pot Lab colours. `theme` holds what every skin shares (panels, text, accent); a `Skin` holds what
+// GtVol colours. `theme` holds what every skin shares (panels, text, accent); a `Skin` holds what
 // changes per guitar: body finish, pickguard, caption ink and knob style.
 // The LP Special skin started as the "TV yellow" finish of docs/mockups/gui-c-junior.html (J1).
 
@@ -55,7 +55,7 @@ struct Skin {
     int headerY;           // top of the brand / skin-name row, in base coordinates
     juce::Colour guardTop, guardBottom, guardEdge;   // the surface fill and its rim (also the selector slot's rim)
     juce::Colour ink;      // captions and position numbers on the guard
-    juce::Colour brand;    // the "Pot Lab" mark
+    juce::Colour brand;    // the "GtVol" mark
     juce::Colour markOn;   // active position number
     juce::Colour selectorTipTop, selectorTipBottom;
 

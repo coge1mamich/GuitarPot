@@ -11,7 +11,7 @@ PotLabProcessor::PotLabProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "PotLab", createParameterLayout()) {
+      apvts(*this, nullptr, "GtVol", createParameterLayout()) {
     for (std::size_t i = 0; i < kAllParamIds.size(); ++i) {
         values_[i] = apvts.getRawParameterValue(kAllParamIds[i]);
         jassert(values_[i] != nullptr);

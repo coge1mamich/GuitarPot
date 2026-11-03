@@ -1,6 +1,6 @@
 #pragma once
 
-// Pot Lab audio processor: inGain -> inMeter -> toneStack -> outGain -> outMeter.
+// GtVol audio processor: inGain -> inMeter -> toneStack -> outGain -> outMeter.
 
 #include <array>
 #include <atomic>
