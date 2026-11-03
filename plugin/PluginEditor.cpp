@@ -183,7 +183,7 @@ struct Backdrop : public juce::Component {
 
         g.setColour(skin.brand);
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
-        g.drawText("GtVol", juce::Rectangle<int>(86 + 24, skin.headerY, 140, 22), juce::Justification::centredLeft, false);
+        g.drawText("GuitarPot", juce::Rectangle<int>(86 + 24, skin.headerY, 140, 22), juce::Justification::centredLeft, false);
 
         // Placeholder panel (tabs); the graph panel paints itself.
         for (auto r : { PotLabEditor::kTabsRegion }) {
@@ -237,7 +237,7 @@ struct PotLabEditor::Canvas : public juce::Component {
     void resized() override { backdrop_.setBounds(getLocalBounds()); }
     void lookAndFeelChanged() override { updateHeader(); }
 
-    // The skin name sits right of the "GtVol" mark, in the skin's header row.
+    // The skin name sits right of the "GuitarPot" mark, in the skin's header row.
     void updateHeader() { skinSwitcher.setBounds(176, skinOf(*this).headerY + 2, 210, 18); }
 
     SkinSwitcher skinSwitcher;

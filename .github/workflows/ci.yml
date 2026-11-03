@@ -47,7 +47,7 @@ jobs:
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
           unzip -q pluginval.zip -d pluginval
           chmod +x pluginval/pluginval
-          xvfb-run -a ./pluginval/pluginval --strictness-level 10 --validate "build/plugin/GtVol_artefacts/Release/VST3/GtVol.vst3"
+          xvfb-run -a ./pluginval/pluginval --strictness-level 10 --validate "build/plugin/GuitarPot_artefacts/Release/VST3/GuitarPot.vst3"
 
   macos:
     runs-on: macos-14
@@ -84,16 +84,16 @@ jobs:
       - name: Install AU component and run auval
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          rm -rf ~/Library/Audio/Plug-Ins/Components/"GtVol.component"
-          cp -R "build/plugin/GtVol_artefacts/Release/AU/GtVol.component" ~/Library/Audio/Plug-Ins/Components/
+          rm -rf ~/Library/Audio/Plug-Ins/Components/"GuitarPot.component"
+          cp -R "build/plugin/GuitarPot_artefacts/Release/AU/GuitarPot.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           sleep 5
-          auval -v aufx GtVl Syko
+          auval -v aufx GtPt Syko
 
       - name: pluginval (VST3 and AU)
         run: |
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
           unzip -q pluginval.zip -d pluginval
           PV=pluginval/pluginval.app/Contents/MacOS/pluginval
-          "$PV" --strictness-level 10 --validate "build/plugin/GtVol_artefacts/Release/VST3/GtVol.vst3"
-          "$PV" --strictness-level 10 --validate ~/Library/Audio/Plug-Ins/Components/"GtVol.component"
+          "$PV" --strictness-level 10 --validate "build/plugin/GuitarPot_artefacts/Release/VST3/GuitarPot.vst3"
+          "$PV" --strictness-level 10 --validate ~/Library/Audio/Plug-Ins/Components/"GuitarPot.component"

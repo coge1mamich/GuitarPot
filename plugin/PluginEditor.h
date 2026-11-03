@@ -1,6 +1,6 @@
 #pragma once
 
-// GtVol editor: vector-drawn, laid out in base coordinates (900 x 440) and scaled uniformly.
+// GuitarPot editor: vector-drawn, laid out in base coordinates (900 x 440) and scaled uniformly.
 
 #include <memory>
 

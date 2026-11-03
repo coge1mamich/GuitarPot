@@ -13,13 +13,13 @@ target_compile_definitions(potlab_tests PRIVATE
 
 # Plugin-level tests: link the plugin's shared-code target. Its JUCE modules are
 # linked privately, so take the module include paths and definitions from it.
-if(TARGET GtVol)
+if(TARGET GuitarPot)
     add_executable(potlab_plugin_tests plugin/test_processor.cpp plugin/test_ab_presets.cpp plugin/test_response_data.cpp plugin/test_meter_mapping.cpp plugin/test_pullup.cpp)
-    target_link_libraries(potlab_plugin_tests PRIVATE GtVol potlab_dsp Catch2::Catch2WithMain)
+    target_link_libraries(potlab_plugin_tests PRIVATE GuitarPot potlab_dsp Catch2::Catch2WithMain)
     target_include_directories(potlab_plugin_tests PRIVATE
-        $<TARGET_PROPERTY:GtVol,INCLUDE_DIRECTORIES>)
+        $<TARGET_PROPERTY:GuitarPot,INCLUDE_DIRECTORIES>)
     target_compile_definitions(potlab_plugin_tests PRIVATE
-        $<TARGET_PROPERTY:GtVol,COMPILE_DEFINITIONS>)
+        $<TARGET_PROPERTY:GuitarPot,COMPILE_DEFINITIONS>)
     target_compile_options(potlab_plugin_tests PRIVATE -Wall -Wextra)
     catch_discover_tests(potlab_plugin_tests)
 endif()

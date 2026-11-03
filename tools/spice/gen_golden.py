@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate ngspice golden data for the GtVol analog model.
+"""Generate ngspice golden data for the GuitarPot analog model.
 
 The parameter mapping is implemented here independently of the C++ code, from
 the design spec (sections 3.1 - 3.4). For each configuration it simulates the

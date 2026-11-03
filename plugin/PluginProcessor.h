@@ -1,6 +1,6 @@
 #pragma once
 
-// GtVol audio processor: inGain -> inMeter -> toneStack -> outGain -> outMeter.
+// GuitarPot audio processor: inGain -> inMeter -> toneStack -> outGain -> outMeter.
 
 #include <array>
 #include <atomic>

@@ -52,28 +52,28 @@ ctest --test-dir build -L perf                        # 性能ベンチマーク
 
 ## インストール（macOS）
 
-成果物は `build/plugin/GtVol_artefacts/Release/` 以下に出力されます。
+成果物は `build/plugin/GuitarPot_artefacts/Release/` 以下に出力されます。
 
 macOS ではビルド時に自動でプラグインが `~/Library/Audio/Plug-Ins/` へコピーされます（`COPY_PLUGIN_AFTER_BUILD`）。
 以下の手動コピーは、自動コピーが行われなかった場合の予備手段です。
 
 ```sh
 mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
-cp -R "build/plugin/GtVol_artefacts/Release/VST3/GtVol.vst3" ~/Library/Audio/Plug-Ins/VST3/
-cp -R "build/plugin/GtVol_artefacts/Release/AU/GtVol.component" ~/Library/Audio/Plug-Ins/Components/
+cp -R "build/plugin/GuitarPot_artefacts/Release/VST3/GuitarPot.vst3" ~/Library/Audio/Plug-Ins/VST3/
+cp -R "build/plugin/GuitarPot_artefacts/Release/AU/GuitarPot.component" ~/Library/Audio/Plug-Ins/Components/
 ```
 
 ## 検証
 
 ```sh
 killall -9 AudioComponentRegistrar || true
-auval -v aufx GtVl Syko
+auval -v aufx GtPt Syko
 ```
 
 pluginval（strictness 10）:
 
 ```sh
-pluginval --strictness-level 10 --validate "build/plugin/GtVol_artefacts/Release/VST3/GtVol.vst3"
+pluginval --strictness-level 10 --validate "build/plugin/GuitarPot_artefacts/Release/VST3/GuitarPot.vst3"
 ```
 
 ## Studio Pro での確認

@@ -4,11 +4,11 @@ else()
     set(POTLAB_COPY_AFTER_BUILD FALSE)
 endif()
 
-juce_add_plugin(GtVol
-    PRODUCT_NAME "GtVol"
+juce_add_plugin(GuitarPot
+    PRODUCT_NAME "GuitarPot"
     COMPANY_NAME "Syko"
     PLUGIN_MANUFACTURER_CODE Syko
-    PLUGIN_CODE GtVl
+    PLUGIN_CODE GtPt
     FORMATS VST3 AU Standalone
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
@@ -19,7 +19,7 @@ juce_add_plugin(GtVol
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD ${POTLAB_COPY_AFTER_BUILD})
 
-target_sources(GtVol PRIVATE
+target_sources(GuitarPot PRIVATE
     ABState.cpp
     Parameters.cpp
     Presets.cpp
@@ -39,7 +39,7 @@ target_sources(GtVol PRIVATE
     gui/WoodGrain.cpp
     gui/IoStrip.cpp)
 
-target_compile_definitions(GtVol PUBLIC
+target_compile_definitions(GuitarPot PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
@@ -49,7 +49,7 @@ set_source_files_properties(ABState.cpp Presets.cpp Parameters.cpp PluginProcess
     gui/PotLabLookAndFeel.cpp gui/PotKnob.cpp gui/StratKnob.cpp gui/TeleKnob.cpp gui/SpeedKnob.cpp gui/TopHatKnob.cpp gui/GretschKnob.cpp gui/PositionSelector.cpp gui/SettingsTabs.cpp gui/WoodGrain.cpp gui/ResponseData.cpp gui/ResponseGraph.cpp gui/IoStrip.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
-target_link_libraries(GtVol
+target_link_libraries(GuitarPot
     PRIVATE
         potlab_dsp
         juce::juce_audio_utils
