@@ -161,38 +161,50 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
     const float r = d * 0.5f;
     const float k = d / kKnobDiameter;   // 1.0 at the base size
 
-    // A pulled-up knob (full up, bypassed) stands higher: a soft shadow is left where it stood, and the knob is raised.
+    // A bypassed knob (full up) stands higher, with a soft shadow where it stood, and is greyed out:
+    // rendered off screen, desaturated and dimmed.
     const bool up = static_cast<bool>(slider.getProperties().getWithDefault(PotKnob::kPulledUpProperty, false));
     auto lifted = [&](auto&& paint) {
-        juce::Graphics::ScopedSaveState state(g);
-        if (up) {
-            juce::Path footprint;
-            footprint.addEllipse(juce::Rectangle<float>(0.70f * dFull, 0.62f * dFull)
-                                     .withCentre({ fullBox.getCentreX(), fullBox.getBottom() - 0.39f * dFull }));
-            juce::DropShadow(juce::Colour(0xb4000000), juce::roundToInt(0.09f * dFull),
-                             { 0, juce::roundToInt(0.03f * dFull) }).drawForPath(g, footprint);
-            g.addTransform(juce::AffineTransform::translation(0.0f, -0.085f * dFull));
+        if (!up) { paint(g); return; }
+        const float s = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const auto area = fullBox.expanded(0.12f * dFull).getSmallestIntegerContainer();
+        juce::Image img(juce::Image::ARGB, juce::jmax(1, juce::roundToInt(area.getWidth() * s)),
+                        juce::jmax(1, juce::roundToInt(area.getHeight() * s)), true);
+        {
+            juce::Graphics ig(img);
+            ig.addTransform(juce::AffineTransform::translation(static_cast<float>(-area.getX()),
+                                                               static_cast<float>(-area.getY())).scaled(s));
+            paint(ig);
         }
-        paint();
+        img.desaturate();
+        juce::Graphics::ScopedSaveState state(g);
+        juce::Path footprint;
+        footprint.addEllipse(juce::Rectangle<float>(0.70f * dFull, 0.62f * dFull)
+                                 .withCentre({ fullBox.getCentreX(), fullBox.getBottom() - 0.39f * dFull }));
+        juce::DropShadow(juce::Colour(0xb4000000), juce::roundToInt(0.09f * dFull),
+                         { 0, juce::roundToInt(0.03f * dFull) }).drawForPath(g, footprint);
+        g.setOpacity(0.88f);
+        g.drawImageTransformed(img, juce::AffineTransform::scale(1.0f / s).translated(
+                                        static_cast<float>(area.getX()), static_cast<float>(area.getY()) - 0.085f * dFull));
     };
 
     if (skin().knob == KnobStyle::gretschG) {
-        lifted([&] { paintGretschKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
+        lifted([&](juce::Graphics& gg) { paintGretschKnob(gg, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::lpTopHat) {
-        lifted([&] { paintTopHatKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
+        lifted([&](juce::Graphics& gg) { paintTopHatKnob(gg, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::lpSpeed) {
-        lifted([&] { paintSpeedKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
+        lifted([&](juce::Graphics& gg) { paintSpeedKnob(gg, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, fullBox, x, width, kFull);
         return;
     }
     if (skin().knob == KnobStyle::teleBarrel) {
-        lifted([&] { paintTeleKnob(g, box, startAngle + proportion * (endAngle - startAngle)); });
+        lifted([&](juce::Graphics& gg) { paintTeleKnob(gg, box, startAngle + proportion * (endAngle - startAngle)); });
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
         return;
     }
@@ -200,7 +212,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
         const float angle = startAngle + proportion * (endAngle - startAngle);
         juce::String top = knob != nullptr ? knob->getCaption() : juce::String();
         top = top.substring(top.lastIndexOfChar(' ') + 1).toUpperCase();   // "Master Tone" -> "TONE"
-        lifted([&] { paintStratKnob(g, box, angle, top); });
+        lifted([&](juce::Graphics& gg) { paintStratKnob(gg, box, angle, top); });
         if (knob != nullptr) drawKnobCaption(g, *knob, box, x, width, k);
         return;
     }
@@ -266,9 +278,9 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
 void PotLabLookAndFeel::drawKnobCaption(juce::Graphics& g, const PotKnob& knob, juce::Rectangle<float> box, int x,
                                         int width, float k) {
     const bool up = static_cast<bool>(knob.getProperties().getWithDefault(PotKnob::kPulledUpProperty, false));
-    g.setColour(up ? skin().markOn : skin().ink);   // a pulled-up knob's caption is marked, in the accent colour
-    g.setFont(sansFont(10.0f * k, up ? juce::Font::bold : juce::Font::plain).withExtraKerningFactor(0.2f));
-    g.drawText(knob.getCaption().toUpperCase() + (up ? "  UP" : ""),
+    g.setColour(up ? skin().ink.withAlpha(0.55f) : skin().ink);   // a bypassed knob's caption is greyed too
+    g.setFont(sansFont(10.0f * k).withExtraKerningFactor(0.2f));
+    g.drawText(knob.getCaption().toUpperCase(),
                juce::Rectangle<float>(static_cast<float>(x), box.getBottom() + 8.0f * k, static_cast<float>(width),
                                       12.0f * k).toNearestInt(),
                juce::Justification::centred, false);
