@@ -87,7 +87,7 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.tbRes = getPlain(ids::tbRes);
     u.cableLen = getPlain(ids::cableLen);
     u.position = i(ids::position);
-    u.toneWiring = i(ids::toneWiring);
+    u.toneWiring = 1;   // the tone works at every position, the rear included; the Tone Wiring parameter is retired
     u.volPot = i(ids::volPotValue);
     u.tonePot = i(ids::tonePotValue);
     u.volTaper = i(ids::volPotTaper);

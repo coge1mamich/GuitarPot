@@ -242,25 +242,26 @@ std::vector<float> renderNoise(PotLabProcessor& p) {
 }
 }  // namespace
 
-TEST_CASE("master tone does nothing when no tone network is active") {
+TEST_CASE("master tone works at every position, the rear included") {
     juce::ScopedJuceInitialiser_GUI juce;
-    std::vector<float> ref, low;
-    {
-        PotLabProcessor p;
-        setPlain(p, ids::position, 1.0f);
-        setPlain(p, ids::toneWiring, 0.0f);   // Vintage: position 1 has no tone
-        ref = renderNoise(p);
+    for (int position = 1; position <= 5; ++position) {
+        std::vector<float> ref, low;
+        {
+            PotLabProcessor p;
+            setPlain(p, ids::position, static_cast<float>(position));
+            ref = renderNoise(p);
+        }
+        {
+            PotLabProcessor p;
+            setPlain(p, ids::position, static_cast<float>(position));
+            setPlain(p, ids::tone, 0.0f);
+            low = renderNoise(p);
+        }
+        float worst = 0.0f;
+        for (std::size_t i = 0; i < ref.size(); ++i) worst = std::fmax(worst, std::fabs(ref[i] - low[i]));
+        INFO("position " << position);
+        CHECK(worst > 1e-3f);
     }
-    {
-        PotLabProcessor p;
-        setPlain(p, ids::position, 1.0f);
-        setPlain(p, ids::toneWiring, 0.0f);
-        setPlain(p, ids::tone, 0.0f);
-        low = renderNoise(p);
-    }
-    float worst = 0.0f;
-    for (std::size_t i = 0; i < ref.size(); ++i) worst = std::fmax(worst, std::fabs(ref[i] - low[i]));
-    CHECK(worst < 1e-5f);
 }
 
 TEST_CASE("processor reset recovers from a non-finite block") {

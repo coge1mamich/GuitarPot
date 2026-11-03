@@ -255,8 +255,6 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       toneAttachment_(p.apvts, ids::tone, tone_),
       volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
       toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
-      positionWatch_(*p.apvts.getParameter(ids::position), [this](float v) { position_ = juce::roundToInt(v); updateToneDimming(); }),
-      wiringWatch_(*p.apvts.getParameter(ids::toneWiring), [this](float v) { wiring_ = juce::roundToInt(v); updateToneDimming(); }),
       graph_(p),
       tabs_(p.apvts),
       inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
@@ -273,8 +271,6 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
-    positionWatch_.sendInitialUpdate();
-    wiringWatch_.sendInitialUpdate();
     volumeUpWatch_.sendInitialUpdate();
     toneUpWatch_.sendInitialUpdate();
     volume_.onDoubleClick = [this] { volumeUpWatch_.setValueAsCompleteGesture(volumeUp_ ? 0.0f : 1.0f); };
@@ -334,11 +330,6 @@ void PotLabEditor::valueTreePropertyChanged(juce::ValueTree&, const juce::Identi
     };
     if (juce::MessageManager::existsAndIsCurrentThread()) apply();
     else juce::MessageManager::callAsync(apply);
-}
-
-void PotLabEditor::updateToneDimming() {
-    const auto tones = circuit::activeTones(position_, static_cast<circuit::ToneWiring>(wiring_));
-    tone_.setAlpha(tones.tone1 || tones.tone2 ? 1.0f : 0.4f);
 }
 
 void PotLabEditor::resized() {

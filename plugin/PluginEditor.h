@@ -53,10 +53,6 @@ private:
     // Pull-up (full up, bypass): double-clicking a knob toggles its parameter; the watchers mirror it onto the knob.
     juce::ParameterAttachment volumeUpWatch_, toneUpWatch_;
     bool volumeUp_ = false, toneUp_ = false;
-    // Dim the Master Tone knob while no tone network is active (position 1, Vintage wiring).
-    juce::ParameterAttachment positionWatch_, wiringWatch_;
-    int position_ = 3, wiring_ = 0;
-    void updateToneDimming();
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
     gui::IoStrip inStrip_, outStrip_;

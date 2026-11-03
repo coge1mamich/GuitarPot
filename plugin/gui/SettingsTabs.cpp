@@ -136,7 +136,6 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
 
     auto& wiring = *pages_[0];
     wiring.choice("Pickup resonance", pickupMode);
-    wiring.choice("Tone wiring", toneWiring);
     wiring.choice("Treble bleed", tbType);
     wiring.slider("TB cap", tbCap);
     wiring.slider("TB resistor", tbRes);
