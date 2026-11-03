@@ -7,13 +7,14 @@
 
 namespace potlab {
 
-const std::array<const char*, 37> kAllParamIds {
+const std::array<const char*, 38> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::toneWiring, ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
     ids::tone1CapValue, ids::tone2CapValue, ids::tone1CapType, ids::tone2CapType,
     ids::tone1CapDev, ids::tone2CapDev, ids::tbType, ids::tbCap, ids::tbRes, ids::cableLen,
     ids::recVolPot, ids::recTonePot, ids::recToneCap, ids::recCableLen, ids::recInputZ, ids::recInputZCustom,
+    ids::pickupMode,
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
@@ -36,6 +37,7 @@ const juce::StringArray kCapChoices { "0.1uF", "0.068uF", "0.047uF", "0.033uF", 
 const juce::StringArray kCapTypeChoices { "Ceramic", "Polyester", "Polypropylene", "Paper in Oil" };
 const juce::StringArray kTbTypeChoices { "None", "Cap", "Cap || R", "Cap + R" };
 const juce::StringArray kWiringChoices { "Vintage", "Modern" };
+const juce::StringArray kPickupModeChoices { "Natural", "Pot only" };
 const juce::StringArray kInputZChoices { "500k", "1M", "2.2M", "Custom" };
 
 juce::ParameterID pid(const char* id) { return { id, kVersionHint }; }
@@ -143,6 +145,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                                                            juce::NormalisableRange<float>(0.5f, 10.0f), 3.0f,
                                                            notAutomatable.withLabel("m")),
                choice(ids::recInputZ, "Interface Input Z", kInputZChoices, 1, false),
+               choice(ids::pickupMode, "Pickup Resonance", kPickupModeChoices, 0, false),
                std::make_unique<juce::AudioParameterFloat>(pid(ids::recInputZCustom), "Custom Input Z",
                                                            logRange(100e3f, 10e6f), 1e6f,
                                                            withUnit("Ohm").withAutomatable(false)));

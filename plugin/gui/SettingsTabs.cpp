@@ -135,6 +135,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     for (auto& p : pages_) p = std::make_unique<Page>(apvts);
 
     auto& wiring = *pages_[0];
+    wiring.choice("Pickup resonance", pickupMode);
     wiring.choice("Tone wiring", toneWiring);
     wiring.choice("Treble bleed", tbType);
     wiring.slider("TB cap", tbCap);

@@ -47,6 +47,7 @@ inline constexpr char recToneCap[] = "recToneCap";
 inline constexpr char recCableLen[] = "recCableLen";
 inline constexpr char recInputZ[] = "recInputZ";
 inline constexpr char recInputZCustom[] = "recInputZCustom";
+inline constexpr char pickupMode[] = "pickupMode";   // 0 = natural pickup resonance, 1 = pot only (resonance damped away)
 // 5.5 Advanced (pickups)
 inline constexpr char puFrontL[] = "puFrontL";
 inline constexpr char puFrontR[] = "puFrontR";
@@ -59,7 +60,7 @@ inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
 }  // namespace ids
 
-extern const std::array<const char*, 37> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 38> kAllParamIds;   // every parameter, spec 5.1 - 5.5
 extern const std::array<const char*, 20> kAbParamIds;    // spec 5.2 (5) + 5.3 (15)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
@@ -109,9 +110,11 @@ circuit::RecordingParams makeRecordingParams(Get&& getPlain) {
     r.recCableLen = getPlain(ids::recCableLen);
     r.recInputZ = i(ids::recInputZ);
     r.recInputZCustom = getPlain(ids::recInputZCustom);
+    // "Pot only" damps the pickup resonance away, leaving the pots' own attenuation.
+    const double pickupLoss = i(ids::pickupMode) == 1 ? circuit::kPickupDampedOhms : circuit::kPickupLossOhms;
     for (std::size_t p = 0; p < r.pickups.size(); ++p)
         r.pickups[p] = { getPlain(kPickupParamIds[p][0]), getPlain(kPickupParamIds[p][1]),
-                         getPlain(kPickupParamIds[p][2]), circuit::kPickupLossOhms };
+                         getPlain(kPickupParamIds[p][2]), pickupLoss };
     return r;
 }
 

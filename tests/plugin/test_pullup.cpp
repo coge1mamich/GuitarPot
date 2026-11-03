@@ -129,3 +129,17 @@ TEST_CASE("pull-up is part of A/B and of the saved state") {
     CHECK(plainValue(q, ids::toneUp) == Approx(0.0f));
     CHECK(q.ab.snapshotValue(potlab::ABState::Slot::B, ids::toneUp) == Approx(1.0f));
 }
+
+TEST_CASE("pot only mode leaves the pots' own attenuation without a pickup resonance") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    CHECK(plainValue(p, ids::pickupMode) == Approx(0.0f));   // natural by default
+    potlab::setPlainValue(p.apvts, ids::position, 3.0f);
+    potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
+    potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
+    auto peakOf = [&] { float m = -100.0f; for (float db : responseOf(p)) m = std::fmax(m, db); return m; };
+    const float natural = peakOf();
+    potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
+    CHECK(peakOf() < natural);
+    CHECK(peakOf() < 1.5f);   // essentially flat
+}

@@ -24,6 +24,8 @@ constexpr std::array<PickupParams, 3> kDefaultPickups {{ {2.4, 6000, 110e-12},  
 // Loss across every pickup in the plugin. Without it an unloaded coil rings far above a real one: with both pots
 // bypassed the 5 kHz peak is +14 dB, with 100 kOhm +2.5..4.5 dB (a real unloaded pickup has a Q of about 3).
 constexpr double kPickupLossOhms = 100e3;
+// "Pot only" mode: loss low enough that the pickup has no resonance (Q of about 0.2).
+constexpr double kPickupDampedOhms = 15e3;
 
 struct CapParams { double C, esr; };
 

@@ -195,7 +195,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 37);
+    CHECK(p.getParameters().size() == 38);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(110e-12f));
@@ -209,8 +209,8 @@ TEST_CASE("master tone replaces tone1 and tone2") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 37);
-    CHECK(potlab::kAllParamIds.size() == 37);
+    CHECK(p.getParameters().size() == 38);
+    CHECK(potlab::kAllParamIds.size() == 38);
     CHECK(potlab::kAbParamIds.size() == 20);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Front Cap");
     CHECK(p.apvts.getParameter(ids::tone2CapType)->getName(64) == "Middle Cap Type");
