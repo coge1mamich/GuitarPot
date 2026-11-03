@@ -37,35 +37,35 @@ TEST_CASE("pull-up parameters exist, start off and are automatable booleans") {
     CHECK(p.apvts.getParameter(ids::toneUp)->getName(64) == "Master Tone Pull-Up");
 }
 
-TEST_CASE("a pulled-up pot is bypassed: the circuit sees it full up") {
+TEST_CASE("a pulled-up pot is taken out of the circuit; the knob value is kept") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::volume, 3.0f);
     potlab::setPlainValue(p.apvts, ids::tone, 2.0f);
 
     auto u = userOf(p);
-    CHECK(u.volume == Approx(3.0f));
-    CHECK(u.tone1 == Approx(2.0f));
-    CHECK(u.tone2 == Approx(2.0f));
+    CHECK_FALSE(u.volBypass);
+    CHECK_FALSE(u.toneBypass);
 
     potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);   // the two pots are independent
     u = userOf(p);
-    CHECK(u.volume == Approx(10.0f));
-    CHECK(u.tone1 == Approx(2.0f));
+    CHECK(u.volBypass);
+    CHECK_FALSE(u.toneBypass);
+    CHECK(u.volume == Approx(3.0f));
 
     potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
     u = userOf(p);
-    CHECK(u.volume == Approx(10.0f));
-    CHECK(u.tone1 == Approx(10.0f));
-    CHECK(u.tone2 == Approx(10.0f));
+    CHECK(u.volBypass);
+    CHECK(u.toneBypass);
+    CHECK(u.tone1 == Approx(2.0f));
 
     potlab::setPlainValue(p.apvts, ids::volumeUp, 0.0f);
     u = userOf(p);
-    CHECK(u.volume == Approx(3.0f));
-    CHECK(u.tone1 == Approx(10.0f));
+    CHECK_FALSE(u.volBypass);
+    CHECK(u.toneBypass);
 }
 
-TEST_CASE("pulling both pots up is the same as turning both to 10, and the knobs keep their place") {
+TEST_CASE("bypassing is not the same as turning the knob to 10: the pot no longer loads the pickup") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::position, 4.0f);
@@ -76,16 +76,23 @@ TEST_CASE("pulling both pots up is the same as turning both to 10, and the knobs
     potlab::setPlainValue(p.apvts, ids::volume, 2.0f);
     potlab::setPlainValue(p.apvts, ids::tone, 1.0f);
     const auto turnedDown = responseOf(p);
-    float worst = 0.0f;
-    for (std::size_t i = 0; i < full.size(); ++i) worst = std::fmax(worst, std::fabs(full[i] - turnedDown[i]));
-    REQUIRE(worst > 1.0f);   // the knobs do something when not pulled up
 
     potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
     potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
-    const auto pulled = responseOf(p);
-    for (std::size_t i = 0; i < full.size(); ++i) CHECK(pulled[i] == Approx(full[i]).margin(1e-5));
+    const auto bypassed = responseOf(p);
     CHECK(plainValue(p, ids::volume) == Approx(2.0f));   // the knob positions are kept
     CHECK(plainValue(p, ids::tone) == Approx(1.0f));
+
+    float vsDown = 0.0f, vsFull = 0.0f, peakFull = -100.0f, peakBypassed = -100.0f;
+    for (std::size_t i = 0; i < full.size(); ++i) {
+        vsDown = std::fmax(vsDown, std::fabs(bypassed[i] - turnedDown[i]));
+        vsFull = std::fmax(vsFull, std::fabs(bypassed[i] - full[i]));
+        peakFull = std::fmax(peakFull, full[i]);
+        peakBypassed = std::fmax(peakBypassed, bypassed[i]);
+    }
+    CHECK(vsDown > 1.0f);          // not the knob's current position
+    CHECK(vsFull > 0.05f);         // and not the knob at 10 either: the 250k pot and the tone cap are gone
+    CHECK(peakBypassed > peakFull);   // unloaded, the resonance stands higher
 }
 
 TEST_CASE("pull-up is part of A/B and of the saved state") {

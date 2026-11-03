@@ -42,12 +42,13 @@ Rational sourceImpedance(const CircuitSettings& s) {
 }
 
 NetworkPieces buildNetwork(const CircuitSettings& s) {
+    // A bypassed volume pot is out of the circuit: the signal goes straight through and nothing loads it to ground.
     const double tauVol = taper(s.volume, s.volTaperA);
-    const Rational rTop = resistor(s.volPotR * (1.0 - tauVol) + kResidualOhms);
+    const Rational rTop = resistor(s.volBypass ? kResidualOhms : s.volPotR * (1.0 - tauVol) + kResidualOhms);
     const Rational rBot = resistor(s.volPotR * tauVol + kResidualOhms);
 
     Rational zSeries = rTop;
-    switch (s.tb) {
+    switch (s.volBypass ? TrebleBleed::None : s.tb) {   // nothing to bleed past when the pot is out
         case TrebleBleed::None: break;
         case TrebleBleed::Cap:
             zSeries = parallel(rTop, capacitor(s.tbC));
@@ -60,14 +61,14 @@ NetworkPieces buildNetwork(const CircuitSettings& s) {
             break;
     }
 
-    const Rational zW = parallel(parallel(rBot, capacitor(s.cableMeters * kCablePfPerMetre)),
-                                 resistor(s.rIn));
+    const Rational cable = capacitor(s.cableMeters * kCablePfPerMetre);
+    const Rational zW = s.volBypass ? parallel(cable, resistor(s.rIn)) : parallel(parallel(rBot, cable), resistor(s.rIn));
     const Rational zPath = series(zSeries, zW);
 
     // Tone branches are combined first so identical branches collapse to Z/2.
     Rational zL = zPath;
     const ActiveTones tones = activeTones(s.position, s.toneWiring);
-    if (tones.tone1 || tones.tone2) {
+    if (!s.toneBypass && (tones.tone1 || tones.tone2)) {   // a bypassed tone pot takes its cap out too
         const Rational t1 = toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1);
         const Rational t2 = toneBranch(s.tonePotR, s.toneTaperA, s.tone2, s.cap2);
         const Rational zTone = (tones.tone1 && tones.tone2) ? parallel(t1, t2) : (tones.tone1 ? t1 : t2);

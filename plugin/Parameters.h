@@ -76,8 +76,10 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     auto i = [&](const char* id) { return static_cast<int>(std::lround(getPlain(id))); };
     circuit::UserParams u;
     // Pulled up, a pot is bypassed: the circuit sees it full up (10) wherever its knob is.
-    u.volume = getPlain(ids::volumeUp) > 0.5f ? 10.0f : getPlain(ids::volume);
-    u.tone1 = u.tone2 = getPlain(ids::toneUp) > 0.5f ? 10.0f : getPlain(ids::tone);   // one master knob feeds both tone networks
+    u.volume = getPlain(ids::volume);
+    u.volBypass = getPlain(ids::volumeUp) > 0.5f;
+    u.toneBypass = getPlain(ids::toneUp) > 0.5f;
+    u.tone1 = u.tone2 = getPlain(ids::tone);   // one master knob feeds both tone networks
     u.cap1Dev = getPlain(ids::tone1CapDev);
     u.cap2Dev = getPlain(ids::tone2CapDev);
     u.tbCap = getPlain(ids::tbCap);

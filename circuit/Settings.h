@@ -15,6 +15,7 @@ struct UserParams {                     // raw A/B-target parameter values (spec
     float tbCap = 1e-9f, tbRes = 150e3f, cableLen = 3.0f;
     // discrete (crossfaded)
     int position = 3, toneWiring = 0, volPot = 0, tonePot = 0, volTaper = 0, toneTaper = 0;
+    bool volBypass = false, toneBypass = false;   // pot taken out of the circuit (pulled up)
     int cap1Value = 2, cap2Value = 2, cap1Type = 0, cap2Type = 0, tbType = 0;
 };
 

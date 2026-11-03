@@ -28,6 +28,7 @@ struct CircuitSettings {                // physical values
     double volPotR = 250e3, tonePotR = 250e3;
     bool volTaperA = true, toneTaperA = true;
     double volume = 10, tone1 = 10, tone2 = 10;   // 0..10
+    bool volBypass = false, toneBypass = false;   // pot removed from the circuit: no pot, no tone branches
     CapParams cap1 {}, cap2 {};
     TrebleBleed tb = TrebleBleed::None;
     double tbC = 1e-9, tbR = 150e3;

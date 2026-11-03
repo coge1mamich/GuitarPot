@@ -32,6 +32,8 @@ CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
     s.volume = u.volume;
     s.tone1 = u.tone1;
     s.tone2 = u.tone2;
+    s.volBypass = u.volBypass;
+    s.toneBypass = u.toneBypass;
     s.cap1 = makeCap(pick(kCapValues, u.cap1Value), static_cast<CapType>(clampType(u.cap1Type)), u.cap1Dev);
     s.cap2 = makeCap(pick(kCapValues, u.cap2Value), static_cast<CapType>(clampType(u.cap2Type)), u.cap2Dev);
     s.tb = static_cast<TrebleBleed>(clampType(u.tbType));
