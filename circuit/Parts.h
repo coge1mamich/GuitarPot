@@ -13,12 +13,17 @@ enum class CapType { Ceramic = 0, Polyester = 1, Polypropylene = 2, PaperInOil =
 
 struct PickupParams {
     double L, R, Cp;
+    double Rp = 0;   // iron/eddy-current loss as a resistor across the coil; 0 = lossless
     bool operator==(const PickupParams&) const = default;
 };
 
 constexpr std::array<PickupParams, 3> kDefaultPickups {{ {2.4, 6000, 110e-12},   // 0 front (neck)
                                                          {2.4, 6000, 110e-12},   // 1 middle
                                                          {2.6, 6400, 110e-12} }};// 2 rear (bridge)
+
+// Loss across every pickup in the plugin. Without it an unloaded coil rings far above a real one: with both pots
+// bypassed the 5 kHz peak is +14 dB, with 100 kOhm +2.5..4.5 dB (a real unloaded pickup has a Q of about 3).
+constexpr double kPickupLossOhms = 100e3;
 
 struct CapParams { double C, esr; };
 

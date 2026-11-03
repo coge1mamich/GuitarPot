@@ -10,7 +10,8 @@ namespace {
 constexpr double kResidualOhms = 1.0;
 
 Rational pickupZ(const PickupParams& p) {
-    return parallel(series(resistor(p.R), inductor(p.L)), capacitor(p.Cp));
+    const Rational coil = parallel(series(resistor(p.R), inductor(p.L)), capacitor(p.Cp));
+    return p.Rp > 0.0 ? parallel(coil, resistor(p.Rp)) : coil;
 }
 
 Rational toneBranch(double potR, bool taperA, double knob, const CapParams& cap) {

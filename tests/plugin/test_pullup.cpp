@@ -95,6 +95,21 @@ TEST_CASE("bypassing is not the same as turning the knob to 10: the pot no longe
     CHECK(peakBypassed > peakFull);   // unloaded, the resonance stands higher
 }
 
+TEST_CASE("bypassing both pots changes a full-up recording only slightly, at every position") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    for (int position = 1; position <= 5; ++position) {
+        potlab::PotLabProcessor p;
+        potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
+        potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
+        potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
+        float peak = -100.0f, low = 100.0f;
+        for (float db : responseOf(p)) { peak = std::fmax(peak, db); low = std::fmin(low, db); }
+        INFO("position " << position);
+        CHECK(peak < 6.0f);
+        CHECK(low > -1.0f);
+    }
+}
+
 TEST_CASE("pull-up is part of A/B and of the saved state") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;

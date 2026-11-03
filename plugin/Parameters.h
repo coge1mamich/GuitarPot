@@ -111,7 +111,7 @@ circuit::RecordingParams makeRecordingParams(Get&& getPlain) {
     r.recInputZCustom = getPlain(ids::recInputZCustom);
     for (std::size_t p = 0; p < r.pickups.size(); ++p)
         r.pickups[p] = { getPlain(kPickupParamIds[p][0]), getPlain(kPickupParamIds[p][1]),
-                         getPlain(kPickupParamIds[p][2]) };
+                         getPlain(kPickupParamIds[p][2]), circuit::kPickupLossOhms };
     return r;
 }
 
