@@ -41,57 +41,16 @@ cd directH(const CircuitSettings& st, double hz) {
     const cd zpath = zser + zw;
     cd zl = zpath;
 
-    bool t1 = false, t2 = false;
-    switch (st.position) {
-        case 1: t2 = st.toneWiring == ToneWiring::Modern; break;
-        case 2: case 3: t2 = true; break;
-        case 4: t1 = t2 = true; break;
-        default: t1 = true; break;
-    }
     auto tone = [&](double knob, const CapParams& c) {
         return cd(st.tonePotR * taper(knob, st.toneTaperA) + 1.0 + c.esr) + cap(c.C);
     };
-    if (t1) zl = par(zl, tone(st.tone1, st.cap1));
-    if (t2) zl = par(zl, tone(st.tone2, st.cap2));
+    zl = par(zl, tone(st.tone1, st.cap1));   // one master tone
 
     const cd g = zw / zpath;
     return g * zl / (zsrc + zl);
 }
 
 }  // namespace
-
-TEST_CASE("tone table") {   // spec 3.2, all 10 cells
-    REQUIRE_FALSE(activeTones(1, ToneWiring::Vintage).tone1);
-    REQUIRE_FALSE(activeTones(1, ToneWiring::Vintage).tone2);
-    REQUIRE_FALSE(activeTones(1, ToneWiring::Modern).tone1);
-    REQUIRE(activeTones(1, ToneWiring::Modern).tone2);
-
-    REQUIRE_FALSE(activeTones(2, ToneWiring::Vintage).tone1);
-    REQUIRE(activeTones(2, ToneWiring::Vintage).tone2);
-    REQUIRE_FALSE(activeTones(2, ToneWiring::Modern).tone1);
-    REQUIRE(activeTones(2, ToneWiring::Modern).tone2);
-
-    REQUIRE_FALSE(activeTones(3, ToneWiring::Vintage).tone1);
-    REQUIRE(activeTones(3, ToneWiring::Vintage).tone2);
-    REQUIRE_FALSE(activeTones(3, ToneWiring::Modern).tone1);
-    REQUIRE(activeTones(3, ToneWiring::Modern).tone2);
-
-    REQUIRE(activeTones(4, ToneWiring::Vintage).tone1);
-    REQUIRE(activeTones(4, ToneWiring::Vintage).tone2);
-    REQUIRE(activeTones(4, ToneWiring::Modern).tone1);
-    REQUIRE(activeTones(4, ToneWiring::Modern).tone2);
-
-    REQUIRE(activeTones(5, ToneWiring::Vintage).tone1);
-    REQUIRE_FALSE(activeTones(5, ToneWiring::Vintage).tone2);
-    REQUIRE(activeTones(5, ToneWiring::Modern).tone1);
-    REQUIRE_FALSE(activeTones(5, ToneWiring::Modern).tone2);
-}
-
-TEST_CASE("out-of-range position is clamped") {
-    REQUIRE(activeTones(0, ToneWiring::Modern).tone2);
-    REQUIRE_FALSE(activeTones(0, ToneWiring::Vintage).tone2);
-    REQUIRE(activeTones(9, ToneWiring::Vintage).tone1);
-}
 
 TEST_CASE("identity ratio is exactly flat") {
     auto s = makeRecording({}, {});

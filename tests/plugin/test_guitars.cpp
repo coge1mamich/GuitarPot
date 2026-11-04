@@ -101,7 +101,7 @@ TEST_CASE("the rear and front stops select the rear and front pickups") {
     CHECK(std::abs(c::evalRatio(c::makeRatio(c::makeVirtual(u, r), c::makeVirtual(u, swapped)), 4000.0)) == Approx(1.0).margin(1e-9));
 }
 
-TEST_CASE("a Les Paul has a tone control per pickup, a Telecaster or Gretsch one for both") {
+TEST_CASE("the tone circuit does not depend on the guitar layout (passive volume/tone box)") {
     c::UserParams u;
     u.position = 2;
     u.tone1 = u.tone2 = 0;
@@ -111,7 +111,7 @@ TEST_CASE("a Les Paul has a tone control per pickup, a Telecaster or Gretsch one
     const double lp = mag(u, r, 3000.0);
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);
     const double single = mag(u, r, 3000.0);
-    CHECK(lp < single);   // two tone branches load the pickups more
+    CHECK(lp == Catch::Approx(single));
     CHECK(single < 1.0);
 }
 

@@ -84,6 +84,7 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.volume = getPlain(ids::volume);
     u.volBypass = getPlain(ids::volumeUp) > 0.5f;
     u.toneBypass = getPlain(ids::toneUp) > 0.5f;
+    u.potOnly = i(ids::pickupMode) == 1;
     u.tone1 = u.tone2 = getPlain(ids::tone);   // one master knob feeds both tone networks
     u.cap1Dev = getPlain(ids::tone1CapDev);
     u.cap2Dev = getPlain(ids::tone2CapDev);

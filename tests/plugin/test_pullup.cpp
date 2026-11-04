@@ -219,3 +219,26 @@ TEST_CASE("a locked pickup selector ignores clicks but a double-click still reac
     selector.mouseUp(eventAt(2.0f, false));
     CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }
+
+TEST_CASE("pot only with both pots pulled up is exactly flat") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
+    potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
+    potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
+    potlab::setPlainValue(p.apvts, ids::volume, 3.0f);   // where the knobs are does not matter once they are pulled up
+    potlab::setPlainValue(p.apvts, ids::tone, 2.0f);
+    for (int guitar = 0; guitar < potlab::circuit::kNumGuitars; ++guitar) {
+        potlab::setPlainValue(p.apvts, ids::guitar, static_cast<float>(guitar));
+        potlab::resetPickupParams(p.apvts, guitar);
+        for (int position = 1; position <= 5; ++position) {
+            potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
+            for (const float db : responseOf(p)) CHECK(std::abs(db) < 0.001f);
+        }
+    }
+    // With the natural pickup the pots really leave the circuit, so the response is not exactly flat.
+    potlab::setPlainValue(p.apvts, ids::pickupMode, 0.0f);
+    float peak = 0.0f;
+    for (const float db : responseOf(p)) peak = std::max(peak, std::abs(db));
+    CHECK(peak > 0.05f);
+}

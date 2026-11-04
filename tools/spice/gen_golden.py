@@ -46,11 +46,10 @@ def cap(nominal, ctype, dev):
 
 
 def active_tones(position, wiring):
-    t1 = position in (4, 5)
-    t2 = position in (2, 3, 4)
-    if position == 1 and wiring == 1:
-        t2 = True
-    return t1, t2
+    # Passive volume/tone box: one master tone whatever pickup was recorded.
+    # NOTE: golden CSVs generated before this change used the per-position
+    # tone table; regenerate them with ngspice to pick up the new topology.
+    return True, False
 
 
 def rin(p):

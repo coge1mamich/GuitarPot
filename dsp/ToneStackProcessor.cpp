@@ -21,7 +21,7 @@ bool sameDiscrete(const circuit::UserParams& a, const circuit::UserParams& b) {
            a.tonePot == b.tonePot && a.volTaper == b.volTaper && a.toneTaper == b.toneTaper &&
            a.cap1Value == b.cap1Value && a.cap2Value == b.cap2Value && a.cap1Type == b.cap1Type &&
            a.cap2Type == b.cap2Type && a.tbType == b.tbType && a.volBypass == b.volBypass &&
-           a.toneBypass == b.toneBypass;
+           a.toneBypass == b.toneBypass && a.potOnly == b.potOnly;
 }
 
 bool sameContinuous(const circuit::UserParams& a, const circuit::UserParams& b) {

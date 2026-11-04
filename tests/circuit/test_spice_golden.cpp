@@ -79,6 +79,22 @@ Golden load(const std::filesystem::path& path) {
     return g;
 }
 
+// The golden CSVs were simulated with the old per-position tone table. Until they are regenerated with ngspice
+// (tools/spice/gen_golden.py now emits the single master tone), only files whose old topology is one tone branch
+// that equals the master tone -- on both the virtual and the recording side -- still describe the current circuit.
+bool oldTopologyIsSingleMasterTone(const CircuitSettings& s) {
+    bool t1 = false, t2 = false;
+    switch (s.position) {
+        case 1: t2 = s.toneWiring == ToneWiring::Modern; break;
+        case 2: case 3: t2 = true; break;
+        case 4: t1 = t2 = true; break;
+        default: t1 = true; break;
+    }
+    if (t1 == t2) return false;
+    if (t1) return true;
+    return s.tone2 == s.tone1 && s.cap2.C == s.cap1.C && s.cap2.esr == s.cap1.esr;
+}
+
 }  // namespace
 
 TEST_CASE("analog ratio matches ngspice golden data") {
@@ -87,6 +103,7 @@ TEST_CASE("analog ratio matches ngspice golden data") {
         if (e.path().extension() == ".csv") files.push_back(e.path());
     std::sort(files.begin(), files.end());
     REQUIRE(files.size() == 54);
+    int checked = 0;
 
     for (const auto& f : files) {
         INFO("file: " << f.filename().string());
@@ -96,7 +113,11 @@ TEST_CASE("analog ratio matches ngspice golden data") {
         const bool nonIdentity = std::any_of(g.rows.begin(), g.rows.end(),
             [](const Golden::Row& r) { return std::abs(r.magDb) > 0.05; });
         REQUIRE(nonIdentity);   // a vacuous (identity) config would test nothing
-        const auto ratio = makeRatio(makeVirtual(g.user, g.rec), makeRecording(g.user, g.rec));
+        const auto virt = makeVirtual(g.user, g.rec);
+        const auto rec = makeRecording(g.user, g.rec);
+        if (!oldTopologyIsSingleMasterTone(virt) || !oldTopologyIsSingleMasterTone(rec)) continue;   // stale, see above
+        ++checked;
+        const auto ratio = makeRatio(virt, rec);
         for (const auto& row : g.rows) {
             if (row.magDb <= -60.0) continue;
             INFO("hz: " << row.hz);
@@ -112,4 +133,5 @@ TEST_CASE("analog ratio matches ngspice golden data") {
             REQUIRE(std::abs(dp) <= 1.0);
         }
     }
+    REQUIRE(checked >= 10);
 }

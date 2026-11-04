@@ -231,7 +231,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
 
     auto knobValue = [](float v) { return juce::String(v, 1); };
     auto& main = *pages_[kMainTab];
-    main.position("Position");
+    main.position("Recorded pickup");
     main.choice("Pickup resonance", pickupMode);
     main.setRowHeight(18);   // six rows fit the panel without scrolling
     main.slider("Volume", volume, knobValue);
@@ -250,12 +250,9 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     wiring.slider("Cable", cableLen, [](float v) { return juce::String(v, 1) + " m"; });
 
     auto& parts = *pages_[kPartsTab];
-    parts.choice("Front cap", tone1CapValue);
-    parts.choice("Front type", tone1CapType);
-    parts.slider("Front dev.", tone1CapDev);
-    parts.choice("Middle cap", tone2CapValue);
-    parts.choice("Middle type", tone2CapType);
-    parts.slider("Middle dev.", tone2CapDev);
+    parts.choice("Tone cap", tone1CapValue);
+    parts.choice("Tone cap type", tone1CapType);
+    parts.slider("Tone cap dev.", tone1CapDev);
 
     auto& rec = *pages_[kRecTab];
     rec.choice("Guitar vol pot", recVolPot);

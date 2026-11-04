@@ -212,7 +212,7 @@ TEST_CASE("master tone replaces tone1 and tone2") {
     CHECK(p.getParameters().size() == 40);
     CHECK(potlab::kAllParamIds.size() == 40);
     CHECK(potlab::kAbParamIds.size() == 20);
-    CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Front Cap");
+    CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     CHECK(p.apvts.getParameter(ids::tone2CapType)->getName(64) == "Middle Cap Type");
     CHECK(p.apvts.getParameter(ids::tone2CapDev)->getName(64) == "Middle Cap Dev.");
 

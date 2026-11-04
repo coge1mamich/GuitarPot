@@ -246,7 +246,7 @@ PositionSelector::PositionSelector(juce::RangedAudioParameter& position)
     position_ = juce::jlimit(1, 5, juce::roundToInt(param_.convertFrom0to1(param_.getValue())));
     attachment_.sendInitialUpdate();
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
-    setTitle("Position");
+    setTitle("Recorded pickup");
 }
 
 float PositionSelector::markX(int i) const {

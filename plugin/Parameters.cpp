@@ -143,21 +143,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
 
     // 5.2 Main
     layout.add(knob(ids::volume, "Volume"), knob(ids::tone, "Master Tone"),
-               std::make_unique<juce::AudioParameterInt>(pid(ids::position), "Position", 1, 5, 3),
+               std::make_unique<juce::AudioParameterInt>(pid(ids::position), "Recorded Pickup", 1, 5, 3),
                std::make_unique<SwitchParameter>(pid(ids::volumeUp), "Volume Pull-Up", false),
                std::make_unique<SwitchParameter>(pid(ids::toneUp), "Master Tone Pull-Up", false));
 
     // 5.3 Wiring / Parts
-    auto cap1Type = choice(ids::tone1CapType, "Front Cap Type", kCapTypeChoices, 0);
+    auto cap1Type = choice(ids::tone1CapType, "Tone Cap Type", kCapTypeChoices, 0);
     auto cap2Type = choice(ids::tone2CapType, "Middle Cap Type", kCapTypeChoices, 0);
-    auto cap1Dev = capDeviation(ids::tone1CapDev, "Front Cap Dev.", cap1Type.get());
+    auto cap1Dev = capDeviation(ids::tone1CapDev, "Tone Cap Dev.", cap1Type.get());
     auto cap2Dev = capDeviation(ids::tone2CapDev, "Middle Cap Dev.", cap2Type.get());
     layout.add(choice(ids::toneWiring, "Tone Wiring", kWiringChoices, 0),
                choice(ids::volPotValue, "Vol Pot", kPotChoices, 0),
                choice(ids::volPotTaper, "Vol Taper", kTaperChoices, 0),
                choice(ids::tonePotValue, "Tone Pot", kPotChoices, 0),
                choice(ids::tonePotTaper, "Tone Taper", kTaperChoices, 0),
-               choice(ids::tone1CapValue, "Front Cap", kCapChoices, 2),
+               choice(ids::tone1CapValue, "Tone Cap", kCapChoices, 2),
                choice(ids::tone2CapValue, "Middle Cap", kCapChoices, 2),
                std::move(cap1Type), std::move(cap2Type), std::move(cap1Dev), std::move(cap2Dev),
                choice(ids::tbType, "Treble Bleed", kTbTypeChoices, 0),
