@@ -111,8 +111,8 @@ public:
                 posValues_ = { 5, 2, 1 };
                 for (const char* n : { "Front", "Both", "Rear" }) combo_.addItem(n, combo_.getNumItems() + 1);
             } else {
-                posValues_ = { 1, 2, 3, 4, 5 };
-                for (const char* n : { "1  Bridge", "2  Bridge + Mid", "3  Middle", "4  Mid + Neck", "5  Neck" })
+                posValues_ = { 5, 4, 3, 2, 1 };
+                for (const char* n : { "Front", "Front + Middle", "Middle", "Middle + Rear", "Rear" })
                     combo_.addItem(n, combo_.getNumItems() + 1);
             }
             posUpdating_ = false;

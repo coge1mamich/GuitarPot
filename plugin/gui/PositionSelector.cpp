@@ -20,6 +20,7 @@ constexpr int kLeverPositions[3] = { 5, 2, 1 };
 const char* const kLeverLabels[3] = { "FRONT", "MIX", "REAR" };
 const char* const kMiniLabels[3] = { "NECK", "BOTH", "BRIDGE" };   // the Gretsch mini toggle: same stops again
 const char* const kToggleLabels[3] = { "RHYTHM", "BOTH", "TREBLE" };   // the Les Paul toggle: same stops, same positions
+const char* const kBladeLabels[5] = { "FRONT", "F+M", "MID", "M+R", "REAR" };   // left to right: positions 5, 4, 3, 2, 1
 constexpr float kLeverPad = 26.0f;   // from the slot end to the outer stops
 
 // The lever stop nearest to a circuit position (positions 3 and 4 have no stop of their own).
@@ -308,13 +309,16 @@ void PositionSelector::paint(juce::Graphics& g) {
                        juce::Justification::centred, false);
         }
     }
+    // The blade reads front to rear, like the other switches: the five stops are named, the two in-between ones
+    // (both pickups) in short form.
     for (int i = 0; i < 5 && !lever; ++i) {
-        const bool on = (i + 1) == position_;
+        const bool on = (5 - i) == position_;
+        const bool half = (i % 2) == 1;
         g.setColour(on ? skin.markOn : skin.ink);
-        g.setFont(PotLabLookAndFeel::sansFont(10.0f, on ? juce::Font::bold : juce::Font::plain)
-                      .withExtraKerningFactor(0.12f));
-        g.drawText(juce::String(i + 1),
-                   juce::Rectangle<float>(markX(i) - 10.0f, slot.getBottom() + 9.0f, 20.0f, 13.0f).toNearestInt(),
+        g.setFont(PotLabLookAndFeel::sansFont(half ? 8.0f : 9.0f, on ? juce::Font::bold : juce::Font::plain)
+                      .withExtraKerningFactor(half ? 0.04f : 0.08f));
+        g.drawText(kBladeLabels[i],
+                   juce::Rectangle<float>(markX(i) - 16.0f, slot.getBottom() + 9.0f, 32.0f, 13.0f).toNearestInt(),
                    juce::Justification::centred, false);
     }
     g.setColour(skin.ink);
@@ -336,7 +340,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     }
 
     // Cream selector tip over the active mark.
-    const juce::Rectangle<float> tip(markX(position_ - 1) - 11.0f, slot.getY() - 10.0f, 22.0f, 32.0f);
+    const juce::Rectangle<float> tip(markX(5 - position_) - 11.0f, slot.getY() - 10.0f, 22.0f, 32.0f);
     juce::Path tipPath;
     tipPath.addRoundedRectangle(tip, 9.0f);
     juce::DropShadow(juce::Colour(0xaa000000), 5, { 0, 2 }).drawForPath(g, tipPath);
@@ -359,7 +363,7 @@ void PositionSelector::select(float mouseX) {
     int best = 0;
     for (int i = 1; i < 5; ++i)
         if (std::abs(mouseX - markX(i)) < std::abs(mouseX - markX(best))) best = i;
-    attachment_.setValueAsPartOfGesture(static_cast<float>(best + 1));
+    attachment_.setValueAsPartOfGesture(static_cast<float>(5 - best));
 }
 
 void PositionSelector::mouseDown(const juce::MouseEvent& e) {
