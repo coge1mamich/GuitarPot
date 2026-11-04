@@ -53,6 +53,7 @@ private:
     // Pull-up (full up, bypass): double-clicking a knob toggles its parameter; the watchers mirror it onto the knob.
     juce::ParameterAttachment volumeUpWatch_, toneUpWatch_;
     bool volumeUp_ = false, toneUp_ = false;
+    juce::ParameterAttachment potOnlyWatch_;   // "Pot only": the pickups are damped, so the selector is drawn faded
     juce::ParameterAttachment guitarWatch_;   // the guitar is the skin: stepping the skin sets the parameter
     gui::ToneSwitch toneSwitch_;              // Gretsch only
     gui::ResponseGraph graph_;

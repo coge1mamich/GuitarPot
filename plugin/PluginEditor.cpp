@@ -255,6 +255,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       toneAttachment_(p.apvts, ids::tone, tone_),
       volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
       toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
+      potOnlyWatch_(*p.apvts.getParameter(ids::pickupMode), [this](float v) { selector_.setAlpha(v > 0.5f ? 0.25f : 1.0f); }),
       guitarWatch_(*p.apvts.getParameter(ids::guitar), [this](float v) { applyGuitar(juce::roundToInt(v)); }),
       toneSwitch_(*p.apvts.getParameter(ids::toneSwitch)),
       graph_(p),
@@ -267,8 +268,9 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     canvas_->updateHeader();
     canvas_->skinSwitcher.onStep = [this](int delta) {
         const int n = (static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins) % kNumSkins;
+        const int old = static_cast<int>(lookAndFeel_.skinId());
         guitarWatch_.setValueAsCompleteGesture(static_cast<float>(n));
-        resetPickupParams(apvts_, n);   // a new guitar brings its own pickups
+        switchGuitarPickups(apvts_, old, n);   // a new guitar brings its own pickups, unless the user changed them
     };
     canvas_->addChildComponent(toneSwitch_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
@@ -309,6 +311,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
 
     toneSwitch_.setBounds(tone_.getBounds().getCentreX() - 75, cy - kKnobBlockH / 2 - 79, 150, 100);
     guitarWatch_.sendInitialUpdate();
+    potOnlyWatch_.sendInitialUpdate();
 
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
     setResizeLimits(675, 330, 1800, 880);

@@ -147,3 +147,26 @@ TEST_CASE("only the Gretsch has the tone switch") {
     potlab::setPlainValue(p.apvts, ids::guitar, 1.0f);   // Stratocaster
     CHECK(potlab::makeUserParams(get).layout == static_cast<int>(c::Layout::fiveWay));
 }
+
+TEST_CASE("changing guitar keeps the pickup values the user edited") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::setPlainValue(p.apvts, ids::guitar, 1.0f);   // Stratocaster
+    potlab::resetPickupParams(p.apvts);
+    CHECK_FALSE(potlab::anyPickupEdited(p.apvts));
+
+    potlab::setPlainValue(p.apvts, ids::puRearL, 3.3f);   // the user's own bridge pickup
+    CHECK(potlab::pickupEdited(p.apvts, 2, 0));
+    CHECK_FALSE(potlab::pickupEdited(p.apvts, 2, 1));
+    CHECK(potlab::anyPickupEdited(p.apvts));
+
+    potlab::setPlainValue(p.apvts, ids::guitar, 2.0f);   // Telecaster
+    potlab::switchGuitarPickups(p.apvts, 1, 2);
+    CHECK(plainValue(p, ids::puRearL) == Approx(3.3f));                                    // kept
+    CHECK(plainValue(p, ids::puRearR) == Approx(static_cast<float>(c::kGuitars[2].pickups[2].R)));   // followed the guitar
+    CHECK(plainValue(p, ids::puFrontL) == Approx(static_cast<float>(c::kGuitars[2].pickups[0].L)));
+    CHECK(potlab::anyPickupEdited(p.apvts));
+
+    potlab::resetPickupParams(p.apvts);   // the Reset pickups button
+    CHECK_FALSE(potlab::anyPickupEdited(p.apvts));
+}

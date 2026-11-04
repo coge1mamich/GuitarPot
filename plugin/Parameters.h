@@ -124,6 +124,14 @@ circuit::RecordingParams makeRecordingParams(Get&& getPlain) {
     return r;
 }
 
+// The chosen guitar's own value of pickup `pickup` (0 front, 1 middle, 2 rear), field `field` (0 L, 1 R, 2 Cp).
+float pickupPresetValue(int guitar, std::size_t pickup, std::size_t field);
+bool pickupEdited(juce::AudioProcessorValueTreeState&, std::size_t pickup, std::size_t field);   // differs from the guitar's value
+bool anyPickupEdited(juce::AudioProcessorValueTreeState&);
+// Changing guitar: a pickup value that still equals the old guitar's takes the new guitar's; a value the user
+// changed is kept.
+void switchGuitarPickups(juce::AudioProcessorValueTreeState&, int fromGuitar, int toGuitar);
+
 // Sets every pickup parameter (spec 5.5) to the values of the chosen guitar (the current one if guitar < 0).
 void resetPickupParams(juce::AudioProcessorValueTreeState&, int guitar = -1);
 

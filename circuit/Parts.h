@@ -35,15 +35,17 @@ struct GuitarModel {
     std::array<PickupParams, 3> pickups;
 };
 
-// In gui::SkinId order. Typical published figures, not measurements: L in henries, R in ohms, Cp in farads.
+// In gui::SkinId order. Vintage / original pickups, from typical published figures (not measurements): L in
+// henries, R in ohms, Cp in farads. Bridge pickups are wound a little hotter than neck ones, so they ring lower.
 constexpr std::array<GuitarModel, 5> kGuitars {{
     { "LP Special (P-90)", Layout::twoPickupTones,
       {{ {7.0, 8000, 120e-12}, {7.0, 8000, 120e-12}, {7.0, 8200, 120e-12} }} },
-    { "Stratocaster", Layout::fiveWay, kDefaultPickups },
+    { "Stratocaster", Layout::fiveWay,   // 1950s-60s: neck, middle, bridge
+      {{ {2.2, 5700, 105e-12}, {2.3, 5800, 105e-12}, {2.5, 6200, 110e-12} }} },
     { "Telecaster", Layout::twoPickupOneTone,
-      {{ {2.2, 6500, 100e-12}, {2.2, 6500, 100e-12}, {3.2, 7800, 120e-12} }} },
+      {{ {2.2, 6500, 100e-12}, {2.2, 6500, 100e-12}, {3.0, 7400, 120e-12} }} },   // 1950s
     { "Les Paul (PAF)", Layout::twoPickupTones,
-      {{ {4.5, 7800, 150e-12}, {4.5, 7800, 150e-12}, {4.8, 8200, 150e-12} }} },
+      {{ {3.9, 7600, 150e-12}, {3.9, 7600, 150e-12}, {4.4, 8200, 150e-12} }} },   // 1950s PAF
     { "Gretsch Tennessean", Layout::twoPickupOneTone,
       {{ {3.5, 4600, 120e-12}, {3.5, 4600, 120e-12}, {3.6, 4800, 120e-12} }} },
 }};

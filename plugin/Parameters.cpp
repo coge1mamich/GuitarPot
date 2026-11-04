@@ -178,6 +178,40 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     return layout;
 }
 
+float pickupPresetValue(int guitar, std::size_t pickup, std::size_t field) {
+    const auto& pk = circuit::kGuitars[static_cast<std::size_t>(guitarIndex(guitar))].pickups[pickup];
+    return static_cast<float>(field == 0 ? pk.L : (field == 1 ? pk.R : pk.Cp));
+}
+
+namespace {
+int currentGuitar(juce::AudioProcessorValueTreeState& apvts) {
+    return static_cast<int>(std::lround(apvts.getRawParameterValue(ids::guitar)->load()));
+}
+bool sameValue(float a, float b) { return std::abs(a - b) <= 2e-3f * std::abs(b); }
+}  // namespace
+
+bool pickupEdited(juce::AudioProcessorValueTreeState& apvts, std::size_t pickup, std::size_t field) {
+    const float v = apvts.getRawParameterValue(kPickupParamIds[pickup][field])->load();
+    return !sameValue(v, pickupPresetValue(currentGuitar(apvts), pickup, field));
+}
+
+bool anyPickupEdited(juce::AudioProcessorValueTreeState& apvts) {
+    for (std::size_t p = 0; p < kPickupParamIds.size(); ++p)
+        for (std::size_t k = 0; k < 3; ++k)
+            if (pickupEdited(apvts, p, k)) return true;
+    return false;
+}
+
+void switchGuitarPickups(juce::AudioProcessorValueTreeState& apvts, int fromGuitar, int toGuitar) {
+    for (std::size_t p = 0; p < kPickupParamIds.size(); ++p)
+        for (std::size_t k = 0; k < 3; ++k) {
+            auto* param = apvts.getParameter(kPickupParamIds[p][k]);
+            const float v = apvts.getRawParameterValue(kPickupParamIds[p][k])->load();
+            if (param != nullptr && sameValue(v, pickupPresetValue(fromGuitar, p, k)))
+                param->setValueNotifyingHost(param->convertTo0to1(pickupPresetValue(toGuitar, p, k)));
+        }
+}
+
 void resetPickupParams(juce::AudioProcessorValueTreeState& apvts, int guitar) {
     if (guitar < 0)
         if (auto* g = apvts.getRawParameterValue(ids::guitar)) guitar = static_cast<int>(std::lround(g->load()));

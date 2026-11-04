@@ -180,9 +180,9 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
         juce::Path footprint;
         footprint.addEllipse(juce::Rectangle<float>(0.70f * dFull, 0.62f * dFull)
                                  .withCentre({ fullBox.getCentreX(), fullBox.getBottom() - 0.39f * dFull }));
-        juce::DropShadow(juce::Colour(0xb4000000), juce::roundToInt(0.09f * dFull),
+        juce::DropShadow(juce::Colour(0x4a000000), juce::roundToInt(0.09f * dFull),
                          { 0, juce::roundToInt(0.03f * dFull) }).drawForPath(g, footprint);
-        g.setOpacity(0.5f);
+        g.setOpacity(0.3f);
         g.drawImageTransformed(img, juce::AffineTransform::scale(1.0f / s).translated(
                                         static_cast<float>(area.getX()), static_cast<float>(area.getY()) - 0.085f * dFull));
     };
@@ -277,7 +277,7 @@ void PotLabLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
 void PotLabLookAndFeel::drawKnobCaption(juce::Graphics& g, const PotKnob& knob, juce::Rectangle<float> box, int x,
                                         int width, float k) {
     const bool up = static_cast<bool>(knob.getProperties().getWithDefault(PotKnob::kPulledUpProperty, false));
-    g.setColour(up ? skin().ink.withAlpha(0.55f) : skin().ink);   // a bypassed knob's caption fades too
+    g.setColour(up ? skin().ink.withAlpha(0.4f) : skin().ink);   // a bypassed knob's caption fades too
     g.setFont(sansFont(10.0f * k).withExtraKerningFactor(0.2f));
     g.drawText(knob.getCaption().toUpperCase(),
                juce::Rectangle<float>(static_cast<float>(x), box.getBottom() + 8.0f * k, static_cast<float>(width),
