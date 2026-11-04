@@ -58,7 +58,7 @@ struct Backdrop : public juce::Component {
         clip.addRoundedRectangle(bounds, 10.0f);
         g.reduceClipRegion(clip);
         const bool plate = skin.surface == Surface::controlPlate;
-        const auto guard = plate ? PotLabEditor::kGuardRegion.toFloat().withSizeKeepingCentre(728.0f, 204.0f)
+        const auto guard = plate ? PotLabEditor::kGuardRegion.toFloat().withSizeKeepingCentre(728.0f, 188.0f)
                                  : PotLabEditor::kGuardRegion.toFloat();
         const auto shape = [plate](juce::Rectangle<float> r) {
             if (!plate) return guardPath(r);
@@ -181,7 +181,7 @@ struct Backdrop : public juce::Component {
             }
         }
 
-        g.setColour(skin.brand);
+        g.setColour(skin.headerBrand());
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
         g.drawText("GuitarPot", juce::Rectangle<int>(86 + 24, skin.headerY, 140, 22), juce::Justification::centredLeft, false);
 
@@ -205,7 +205,7 @@ struct SkinSwitcher : public juce::Component {
         juce::Path left, rightArrow;
         left.addTriangle(10.0f, cy - 4.0f, 10.0f, cy + 4.0f, 4.0f, cy);
         rightArrow.addTriangle(right - 10.0f, cy - 4.0f, right - 10.0f, cy + 4.0f, right - 4.0f, cy);
-        g.setColour(skin.ink);
+        g.setColour(skin.headerInk());
         g.fillPath(left);
         g.fillPath(rightArrow);
         g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.1f));

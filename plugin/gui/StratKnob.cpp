@@ -87,7 +87,7 @@ void paintStratKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle, 
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(planeAt(zFlange));
         g.setFont(PotLabLookAndFeel::serifFont(9.0f * k));
-        for (int n = 1; n <= 10; ++n) {
+        for (int n = 0; n <= 10; ++n) {
             const float a = angle + juce::degreesToRadians(135.0f - 27.0f * static_cast<float>(n));
             const auto p = polar(rNumbers, a);
             drawEmbossed(g, juce::String(n), p, p, a + pi, 16.0f * k, 11.0f * k, k);

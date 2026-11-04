@@ -63,6 +63,11 @@ struct Skin {
     SelectorStyle selector;
     bool vintageToggle;    // toggle switch: cream plate with orange lettering and an amber tip, instead of black
     juce::Colour binding;  // cream binding round the body's edge (transparent = none)
+
+    // The brand / skin-name row. On a control plate it sits on the body above the plate, in cream, so it stays
+    // where it is on the other skins (and clear of the pickup selector, which reaches up into the plate's header).
+    juce::Colour headerInk() const { return surface == Surface::controlPlate ? theme::knobNumbers : ink; }
+    juce::Colour headerBrand() const { return surface == Surface::controlPlate ? theme::knobNumbers : brand; }
 };
 
 inline const Skin& skinFor(SkinId id) {
@@ -95,7 +100,7 @@ inline const Skin& skinFor(SkinId id) {
           { 0.0f, 0.5f, 0.8f, 1.0f },
           0.25f,
           0.0f,
-          Surface::controlPlate, 52,
+          Surface::controlPlate, 26,
           juce::Colour(0xffc9c8c1), juce::Colour(0xff8d8c86), juce::Colour(0xffd8d6cf),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),

@@ -103,7 +103,7 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
             g.drawLine({ polar((whole ? 0.92f : 0.95f) * R, a), polar(0.985f * R, a) }, (whole ? 1.1f : 0.8f) * k);
         }
         g.setFont(PotLabLookAndFeel::sansFont(6.8f * k, juce::Font::bold));
-        for (int n = 1; n <= 10; ++n) {
+        for (int n = 0; n <= 10; ++n) {
             const float a = angle + juce::degreesToRadians(135.0f - 27.0f * static_cast<float>(n));
             const auto p = polar(rNumbers, a);
             juce::Graphics::ScopedSaveState text(g);

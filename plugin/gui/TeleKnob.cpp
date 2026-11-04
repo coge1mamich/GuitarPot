@@ -136,7 +136,7 @@ void paintTeleKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) {
     g.setColour(juce::Colour(0x55000000));
     g.strokePath(knurl, juce::PathStrokeType(0.7f));
 
-    // Domed top: a bright disc, a soft shoulder and the dark triangle that points at the value.
+    // Domed top: a bright disc, a soft shoulder and the small dark dot that points at the value.
     const auto dome = v.circleAt(R, height);
     const juce::Point<float> domeCentre(o.x, o.y - height * cosE);
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xffffffff), domeCentre.x - 0.35f * R,
@@ -152,12 +152,13 @@ void paintTeleKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) {
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(height));
         g.addTransform(juce::AffineTransform::rotation(angle));
-        juce::Path tri;
-        tri.addTriangle(0.0f, -0.92f * R, -0.14f * R, -0.66f * R, 0.14f * R, -0.66f * R);
-        g.setColour(juce::Colour(0xff2a2d32));
-        g.fillPath(tri);
-        g.setColour(juce::Colour(0xff0d0e10));
-        g.strokePath(tri, juce::PathStrokeType(0.5f * k));
+        // A small round dot, as printed on the dome.
+        const juce::Point<float> c(0.0f, -0.76f * R);
+        const float r = 0.115f * R;
+        g.setColour(juce::Colour(0x99ffffff));   // a light rim a hair below the dot reads as a shallow inset
+        g.fillEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre({ c.x, c.y + 0.5f * k }));
+        g.setColour(juce::Colour(0xffa9afb6));
+        g.fillEllipse(juce::Rectangle<float>(2.0f * r, 2.0f * r).withCentre(c));
     }
 }
 
