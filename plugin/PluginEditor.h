@@ -13,17 +13,18 @@
 #include "plugin/gui/ResponseGraph.h"
 #include "plugin/gui/SettingsTabs.h"
 #include "plugin/gui/Theme.h"
+#include "plugin/gui/ToneSwitch.h"
 
 namespace potlab {
 
 class PotLabProcessor;
 
-class PotLabEditor : public juce::AudioProcessorEditor, private juce::ValueTree::Listener {
+class PotLabEditor : public juce::AudioProcessorEditor {
 public:
     explicit PotLabEditor(PotLabProcessor&);
     ~PotLabEditor() override;
 
-    // Plugin-state property holding the chosen gui::SkinId (an int; absent = LP Special).
+    // Older states kept the skin in this property; the guitar parameter replaced it (see PotLabProcessor).
     static inline const juce::Identifier kSkinProperty { "skin" };
 
     void resized() override;
@@ -41,8 +42,7 @@ private:
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&) override;
-    gui::SkinId storedSkin() const;
+    void applyGuitar(int guitar);   // skin, layout of the controls
 
     juce::AudioProcessorValueTreeState& apvts_;
     gui::PotLabLookAndFeel lookAndFeel_;
@@ -53,6 +53,8 @@ private:
     // Pull-up (full up, bypass): double-clicking a knob toggles its parameter; the watchers mirror it onto the knob.
     juce::ParameterAttachment volumeUpWatch_, toneUpWatch_;
     bool volumeUp_ = false, toneUp_ = false;
+    juce::ParameterAttachment guitarWatch_;   // the guitar is the skin: stepping the skin sets the parameter
+    gui::ToneSwitch toneSwitch_;              // Gretsch only
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
     gui::IoStrip inStrip_, outStrip_;

@@ -21,6 +21,38 @@ constexpr std::array<PickupParams, 3> kDefaultPickups {{ {2.4, 6000, 110e-12},  
                                                          {2.4, 6000, 110e-12},   // 1 middle
                                                          {2.6, 6400, 110e-12} }};// 2 rear (bridge)
 
+// How a guitar's pickups and tone controls are wired.
+//   fiveWay          three pickups on a 5-way blade (positions 1..5, see Network.h)
+//   twoPickupTones   two pickups on a 3-way switch, each with its own tone control (Les Paul)
+//   twoPickupOneTone two pickups on a 3-way switch sharing one tone control (Telecaster, Gretsch)
+// A 3-way guitar uses pickups[0] = front (neck) and pickups[2] = rear (bridge); pickups[1] is unused. Its three
+// stops are circuit positions 5 (front), 2 (both) and 1 (rear).
+enum class Layout { fiveWay = 0, twoPickupTones = 1, twoPickupOneTone = 2 };
+
+struct GuitarModel {
+    const char* name;
+    Layout layout;
+    std::array<PickupParams, 3> pickups;
+};
+
+// In gui::SkinId order. Typical published figures, not measurements: L in henries, R in ohms, Cp in farads.
+constexpr std::array<GuitarModel, 5> kGuitars {{
+    { "LP Special (P-90)", Layout::twoPickupTones,
+      {{ {7.0, 8000, 120e-12}, {7.0, 8000, 120e-12}, {7.0, 8200, 120e-12} }} },
+    { "Stratocaster", Layout::fiveWay, kDefaultPickups },
+    { "Telecaster", Layout::twoPickupOneTone,
+      {{ {2.2, 6500, 100e-12}, {2.2, 6500, 100e-12}, {3.2, 7800, 120e-12} }} },
+    { "Les Paul (PAF)", Layout::twoPickupTones,
+      {{ {4.5, 7800, 150e-12}, {4.5, 7800, 150e-12}, {4.8, 8200, 150e-12} }} },
+    { "Gretsch Tennessean", Layout::twoPickupOneTone,
+      {{ {3.5, 4600, 120e-12}, {3.5, 4600, 120e-12}, {3.6, 4800, 120e-12} }} },
+}};
+constexpr int kGretschGuitar = 4;
+// Gretsch tone switch: 0 = slight roll-off, 1 = off, 2 = medium roll-off. A stop other than "off" adds a second tone
+// branch in parallel with the master tone, set like a tone knob at this value (Gretsch: about 9 and about 6).
+constexpr double kPresetToneKnob[3] { 9.0, -1.0, 6.0 };
+constexpr int kNumGuitars = static_cast<int>(kGuitars.size());
+
 // Loss across every pickup in the plugin. Without it an unloaded coil rings far above a real one: with both pots
 // bypassed the 5 kHz peak is +14 dB, with 100 kOhm +2.5..4.5 dB (a real unloaded pickup has a Q of about 3).
 constexpr double kPickupLossOhms = 100e3;
@@ -31,11 +63,13 @@ struct CapParams { double C, esr; };
 
 struct CircuitSettings {                // physical values
     int position = 3;                   // 1..5
+    Layout layout = Layout::fiveWay;
     ToneWiring toneWiring = ToneWiring::Vintage;
     double volPotR = 250e3, tonePotR = 250e3;
     bool volTaperA = true, toneTaperA = true;
     double volume = 10, tone1 = 10, tone2 = 10;   // 0..10
     bool volBypass = false, toneBypass = false;   // pot removed from the circuit: no pot, no tone branches
+    double presetTone = -1;             // Gretsch tone switch: knob value of the extra tone branch, < 0 = none
     CapParams cap1 {}, cap2 {};
     TrebleBleed tb = TrebleBleed::None;
     double tbC = 1e-9, tbR = 150e3;

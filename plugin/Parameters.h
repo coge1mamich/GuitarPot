@@ -47,6 +47,8 @@ inline constexpr char recToneCap[] = "recToneCap";
 inline constexpr char recCableLen[] = "recCableLen";
 inline constexpr char recInputZ[] = "recInputZ";
 inline constexpr char recInputZCustom[] = "recInputZCustom";
+inline constexpr char guitar[] = "guitar";   // which guitar (gui::SkinId order): pickups, switch and tone wiring
+inline constexpr char toneSwitch[] = "toneSwitch";   // Gretsch tone switch: 0 slight roll-off, 1 off, 2 medium
 inline constexpr char pickupMode[] = "pickupMode";   // 0 = natural pickup resonance, 1 = pot only (resonance damped away)
 // 5.5 Advanced (pickups)
 inline constexpr char puFrontL[] = "puFrontL";
@@ -60,7 +62,7 @@ inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
 }  // namespace ids
 
-extern const std::array<const char*, 38> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 40> kAllParamIds;   // every parameter, spec 5.1 - 5.5
 extern const std::array<const char*, 20> kAbParamIds;    // spec 5.2 (5) + 5.3 (15)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
@@ -70,6 +72,8 @@ inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
     { ids::puRearL, ids::puRearR, ids::puRearCp } }};
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+inline int guitarIndex(int v) { return v < 0 ? 0 : (v >= circuit::kNumGuitars ? circuit::kNumGuitars - 1 : v); }
 
 // getPlain(const char* id) -> float returns the plain value (choices: their index).
 template <typename Get>
@@ -87,6 +91,8 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.tbRes = getPlain(ids::tbRes);
     u.cableLen = getPlain(ids::cableLen);
     u.position = i(ids::position);
+    u.layout = static_cast<int>(circuit::kGuitars[static_cast<std::size_t>(guitarIndex(i(ids::guitar)))].layout);
+    u.toneSwitch = i(ids::guitar) == circuit::kGretschGuitar ? i(ids::toneSwitch) : 1;   // only the Gretsch has the switch
     u.toneWiring = 1;   // the tone works at every position, the rear included; the Tone Wiring parameter is retired
     u.volPot = i(ids::volPotValue);
     u.tonePot = i(ids::tonePotValue);
@@ -118,7 +124,7 @@ circuit::RecordingParams makeRecordingParams(Get&& getPlain) {
     return r;
 }
 
-// Sets every pickup parameter (spec 5.5) back to its spec 3.5 default.
-void resetPickupParams(juce::AudioProcessorValueTreeState&);
+// Sets every pickup parameter (spec 5.5) to the values of the chosen guitar (the current one if guitar < 0).
+void resetPickupParams(juce::AudioProcessorValueTreeState&, int guitar = -1);
 
 }  // namespace potlab

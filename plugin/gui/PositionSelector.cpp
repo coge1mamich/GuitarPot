@@ -235,6 +235,8 @@ void paintLeverTip(juce::Graphics& g, juce::Point<float> axis) {
 }
 }
 
+void paintGretschMiniToggle(juce::Graphics& g, juce::Point<float> pivot, int stop) { paintMiniToggle(g, pivot, stop); }
+
 PositionSelector::PositionSelector(juce::RangedAudioParameter& position)
     : param_(position), attachment_(position, [this](float v) {
           position_ = juce::jlimit(1, 5, juce::roundToInt(v));

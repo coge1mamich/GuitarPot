@@ -45,9 +45,9 @@ TEST_CASE("all spec parameter IDs exist with defaults") {
     CHECK(plainValue(p, ids::recInputZ) == Approx(1.0f));
     CHECK(plainValue(p, ids::tbCap) == Approx(1e-9f));
     CHECK(plainValue(p, ids::recInputZCustom) == Approx(1e6f));
-    CHECK(plainValue(p, ids::puRearL) == Approx(2.6f));
-    CHECK(plainValue(p, ids::puRearR) == Approx(6400.0f));
-    CHECK(plainValue(p, ids::puFrontCp) == Approx(110e-12f));
+    CHECK(plainValue(p, ids::puRearL) == Approx(7.0f));
+    CHECK(plainValue(p, ids::puRearR) == Approx(8200.0f));
+    CHECK(plainValue(p, ids::puFrontCp) == Approx(120e-12f));
 }
 
 TEST_CASE("parameter values map onto the circuit params") {
@@ -62,7 +62,7 @@ TEST_CASE("parameter values map onto the circuit params") {
     CHECK(def.tbCap == Approx(1e-9f));
     const auto defRec = potlab::makeRecordingParams(get);
     CHECK(defRec.recInputZ == 1);
-    CHECK(defRec.pickups[2].L == Approx(2.6));
+    CHECK(defRec.pickups[2].L == Approx(7.0));
 
     setPlain(p, ids::position, 5.0f);
     setPlain(p, ids::tone2CapType, 3.0f);
@@ -160,8 +160,8 @@ TEST_CASE("resetPickupParams restores the defaults") {
     setPlain(p, ids::puRearL, 7.0f);
     setPlain(p, ids::puFrontCp, 300e-12f);
     potlab::resetPickupParams(p.apvts);
-    CHECK(plainValue(p, ids::puRearL) == Approx(2.6f));
-    CHECK(plainValue(p, ids::puFrontCp) == Approx(110e-12f));
+    CHECK(plainValue(p, ids::puRearL) == Approx(7.0f));
+    CHECK(plainValue(p, ids::puFrontCp) == Approx(120e-12f));
 }
 
 TEST_CASE("processor reads the parameters on the audio thread") {
@@ -189,16 +189,16 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
     CHECK(p.plain(owned.toRawUTF8()) == Approx(7.0f));
     CHECK(p.plain("tbRes") == Approx(123456.0f));
     const std::string copy = "puRearCp";
-    CHECK(p.plain(copy.c_str()) == Approx(110e-12f));
+    CHECK(p.plain(copy.c_str()) == Approx(120e-12f));
 }
 
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 38);
+    CHECK(p.getParameters().size() == 40);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
-    CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(110e-12f));
+    CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
 }
 
 TEST_CASE("master tone replaces tone1 and tone2") {
@@ -209,8 +209,8 @@ TEST_CASE("master tone replaces tone1 and tone2") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 38);
-    CHECK(potlab::kAllParamIds.size() == 38);
+    CHECK(p.getParameters().size() == 40);
+    CHECK(potlab::kAllParamIds.size() == 40);
     CHECK(potlab::kAbParamIds.size() == 20);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Front Cap");
     CHECK(p.apvts.getParameter(ids::tone2CapType)->getName(64) == "Middle Cap Type");

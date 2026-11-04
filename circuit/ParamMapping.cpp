@@ -24,6 +24,7 @@ double inputZ(const RecordingParams& r) {
 CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
     CircuitSettings s;
     s.position = u.position;
+    s.layout = static_cast<Layout>(std::clamp(u.layout, 0, 2));
     s.toneWiring = u.toneWiring == 1 ? ToneWiring::Modern : ToneWiring::Vintage;
     s.volPotR = pick(kPotValues, u.volPot);
     s.tonePotR = pick(kPotValues, u.tonePot);
@@ -36,6 +37,7 @@ CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
     s.toneBypass = u.toneBypass;
     s.cap1 = makeCap(pick(kCapValues, u.cap1Value), static_cast<CapType>(clampType(u.cap1Type)), u.cap1Dev);
     s.cap2 = makeCap(pick(kCapValues, u.cap2Value), static_cast<CapType>(clampType(u.cap2Type)), u.cap2Dev);
+    s.presetTone = kPresetToneKnob[std::clamp(u.toneSwitch, 0, 2)];
     s.tb = static_cast<TrebleBleed>(clampType(u.tbType));
     s.tbC = u.tbCap;
     s.tbR = u.tbRes;
@@ -48,6 +50,7 @@ CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
 CircuitSettings makeRecording(const UserParams& u, const RecordingParams& r) {
     CircuitSettings s;
     s.position = u.position;
+    s.layout = static_cast<Layout>(std::clamp(u.layout, 0, 2));
     s.toneWiring = ToneWiring::Vintage;
     s.volPotR = pick(kPotValues, r.recVolPot);
     s.tonePotR = pick(kPotValues, r.recTonePot);

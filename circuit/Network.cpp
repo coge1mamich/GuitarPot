@@ -31,8 +31,25 @@ ActiveTones activeTones(int position, ToneWiring wiring) {
     }
 }
 
+ActiveTones activeTones(int position, ToneWiring wiring, Layout layout) {
+    const int pos = std::clamp(position, 1, 5);
+    switch (layout) {
+        case Layout::fiveWay: return activeTones(pos, wiring);
+        case Layout::twoPickupOneTone: return { true, false };
+        case Layout::twoPickupTones: break;
+    }
+    if (pos == 1) return { false, true };    // rear: its own tone
+    if (pos <= 3) return { true, true };     // both
+    return { true, false };                  // front
+}
+
 Rational sourceImpedance(const CircuitSettings& s) {
     const auto& pk = s.pickups;
+    if (s.layout != Layout::fiveWay) {   // three stops: rear, both, front
+        const int pos = std::clamp(s.position, 1, 5);
+        if (pos == 1) return pickupZ(pk[2]);
+        return pos <= 3 ? parallel(pickupZ(pk[2]), pickupZ(pk[0])) : pickupZ(pk[0]);
+    }
     switch (std::clamp(s.position, 1, 5)) {
         case 1: return pickupZ(pk[2]);
         case 2: return parallel(pickupZ(pk[2]), pickupZ(pk[1]));
@@ -68,13 +85,16 @@ NetworkPieces buildNetwork(const CircuitSettings& s) {
 
     // Tone branches are combined first so identical branches collapse to Z/2.
     Rational zL = zPath;
-    const ActiveTones tones = activeTones(s.position, s.toneWiring);
+    const ActiveTones tones = activeTones(s.position, s.toneWiring, s.layout);
     if (!s.toneBypass && (tones.tone1 || tones.tone2)) {   // a bypassed tone pot takes its cap out too
         const Rational t1 = toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1);
         const Rational t2 = toneBranch(s.tonePotR, s.toneTaperA, s.tone2, s.cap2);
         const Rational zTone = (tones.tone1 && tones.tone2) ? parallel(t1, t2) : (tones.tone1 ? t1 : t2);
         zL = parallel(zPath, zTone);
     }
+
+    if (s.presetTone >= 0.0)   // the Gretsch tone switch: a second, fixed tone branch beside the master tone
+        zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.presetTone, s.cap1));
 
     const Rational zSrc = sourceImpedance(s);
 

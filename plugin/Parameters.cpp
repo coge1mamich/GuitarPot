@@ -7,14 +7,14 @@
 
 namespace potlab {
 
-const std::array<const char*, 38> kAllParamIds {
+const std::array<const char*, 40> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::toneWiring, ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
     ids::tone1CapValue, ids::tone2CapValue, ids::tone1CapType, ids::tone2CapType,
     ids::tone1CapDev, ids::tone2CapDev, ids::tbType, ids::tbCap, ids::tbRes, ids::cableLen,
     ids::recVolPot, ids::recTonePot, ids::recToneCap, ids::recCableLen, ids::recInputZ, ids::recInputZCustom,
-    ids::pickupMode,
+    ids::pickupMode, ids::guitar, ids::toneSwitch,
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
@@ -38,6 +38,12 @@ const juce::StringArray kCapTypeChoices { "Ceramic", "Polyester", "Polypropylene
 const juce::StringArray kTbTypeChoices { "None", "Cap", "Cap || R", "Cap + R" };
 const juce::StringArray kWiringChoices { "Vintage", "Modern" };
 const juce::StringArray kPickupModeChoices { "Natural", "Pot only" };
+juce::StringArray kGuitarChoices() {
+    juce::StringArray names;
+    for (const auto& g : circuit::kGuitars) names.add(g.name);
+    return names;
+}
+const juce::StringArray kToneSwitchChoices { "Slight", "Off", "Medium" };
 const juce::StringArray kInputZChoices { "500k", "1M", "2.2M", "Custom" };
 
 juce::ParameterID pid(const char* id) { return { id, kVersionHint }; }
@@ -146,6 +152,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                                                            notAutomatable.withLabel("m")),
                choice(ids::recInputZ, "Interface Input Z", kInputZChoices, 1, false),
                choice(ids::pickupMode, "Pickup Resonance", kPickupModeChoices, 0, false),
+               choice(ids::guitar, "Guitar", kGuitarChoices(), 0, false),
+               choice(ids::toneSwitch, "Tone Switch", kToneSwitchChoices, 1),
                std::make_unique<juce::AudioParameterFloat>(pid(ids::recInputZCustom), "Custom Input Z",
                                                            logRange(100e3f, 10e6f), 1e6f,
                                                            withUnit("Ohm").withAutomatable(false)));
@@ -153,7 +161,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     // 5.5 Advanced: pickups (not automatable), defaults from spec 3.5
     static constexpr const char* kPickupNames[] { "Front", "Middle", "Rear" };
     for (std::size_t p = 0; p < kPickupParamIds.size(); ++p) {
-        const auto& d = circuit::kDefaultPickups[p];
+        const auto& d = circuit::kGuitars[0].pickups[p];   // the default guitar
         const juce::String name(kPickupNames[p]);
         layout.add(std::make_unique<juce::AudioParameterFloat>(pid(kPickupParamIds[p][0]), name + " L",
                                                                juce::NormalisableRange<float>(1.0f, 10.0f),
@@ -170,10 +178,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     return layout;
 }
 
-void resetPickupParams(juce::AudioProcessorValueTreeState& apvts) {
-    for (const auto& pickup : kPickupParamIds)
-        for (const char* id : pickup)
-            if (auto* p = apvts.getParameter(id)) p->setValueNotifyingHost(p->getDefaultValue());
+void resetPickupParams(juce::AudioProcessorValueTreeState& apvts, int guitar) {
+    if (guitar < 0)
+        if (auto* g = apvts.getRawParameterValue(ids::guitar)) guitar = static_cast<int>(std::lround(g->load()));
+    const auto& pickups = circuit::kGuitars[static_cast<std::size_t>(guitarIndex(guitar))].pickups;
+    for (std::size_t p = 0; p < kPickupParamIds.size(); ++p) {
+        const double values[3] { pickups[p].L, pickups[p].R, pickups[p].Cp };
+        for (std::size_t k = 0; k < 3; ++k)
+            if (auto* param = apvts.getParameter(kPickupParamIds[p][k]))
+                param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(values[k])));
+    }
 }
 
 }  // namespace potlab

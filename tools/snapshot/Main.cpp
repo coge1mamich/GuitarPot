@@ -51,7 +51,8 @@ int main(int argc, char** argv) {
     }
 
     potlab::PotLabProcessor processor;
-    processor.apvts.state.setProperty(potlab::PotLabEditor::kSkinProperty, skin, nullptr);
+    if (auto* g = processor.apvts.getParameter(potlab::ids::guitar)) g->setValueNotifyingHost(g->convertTo0to1(static_cast<float>(skin)));
+    potlab::resetPickupParams(processor.apvts, skin);
     for (const auto& [id, value] : sets) {
         auto* p = processor.apvts.getParameter(id);
         if (p == nullptr) { std::fprintf(stderr, "unknown parameter: %s\n", id.toRawUTF8()); return 2; }

@@ -112,6 +112,10 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     ab.fromValueTree(apvts.state.getChildWithName("AB"));
+    if (apvts.state.hasProperty(PotLabEditor::kSkinProperty)) {   // older state: the skin was a property, now it is the guitar
+        setPlainValue(apvts, ids::guitar, static_cast<float>(static_cast<int>(apvts.state.getProperty(PotLabEditor::kSkinProperty))));
+        apvts.state.removeProperty(PotLabEditor::kSkinProperty, nullptr);
+    }
     currentProgram_ = -1;
     stateRestored_.fetch_add(1, std::memory_order_relaxed);
 }

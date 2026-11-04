@@ -255,19 +255,22 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       toneAttachment_(p.apvts, ids::tone, tone_),
       volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
       toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
+      guitarWatch_(*p.apvts.getParameter(ids::guitar), [this](float v) { applyGuitar(juce::roundToInt(v)); }),
+      toneSwitch_(*p.apvts.getParameter(ids::toneSwitch)),
       graph_(p),
       tabs_(p.apvts),
       inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
       outStrip_("OUT", *p.apvts.getParameter(ids::outGain), p.outMeter) {
-    lookAndFeel_.setSkin(storedSkin());
+    lookAndFeel_.setSkin(static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, juce::roundToInt(p.apvts.getRawParameterValue(ids::guitar)->load()))));
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     canvas_->updateHeader();
     canvas_->skinSwitcher.onStep = [this](int delta) {
-        const int n = static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins;
-        apvts_.state.setProperty(kSkinProperty, n % kNumSkins, nullptr);   // valueTreePropertyChanged applies it
+        const int n = (static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins) % kNumSkins;
+        guitarWatch_.setValueAsCompleteGesture(static_cast<float>(n));
+        resetPickupParams(apvts_, n);   // a new guitar brings its own pickups
     };
-    apvts_.state.addListener(this);
+    canvas_->addChildComponent(toneSwitch_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
@@ -304,32 +307,25 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
         x += static_cast<float>(knobD) + free / 3.0f;
     }
 
+    toneSwitch_.setBounds(tone_.getBounds().getCentreX() - 75, cy - kKnobBlockH / 2 - 79, 150, 100);
+    guitarWatch_.sendInitialUpdate();
+
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
     setResizeLimits(675, 330, 1800, 880);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(kBaseWidth) / kBaseHeight);
     setSize(kBaseWidth, kBaseHeight);
 }
 
-PotLabEditor::~PotLabEditor() {
-    apvts_.state.removeListener(this);
-    setLookAndFeel(nullptr);
-}
+PotLabEditor::~PotLabEditor() { setLookAndFeel(nullptr); }
 
-SkinId PotLabEditor::storedSkin() const {
-    const int id = static_cast<int>(apvts_.state.getProperty(kSkinProperty, 0));
-    return static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, id));
-}
-
-// The skin lives in the plugin state, so it is saved with the project and also follows a state restore.
-void PotLabEditor::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property) {
-    if (property != kSkinProperty) return;
-    auto apply = [safe = juce::Component::SafePointer<PotLabEditor>(this)] {
-        if (safe == nullptr || safe->storedSkin() == safe->lookAndFeel_.skinId()) return;
-        safe->lookAndFeel_.setSkin(safe->storedSkin());
-        safe->sendLookAndFeelChange();
-    };
-    if (juce::MessageManager::existsAndIsCurrentThread()) apply();
-    else juce::MessageManager::callAsync(apply);
+// The guitar lives in a parameter, so it is saved with the project and follows a state restore.
+void PotLabEditor::applyGuitar(int guitar) {
+    const auto id = static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, guitar));
+    const bool changed = id != lookAndFeel_.skinId();
+    toneSwitch_.setVisible(guitar == circuit::kGretschGuitar);
+    if (!changed) return;
+    lookAndFeel_.setSkin(id);
+    sendLookAndFeelChange();
 }
 
 void PotLabEditor::resized() {

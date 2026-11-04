@@ -6,6 +6,9 @@
 
 namespace potlab::gui {
 
+// The Gretsch mini toggle (ivory tip on a nickel nut), leaning to stop 0, 1 or 2; shared with the tone switch.
+void paintGretschMiniToggle(juce::Graphics&, juce::Point<float> pivot, int stop);
+
 // Five-way pickup selector: a slot with five numbered marks and a cream tip over the active one.
 // On the Telecaster skin it is a three-stop lever (front, mix, rear) over the same five positions.
 // Click or drag selects. Bound to an integer parameter (1..5) through a ParameterAttachment.

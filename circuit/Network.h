@@ -16,6 +16,7 @@ struct ActiveTones { bool tone1, tone2; };
 
 // Spec 3.2 table. position is clamped to 1..5.
 ActiveTones activeTones(int position, ToneWiring);
+ActiveTones activeTones(int position, ToneWiring, Layout);   // 3-way guitars: see Layout in Parts.h
 
 // Selected pickup(s) as (R + sL) || Cp; positions 2 and 4 are two such in parallel.
 Rational sourceImpedance(const CircuitSettings&);
