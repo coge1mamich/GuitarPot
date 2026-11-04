@@ -143,3 +143,21 @@ TEST_CASE("pot only mode leaves the pots' own attenuation without a pickup reson
     CHECK(peakOf() < natural);
     CHECK(peakOf() < 1.5f);   // essentially flat
 }
+
+TEST_CASE("a pull-up snaps what a host sends it, so a saved state still restores it") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    juce::MemoryBlock saved;
+    p.getStateInformation(saved);   // both pull-ups off
+
+    // A validator fuzzes the parameters with arbitrary normalised values.
+    for (const char* id : { ids::volumeUp, ids::toneUp }) p.apvts.getParameter(id)->setValueNotifyingHost(0.37f);
+    CHECK(plainValue(p, ids::volumeUp) == Approx(0.0f));   // 0.37 snaps to off
+    for (const char* id : { ids::volumeUp, ids::toneUp }) p.apvts.getParameter(id)->setValueNotifyingHost(0.8f);
+    CHECK(p.apvts.getParameter(ids::toneUp)->getValue() == Approx(1.0f));
+    CHECK(userOf(p).toneBypass);
+
+    p.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    for (const char* id : { ids::volumeUp, ids::toneUp }) CHECK(p.apvts.getParameter(id)->getValue() == Approx(0.0f));
+    CHECK_FALSE(userOf(p).volBypass);
+}

@@ -72,6 +72,33 @@ juce::AudioParameterFloatAttributes withUnit(const char* unit) {
         [unit](float v, int) { return engineering(v, unit); });
 }
 
+// An on/off parameter that snaps what a host sends it to exactly 0 or 1. juce::AudioParameterBool keeps the raw value
+// (a validator fuzzing it with 0.108 leaves 0.108), and then APVTS, which holds the snapped 0, sees nothing to change
+// when a saved state with 0 is restored.
+class SwitchParameter : public juce::RangedAudioParameter {
+public:
+    SwitchParameter(const juce::ParameterID& id, const juce::String& name, bool def)
+        : juce::RangedAudioParameter(id, name), value_(def ? 1.0f : 0.0f), default_(def ? 1.0f : 0.0f) {}
+
+    const juce::NormalisableRange<float>& getNormalisableRange() const override { return range_; }
+    bool isBoolean() const override { return true; }
+    bool isDiscrete() const override { return true; }
+    int getNumSteps() const override { return 2; }
+    float getDefaultValue() const override { return default_; }
+    float getValue() const override { return value_.load(); }
+    juce::String getText(float v, int) const override { return v >= 0.5f ? "On" : "Off"; }
+    float getValueForText(const juce::String& text) const override {
+        const auto t = text.trim().toLowerCase();
+        return (t == "on" || t == "yes" || t == "true" || t.getIntValue() != 0) ? 1.0f : 0.0f;
+    }
+
+private:
+    void setValue(float v) override { value_ = v >= 0.5f ? 1.0f : 0.0f; }
+
+    juce::NormalisableRange<float> range_ { 0.0f, 1.0f, 1.0f };
+    std::atomic<float> value_, default_;
+};
+
 std::unique_ptr<juce::AudioParameterFloat> knob(const char* id, const char* name) {
     return std::make_unique<juce::AudioParameterFloat>(pid(id), name, juce::NormalisableRange<float>(0.0f, 10.0f, 0.01f), 10.0f);
 }
@@ -117,8 +144,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     // 5.2 Main
     layout.add(knob(ids::volume, "Volume"), knob(ids::tone, "Master Tone"),
                std::make_unique<juce::AudioParameterInt>(pid(ids::position), "Position", 1, 5, 3),
-               std::make_unique<juce::AudioParameterBool>(pid(ids::volumeUp), "Volume Pull-Up", false),
-               std::make_unique<juce::AudioParameterBool>(pid(ids::toneUp), "Master Tone Pull-Up", false));
+               std::make_unique<SwitchParameter>(pid(ids::volumeUp), "Volume Pull-Up", false),
+               std::make_unique<SwitchParameter>(pid(ids::toneUp), "Master Tone Pull-Up", false));
 
     // 5.3 Wiring / Parts
     auto cap1Type = choice(ids::tone1CapType, "Front Cap Type", kCapTypeChoices, 0);
