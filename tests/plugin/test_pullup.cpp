@@ -4,6 +4,8 @@
 #include "plugin/ABState.h"
 #include "plugin/Parameters.h"
 #include "plugin/PluginProcessor.h"
+#include "plugin/gui/PositionSelector.h"
+#include "plugin/gui/PotKnob.h"
 #include "plugin/gui/ResponseData.h"
 
 using Catch::Approx;
@@ -160,4 +162,60 @@ TEST_CASE("a pull-up snaps what a host sends it, so a saved state still restores
     p.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     for (const char* id : { ids::volumeUp, ids::toneUp }) CHECK(p.apvts.getParameter(id)->getValue() == Approx(0.0f));
     CHECK_FALSE(userOf(p).volBypass);
+}
+
+TEST_CASE("a pulled-up knob cannot be moved with the wheel or the mouse") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::gui::PotKnob knob("Volume");
+    knob.setRange(0.0, 10.0, 0.01);
+    knob.setSize(100, 100);
+    knob.setValue(5.0, juce::dontSendNotification);
+
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const juce::MouseEvent down(source, { 50.0f, 50.0f }, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &knob,
+                                &knob, juce::Time::getCurrentTime(), { 50.0f, 50.0f }, juce::Time::getCurrentTime(), 1, false);
+    const juce::MouseEvent drag(source, { 50.0f, 10.0f }, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &knob,
+                                &knob, juce::Time::getCurrentTime(), { 50.0f, 50.0f }, juce::Time::getCurrentTime(), 1, true);
+
+    knob.getProperties().set(potlab::gui::PotKnob::kPulledUpProperty, true);
+    CHECK(knob.isPulledUp());
+    knob.mouseDown(down);
+    knob.mouseDrag(drag);
+    knob.mouseUp(drag);
+    knob.mouseWheelMove(down, juce::MouseWheelDetails { 0.0f, 1.0f, false, false, false });
+    CHECK(knob.getValue() == Approx(5.0));
+
+    knob.getProperties().set(potlab::gui::PotKnob::kPulledUpProperty, false);
+    knob.mouseDown(down);
+    knob.mouseDrag(drag);
+    knob.mouseUp(drag);
+    CHECK(knob.getValue() > 5.0);   // the same drag moves it once it is let down
+}
+
+TEST_CASE("a locked pickup selector ignores clicks but a double-click still reaches the editor") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::gui::PositionSelector selector(*p.apvts.getParameter(ids::position));
+    selector.setSize(potlab::gui::PositionSelector::kWidth, potlab::gui::PositionSelector::kHeight);
+    potlab::setPlainValue(p.apvts, ids::position, 1.0f);
+
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const auto eventAt = [&](float x, bool dragged) {
+        return juce::MouseEvent(source, { x, 40.0f }, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &selector,
+                                &selector, juce::Time::getCurrentTime(), { x, 40.0f }, juce::Time::getCurrentTime(), 1, dragged);
+    };
+    int doubleClicks = 0;
+    selector.onDoubleClick = [&] { ++doubleClicks; };
+
+    selector.setLocked(true);
+    selector.mouseDown(eventAt(2.0f, false));   // the far-left stop is position 5
+    selector.mouseUp(eventAt(2.0f, false));
+    CHECK(plainValue(p, ids::position) == Approx(1.0f));
+    selector.mouseDoubleClick(eventAt(2.0f, false));
+    CHECK(doubleClicks == 1);
+
+    selector.setLocked(false);
+    selector.mouseDown(eventAt(2.0f, false));
+    selector.mouseUp(eventAt(2.0f, false));
+    CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }

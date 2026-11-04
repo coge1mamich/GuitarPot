@@ -367,10 +367,21 @@ void PositionSelector::select(float mouseX) {
 }
 
 void PositionSelector::mouseDown(const juce::MouseEvent& e) {
+    if (locked_) return;
+    gesture_ = true;
     attachment_.beginGesture();
     select(e.position.x);
 }
-void PositionSelector::mouseDrag(const juce::MouseEvent& e) { select(e.position.x); }
-void PositionSelector::mouseUp(const juce::MouseEvent&) { attachment_.endGesture(); }
+void PositionSelector::mouseDrag(const juce::MouseEvent& e) {
+    if (gesture_) select(e.position.x);
+}
+void PositionSelector::mouseUp(const juce::MouseEvent&) {
+    if (!gesture_) return;
+    gesture_ = false;
+    attachment_.endGesture();
+}
+void PositionSelector::mouseDoubleClick(const juce::MouseEvent&) {
+    if (onDoubleClick) onDoubleClick();
+}
 
 }  // namespace potlab::gui

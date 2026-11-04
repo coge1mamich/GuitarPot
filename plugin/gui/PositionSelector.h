@@ -20,6 +20,13 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+    // Locked (the pickups are damped, "Pot only"): clicks and drags do not move the selector; a double-click still
+    // calls onDoubleClick, which lets the editor switch the resonance back on.
+    void setLocked(bool locked) { locked_ = locked; }
+    bool isLocked() const { return locked_; }
+    std::function<void()> onDoubleClick;
 
     int getPosition() const { return position_; }
 
@@ -39,6 +46,8 @@ private:
 
     juce::RangedAudioParameter& param_;
     int position_ = 3;
+    bool locked_ = false;
+    bool gesture_ = false;
     juce::ParameterAttachment attachment_;
 };
 

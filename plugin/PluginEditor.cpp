@@ -255,7 +255,11 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       toneAttachment_(p.apvts, ids::tone, tone_),
       volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
       toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
-      potOnlyWatch_(*p.apvts.getParameter(ids::pickupMode), [this](float v) { selector_.setAlpha(v > 0.5f ? 0.25f : 1.0f); }),
+      potOnlyWatch_(*p.apvts.getParameter(ids::pickupMode), [this](float v) {
+          const bool potOnly = v > 0.5f;
+          selector_.setAlpha(potOnly ? 0.25f : 1.0f);
+          selector_.setLocked(potOnly);   // faded means out of play: it cannot be moved
+      }),
       guitarWatch_(*p.apvts.getParameter(ids::guitar), [this](float v) { applyGuitar(juce::roundToInt(v)); }),
       toneSwitch_(*p.apvts.getParameter(ids::toneSwitch)),
       graph_(p),
@@ -276,6 +280,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
+    selector_.onDoubleClick = [this] { potOnlyWatch_.setValueAsCompleteGesture(selector_.isLocked() ? 0.0f : 1.0f); };
     volumeUpWatch_.sendInitialUpdate();
     toneUpWatch_.sendInitialUpdate();
     volume_.onDoubleClick = [this] { volumeUpWatch_.setValueAsCompleteGesture(volumeUp_ ? 0.0f : 1.0f); };

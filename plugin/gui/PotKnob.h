@@ -20,6 +20,10 @@ public:
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    // Pulled up (bypassed): drag, wheel and Alt + double-click do nothing; a plain double-click still lets it down.
+    bool isPulledUp() const;
 
 private:
     static constexpr float kPixelsForFullRange = 220.0f;
