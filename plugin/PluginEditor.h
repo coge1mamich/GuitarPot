@@ -32,13 +32,16 @@ public:
     void setSettingsTab(int index) { tabs_.setActiveTab(index); }   // snapshot tool: no timer ticks run
 
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
-    static inline const juce::Rectangle<int> kGraphRegion { 86, 284, 442, 142 };
-    static inline const juce::Rectangle<int> kTabsRegion { 542, 284, 272, 142 };
+    // Graph and menu stacked on the left; the guard (switch + volume + tone) is a tall column on the right.
+    static inline const juce::Rectangle<int> kGraphRegion { 86, 14, 444, 250 };
+    static inline const juce::Rectangle<int> kTabsRegion { 86, 278, 444, 148 };
     static inline const juce::Rectangle<int> kInStrip { 0, 0, 72, 440 };
     static inline const juce::Rectangle<int> kOutStrip { 828, 0, 72, 440 };
-    static inline const juce::Rectangle<int> kGuardRegion { 86, 14, 728, 256 };
+    static inline const juce::Rectangle<int> kGuardRegion { 544, 8, 270, 424 };
 
 private:
+    void layoutTone();
+    int gretschKnobShift_ = 0;
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 

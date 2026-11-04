@@ -18,10 +18,14 @@ ToneSwitch::ToneSwitch(juce::RangedAudioParameter& param)
     setTitle("Tone Switch");
 }
 
-float ToneSwitch::stopX(int i) const { return static_cast<float>(getWidth()) * 0.5f + static_cast<float>(i - 1) * 46.0f; }
+// Drawn at design size (150 x 100) and scaled to fit the component, so it can sit beside a knob.
+float ToneSwitch::scale() const { return static_cast<float>(getWidth()) / 150.0f; }
+
+float ToneSwitch::stopX(int i) const { return 75.0f + static_cast<float>(i - 1) * 46.0f; }
 
 void ToneSwitch::paint(juce::Graphics& g) {
     const Skin& skin = skinOf(*this);
+    g.addTransform(juce::AffineTransform::scale(scale()));
     constexpr float kPivotY = 46.0f, kLabelY = 62.0f;
     paintGretschMiniToggle(g, { stopX(1), kPivotY }, stop_);
     for (int i = 0; i < 3; ++i) {
@@ -32,10 +36,11 @@ void ToneSwitch::paint(juce::Graphics& g) {
     }
     g.setColour(skin.ink);
     g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.12f));
-    g.drawText("TONE SWITCH", juce::Rectangle<int>(0, static_cast<int>(kLabelY) + 16, getWidth(), 13), juce::Justification::centred, false);
+    g.drawText("TONE SWITCH", juce::Rectangle<int>(0, static_cast<int>(kLabelY) + 16, 150, 13), juce::Justification::centred, false);
 }
 
 void ToneSwitch::select(float mouseX) {
+    mouseX /= scale();
     int best = 0;
     for (int i = 1; i < 3; ++i)
         if (std::abs(mouseX - stopX(i)) < std::abs(mouseX - stopX(best))) best = i;

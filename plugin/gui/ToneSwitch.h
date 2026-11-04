@@ -18,6 +18,7 @@ public:
     int getStop() const { return stop_; }
 
 private:
+    float scale() const;
     float stopX(int i) const;
     void select(float mouseX);
 

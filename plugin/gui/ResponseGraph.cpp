@@ -111,14 +111,26 @@ void ResponseGraph::paint(juce::Graphics& g) {
     g.setColour(theme::panelLine);
     for (float db : { 0.0f, -6.0f, -12.0f }) g.drawHorizontalLine(juce::roundToInt(yOf(db)), plot.getX(), plot.getRight());
     for (double hz : { 100.0, 1000.0, 10000.0 }) g.drawVerticalLine(juce::roundToInt(xOfHz(hz)), plot.getY(), plot.getBottom());
+    g.setColour(theme::panelLine.withMultipliedAlpha(0.5f));   // the 2x and 4x steps, fainter
+    for (double hz : { 50.0, 200.0, 500.0, 2000.0, 5000.0 })
+        g.drawVerticalLine(juce::roundToInt(xOfHz(hz)), plot.getY(), plot.getBottom());
 
     g.setColour(theme::dim);
     g.setFont(monoFont(9.0f));
     g.drawText("0dB", 2, juce::roundToInt(yOf(0.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
     g.drawText("-12", 2, juce::roundToInt(yOf(-12.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
-    for (auto [hz, label] : { std::pair { 100.0, "100" }, std::pair { 1000.0, "1k" }, std::pair { 10000.0, "10k" } })
-        g.drawText(label, juce::roundToInt(xOfHz(hz)) - 18, juce::roundToInt(plot.getBottom()) + 3, 36, 11,
-                   juce::Justification::centred, false);
+    for (auto [hz, label] : { std::pair { 20.0, "20" }, std::pair { 50.0, "50" }, std::pair { 100.0, "100" }, std::pair { 200.0, "200" }, std::pair { 500.0, "500" },
+                              std::pair { 1000.0, "1k" }, std::pair { 2000.0, "2k" }, std::pair { 5000.0, "5k" },
+                              std::pair { 10000.0, "10k" }, std::pair { 20000.0, "20k" } }) {
+        const int cx = juce::roundToInt(xOfHz(hz));
+        const int x = hz >= 20000.0 ? juce::roundToInt(plot.getRight()) - 36
+                    : hz <= 20.0    ? juce::roundToInt(plot.getX())
+                                    : cx - 18;   // the end labels stay inside
+        g.drawText(label, x, juce::roundToInt(plot.getBottom()) + 3, 36, 11,
+                   hz >= 20000.0 ? juce::Justification::centredRight
+                   : hz <= 20.0  ? juce::Justification::centredLeft
+                                 : juce::Justification::centred, false);
+    }
 
     auto curve = [&](const std::array<float, kGraphPoints>& v) {
         juce::Path p;

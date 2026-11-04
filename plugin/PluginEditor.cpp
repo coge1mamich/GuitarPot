@@ -19,7 +19,7 @@ void showPulledUp(gui::PotKnob& knob, bool& flag, bool up) {
 // Pickguard outline: corner radii TL 18, TR 90, BR 18, BL 18 (CSS "18px 90px 18px 18px").
 juce::Path guardPath(juce::Rectangle<float> r) {
     constexpr float pi = juce::MathConstants<float>::pi;
-    const float tl = 18.0f, tr = 90.0f, br = 18.0f, bl = 18.0f;
+    const float tl = 18.0f, tr = 50.0f, br = 18.0f, bl = 18.0f;
     juce::Path p;
     p.startNewSubPath(r.getX() + tl, r.getY());
     p.lineTo(r.getRight() - tr, r.getY());
@@ -58,7 +58,7 @@ struct Backdrop : public juce::Component {
         clip.addRoundedRectangle(bounds, 10.0f);
         g.reduceClipRegion(clip);
         const bool plate = skin.surface == Surface::controlPlate;
-        const auto guard = plate ? PotLabEditor::kGuardRegion.toFloat().withSizeKeepingCentre(728.0f, 188.0f)
+        const auto guard = plate ? PotLabEditor::kGuardRegion.toFloat().reduced(0.0f, 6.0f)
                                  : PotLabEditor::kGuardRegion.toFloat();
         const auto shape = [plate](juce::Rectangle<float> r) {
             if (!plate) return guardPath(r);
@@ -169,7 +169,7 @@ struct Backdrop : public juce::Component {
                            { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };
             else
                 screws = { { guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f },
-                           { guard.getRight() - 70 - 4.5f, guard.getY() + 14 + 4.5f },
+                           { guard.getRight() - 12 - 4.5f, guard.getY() + 52.0f },
                            { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
                            { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
             for (auto p : screws) {
@@ -183,7 +183,7 @@ struct Backdrop : public juce::Component {
 
         g.setColour(skin.headerBrand());
         g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
-        g.drawText("GuitarPot", juce::Rectangle<int>(86 + 24, skin.headerY, 140, 22), juce::Justification::centredLeft, false);
+        g.drawText("GuitarPot", juce::Rectangle<int>(PotLabEditor::kGuardRegion.getX() + 18, skin.headerY - 4, 80, 22), juce::Justification::centredLeft, false);
 
         // Placeholder panel (tabs); the graph panel paints itself.
         for (auto r : { PotLabEditor::kTabsRegion }) {
@@ -238,7 +238,7 @@ struct PotLabEditor::Canvas : public juce::Component {
     void lookAndFeelChanged() override { updateHeader(); }
 
     // The skin name sits right of the "GuitarPot" mark, in the skin's header row.
-    void updateHeader() { skinSwitcher.setBounds(176, skinOf(*this).headerY + 2, 210, 18); }
+    void updateHeader() { skinSwitcher.setBounds(PotLabEditor::kGuardRegion.getX() + 84, skinOf(*this).headerY - 2, 160, 18); }
 
     SkinSwitcher skinSwitcher;
 
@@ -295,26 +295,19 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     canvas_->addAndMakeVisible(outStrip_);
     outStrip_.setBounds(kOutStrip);
 
-    // Guard interior layout: three items, "space-around" with 40 px side padding (mockup).
-    const int knobD = juce::roundToInt(gui::PotLabLookAndFeel::kKnobDiameter * gui::kControlScale);
-    const float widths[3] = { static_cast<float>(gui::PositionSelector::kSlotWidth), static_cast<float>(knobD),
-                              static_cast<float>(knobD) };
-    const float inner = static_cast<float>(kGuardRegion.getWidth()) - 80.0f;
-    const float free = inner - (widths[0] + widths[1] + widths[2]);
-    float x = static_cast<float>(kGuardRegion.getX()) + 40.0f + free / 6.0f;
+    // Guard interior: switch, volume, tone stacked in one column.
     const int kKnobBlockW = juce::roundToInt(110.0f * gui::kControlScale);
-    const int kKnobBlockH = knobD + juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
-    const int cy = kGuardRegion.getCentreY();
-    selector_.setBounds(juce::roundToInt(x) - (gui::PositionSelector::kWidth - gui::PositionSelector::kSlotWidth) / 2, cy - gui::PositionSelector::kHeight / 2, gui::PositionSelector::kWidth,
-                        gui::PositionSelector::kHeight);
-    x += widths[0] + free / 3.0f;
-    for (auto* k : { &volume_, &tone_ }) {
-        // The knob, centred in a wider block so the "MASTER TONE" caption is not clipped.
-        k->setBounds(juce::roundToInt(x) - (kKnobBlockW - knobD) / 2, cy - kKnobBlockH / 2, kKnobBlockW, kKnobBlockH);
-        x += static_cast<float>(knobD) + free / 3.0f;
-    }
-
-    toneSwitch_.setBounds(tone_.getBounds().getCentreX() - 75, cy - kKnobBlockH / 2 - 79, 150, 100);
+    const int kKnobBlockH = 122;
+    const int knobD = kKnobBlockH - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
+    const int cx = kGuardRegion.getCentreX();
+    const int switchCy = kGuardRegion.getY() + 102;
+    selector_.setBounds(cx - gui::PositionSelector::kWidth / 2, switchCy - gui::PositionSelector::kHeight / 2,
+                        gui::PositionSelector::kWidth, gui::PositionSelector::kHeight);
+    const int knobTop = kGuardRegion.getY() + 144;
+    volume_.setBounds(cx - kKnobBlockW / 2, knobTop, kKnobBlockW, kKnobBlockH);
+    tone_.setBounds(cx - kKnobBlockW / 2, knobTop + kKnobBlockH + 8, kKnobBlockW, kKnobBlockH);
+    gretschKnobShift_ = 30;   // the Gretsch nudges the knobs right to make room for its tone switch
+    layoutTone();
     guitarWatch_.sendInitialUpdate();
     potOnlyWatch_.sendInitialUpdate();
 
@@ -331,9 +324,22 @@ void PotLabEditor::applyGuitar(int guitar) {
     const auto id = static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, guitar));
     const bool changed = id != lookAndFeel_.skinId();
     toneSwitch_.setVisible(guitar == circuit::kGretschGuitar);
+    layoutTone();
     if (!changed) return;
     lookAndFeel_.setSkin(id);
     sendLookAndFeelChange();
+}
+
+// The Gretsch's tone switch sits left of the two knobs, which shift right to make room for it.
+void PotLabEditor::layoutTone() {
+    const int dx = toneSwitch_.isVisible() ? gretschKnobShift_ : 0;
+    const int kKnobBlockW = juce::roundToInt(110.0f * gui::kControlScale);
+    const int cx = kGuardRegion.getCentreX() + dx;
+    volume_.setBounds(volume_.getBounds().withX(cx - kKnobBlockW / 2));
+    tone_.setBounds(tone_.getBounds().withX(cx - kKnobBlockW / 2));
+    const int knobD = tone_.getHeight() - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
+    constexpr int sw = 104, sh = 70;
+    toneSwitch_.setBounds(kGuardRegion.getX() + 4, tone_.getY() + knobD / 2 - 32, sw, sh);
 }
 
 void PotLabEditor::resized() {

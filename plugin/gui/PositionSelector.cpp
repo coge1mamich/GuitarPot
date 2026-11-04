@@ -260,7 +260,7 @@ float PositionSelector::leverX(int stop) const {
 }
 
 void PositionSelector::paint(juce::Graphics& g) {
-    g.addTransform(juce::AffineTransform::scale(kControlScale));   // everything below is in design units
+    g.addTransform(juce::AffineTransform::scale(kSelectorScale));   // everything below is in design units
     const float left = (kDesignWidth - kSlotW) * 0.5f;
     const juce::Rectangle<float> slot(left, kSlotY, kSlotW, kSlotH);
 
@@ -321,10 +321,6 @@ void PositionSelector::paint(juce::Graphics& g) {
                    juce::Rectangle<float>(markX(i) - 16.0f, slot.getBottom() + 9.0f, 32.0f, 13.0f).toNearestInt(),
                    juce::Justification::centred, false);
     }
-    g.setColour(skin.ink);
-    g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.12f));
-    g.drawText("POSITION", juce::Rectangle<int>(0, static_cast<int>(slot.getBottom() + 31.0f + labelDy), static_cast<int>(kDesignWidth), 13),
-               juce::Justification::centred, false);
 
     if (mini) {
         paintMiniToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));
@@ -352,7 +348,7 @@ void PositionSelector::paint(juce::Graphics& g) {
 }
 
 void PositionSelector::select(float mouseX) {
-    mouseX /= kControlScale;
+    mouseX /= kSelectorScale;
     if (skinOf(*this).selector != SelectorStyle::slideTip) {   // the lever and both toggles have three stops
         int stop = 0;
         for (int i = 1; i < 3; ++i)
