@@ -91,10 +91,57 @@ public:
         resized();
     }
 
+    // A group title: small accent-coloured caps with a solid rule, no control.
+    void addHeader() {
+        header_ = true;
+        name_.setText(name_.getText().toUpperCase(), juce::dontSendNotification);
+        name_.setFont(PotLabLookAndFeel::sansFont(9.5f));
+        name_.setColour(juce::Label::textColourId, theme::accent);
+    }
+
     void addButton(const juce::String& text, std::function<void()> onClick) {
         button_.setButtonText(text);
         button_.onClick = std::move(onClick);
         addAndMakeVisible(button_);
+    }
+
+    // A pot's value as radio buttons plus its taper as a push-to-flip A / B button, all on one row.
+    void addPotAndTaper(const char* potId, const char* taperId) {
+        taperParam_ = dynamic_cast<juce::AudioParameterChoice*>(apvts_.getParameter(taperId));
+        jassert(taperParam_ != nullptr);
+        addRadios(potId, 280, false);
+        taperButton_.onClick = [this] {
+            setChoice(*taperParam_, taperParam_->getIndex() == 0 ? 1 : 0);
+        };
+        addAndMakeVisible(taperButton_);
+        resized();
+        refresh();
+    }
+
+    // A choice parameter as a row of radio buttons across `width` px; `dropUnit` leaves the "uF" off the labels (the
+    // row label carries it).
+    void addRadios(const char* id, int width, bool dropUnit = true) {
+        controlWidth_ = width;
+        potParam_ = dynamic_cast<juce::AudioParameterChoice*>(apvts_.getParameter(id));
+        jassert(potParam_ != nullptr);
+        static int nextGroup = 4100;
+        const int group = nextGroup++;
+        for (int i = 0; i < potParam_->choices.size(); ++i) {
+            const auto text = dropUnit ? potParam_->choices[i].replace("uF", "") : prettyUnits(potParam_->choices[i]);
+            auto b = std::make_unique<juce::ToggleButton>(text);
+            b->setRadioGroupId(group);
+            b->setColour(juce::ToggleButton::textColourId, theme::text);
+            b->setColour(juce::ToggleButton::tickColourId, theme::accent);
+            b->setColour(juce::ToggleButton::tickDisabledColourId, theme::dim);
+            b->onClick = [this, i] {
+                if (updatingPot_ || !radios_[static_cast<std::size_t>(i)]->getToggleState()) return;
+                setChoice(*potParam_, i);
+            };
+            addAndMakeVisible(*b);
+            radios_.push_back(std::move(b));
+        }
+        resized();
+        refresh();
     }
 
     // Width of the control column (the default 118 px leaves a 72 px slider).
@@ -144,7 +191,20 @@ public:
         posUpdating_ = false;
     }
 
+    static void setChoice(juce::AudioParameterChoice& p, int index) {
+        p.beginChangeGesture();
+        p.setValueNotifyingHost(p.convertTo0to1(static_cast<float>(index)));
+        p.endChangeGesture();
+    }
+
     void refresh() {
+        if (potParam_ != nullptr) {
+            updatingPot_ = true;
+            for (std::size_t i = 0; i < radios_.size(); ++i)
+                radios_[i]->setToggleState(static_cast<int>(i) == potParam_->getIndex(), juce::dontSendNotification);
+            updatingPot_ = false;
+            if (taperParam_ != nullptr) taperButton_.setButtonText("Taper " + taperParam_->getCurrentChoiceName());
+        }
         if (posParam_ != nullptr) syncPosition();
         if (param_ == nullptr) return;
         if (preset_) {
@@ -168,9 +228,24 @@ public:
             for (auto& t : toggles_) t->setBounds(r.removeFromLeft(w));
             return;
         }
+        if (!radios_.empty()) {
+            auto c = r.removeFromRight(controlWidth_);
+            name_.setBounds(r);
+            if (taperParam_ != nullptr) taperButton_.setBounds(c.removeFromRight(78).withSizeKeepingCentre(74, 18));
+            const int w = c.getWidth() / static_cast<int>(radios_.size());
+            for (auto& b : radios_) b->setBounds(c.removeFromLeft(w));
+            return;
+        }
         const auto controls = r.removeFromRight(controlWidth_);
         if (preset_) r.removeFromLeft(9);   // room for the edited dot
         name_.setBounds(r);
+        if (param_ != nullptr && toggle_.isVisible()) {   // a slider with a bypass box before it
+            auto c = controls;
+            toggle_.setBounds(c.removeFromLeft(78));
+            value_.setBounds(c.removeFromRight(46));
+            slider_.setBounds(c);
+            return;
+        }
         combo_.setBounds(controls);
         toggle_.setBounds(controls);
         button_.setBounds(controls.withSizeKeepingCentre(controls.getWidth(), 18));
@@ -185,6 +260,10 @@ public:
             g.fillEllipse(juce::Rectangle<float>(5.0f, 5.0f).withCentre({ 3.5f, static_cast<float>(getHeight()) * 0.5f }));
         }
         g.setColour(theme::panelLine);
+        if (header_) {
+            g.fillRect(0, getHeight() - 1, getWidth(), 1);
+            return;
+        }
         juce::Path line;
         line.startNewSubPath(0.0f, static_cast<float>(getHeight()) - 0.5f);
         line.lineTo(static_cast<float>(getWidth()), static_cast<float>(getHeight()) - 0.5f);
@@ -203,6 +282,12 @@ private:
     juce::TextButton button_;
     juce::ToggleButton toggle_;
     std::vector<std::unique_ptr<juce::ToggleButton>> toggles_;
+    std::vector<std::unique_ptr<juce::ToggleButton>> radios_;
+    juce::TextButton taperButton_;
+    juce::AudioParameterChoice* potParam_ = nullptr;
+    juce::AudioParameterChoice* taperParam_ = nullptr;
+    bool updatingPot_ = false;
+    bool header_ = false;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments_;
     juce::RangedAudioParameter* param_ = nullptr;
     juce::RangedAudioParameter* posParam_ = nullptr;
@@ -227,8 +312,16 @@ public:
         return *rows_.back();
     }
     Row& choice(const juce::String& label, const char* id) { auto& r = add(label); r.addChoice(id); return r; }
-    Row& slider(const juce::String& label, const char* id, Row::Formatter f = {}) { auto& r = add(label); r.addSlider(id, std::move(f)); return r; }
+    Row& slider(const juce::String& label, const char* id, Row::Formatter f = {}) {
+        auto& r = add(label);
+        r.addSlider(id, std::move(f));
+        if (sliderWidth_ > 0) r.setControlWidth(sliderWidth_);
+        return r;
+    }
+    void setSliderWidth(int w) { sliderWidth_ = w; }   // control width given to the sliders added after this call
 
+    Row& header(const juce::String& label) { auto& r = add(label); r.addHeader(); return r; }
+    Row& potAndTaper(const juce::String& label, const char* potId, const char* taperId) { auto& r = add(label); r.addPotAndTaper(potId, taperId); return r; }
     Row& position(const juce::String& label) { auto& r = add(label); r.addPosition(); return r; }
     Row& toggle(const juce::String& label, const char* id, const juce::String& text) { auto& r = add(label); r.addToggle(id, text); return r; }
     Row& toggles(std::initializer_list<std::pair<const char*, const char*>> items) { auto& r = add(""); r.addToggles(items); return r; }
@@ -249,6 +342,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts_;
     std::vector<std::unique_ptr<Row>> rows_;
     int rowHeight_ = kRowHeight;
+    int sliderWidth_ = 0;
 };
 
 SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(apvts) {
@@ -263,22 +357,21 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     // Pickup bypass = "Pot only" (pickup resonance damped away); vol / tone bypass = the pulled-up pots.
     main.toggles({ { pickupMode, "Pickup bypass" }, { volumeUp, "Vol bypass" }, { toneUp, "Tone bypass" } });
 
-    auto& wiring = *pages_[kWiringTab];
-    wiring.choice("Treble bleed", tbType);
-    wiring.slider("TB cap", tbCap);
-    wiring.slider("TB resistor", tbRes);
-    wiring.choice("Volume pot", volPotValue);
-    wiring.choice("Volume taper", volPotTaper);
-    wiring.choice("Tone pot", tonePotValue);
-    wiring.choice("Tone taper", tonePotTaper);
-    wiring.slider("Cable", cableLen, [](float v) { return juce::String(v, 1) + " m"; });
-
+    // Parts: the pots, the tone cap, the treble bleed and the cable.
     auto& parts = *pages_[kPartsTab];
+    parts.potAndTaper("Volume pot", volPotValue, volPotTaper);
+    parts.choice("Treble bleed", tbType);
+    parts.potAndTaper("Tone pot", tonePotValue, tonePotTaper);
     parts.choice("Tone cap", tone1CapValue);
-    parts.choice("Tone cap type", tone1CapType);
-    parts.slider("Tone cap dev.", tone1CapDev);
+    {
+        auto& cable = parts.slider("Cable", cableLen, [](float v) { return juce::String(v, 1) + " m"; });
+        cable.addToggle(cableBypass, "Bypass");
+        cable.setControlWidth(250);
+    }
 
     auto& adv = *pages_[kAdvTab];
+    adv.setSliderWidth(190);   // twice the default bar length (72 px -> 144 px)
+    adv.header("Pickups");
     static constexpr const char* kNames[] { "Front", "Middle", "Rear" };
     for (std::size_t p = 0; p < kPickupParamIds.size(); ++p) {
         const juce::String n(kNames[p]);
@@ -292,8 +385,18 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
         }
     }
     adv.add("").addButton("Reset pickups", [this] { resetPickupParams(apvts_); });
+    adv.header("Tone circuit");
+    adv.choice("Tone cap type", tone1CapType);
+    adv.slider("Tone cap dev.", tone1CapDev);
+    adv.header("Volume treble bleed");
+    adv.slider("TB cap", tbCap);      // row 15
+    adv.slider("TB resistor", tbRes); // row 16
+    adv.header("Interface");
+    adv.slider("Input Z", inputZ, [](float v) {
+        return v >= 1e6f ? juce::String(v / 1e6f, 2) + " M" : juce::String(juce::roundToInt(v / 1e3f)) + " k";
+    }).setPreset([] { return static_cast<float>(circuit::kInputZOhms); });
 
-    static constexpr const char* kTitles[kNumTabs] { "Main", "Wiring", "Parts", "Adv" };
+    static constexpr const char* kTitles[kNumTabs] { "Main", "Parts", "Adv" };
     for (int i = 0; i < kNumTabs; ++i) {
         auto& b = tabButtons_[static_cast<std::size_t>(i)];
         b.setButtonText(kTitles[i]);
@@ -310,7 +413,8 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
         viewports_[static_cast<std::size_t>(i)] = std::move(vp);
     }
 
-    for (const char* id : { tbType, tone1CapType, tbCap, tbRes, tone1CapDev, guitar, position }) {
+    for (const char* id : { tbType, tone1CapType, tbCap, tbRes, tone1CapDev, guitar, position,
+                            volPotValue, volPotTaper, tonePotValue, tonePotTaper }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
@@ -346,8 +450,8 @@ void SettingsTabs::refreshAll() {
     }
     // Enable/disable dependent rows (spec 5.3 / 5.4).
     const int tb = juce::roundToInt(apvts_.getRawParameterValue(ids::tbType)->load());   // 0 None, 1 Cap, 2 Cap||R, 3 Cap+R
-    pages_[kWiringTab]->setRowEnabled(1, tb != 0);                 // TB cap: unused with no treble bleed
-    pages_[kWiringTab]->setRowEnabled(2, tb == 2 || tb == 3);      // TB resistor: only with Cap || R / Cap + R
+    pages_[kAdvTab]->setRowEnabled(15, tb != 0);                   // TB cap: unused with no treble bleed
+    pages_[kAdvTab]->setRowEnabled(16, tb == 2 || tb == 3);        // TB resistor: only with Cap || R / Cap + R
 }
 
 void SettingsTabs::timerCallback() {

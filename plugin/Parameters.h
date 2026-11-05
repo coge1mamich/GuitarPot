@@ -22,6 +22,7 @@ inline constexpr char outGain[] = "outGain";
 inline constexpr char volume[] = "volume";
 inline constexpr char tone[] = "tone";   // Master Tone: the one tone circuit
 inline constexpr char volumeUp[] = "volumeUp";   // pulled up (full up): the volume pot is bypassed, as if at 10
+inline constexpr char cableBypass[] = "cableBypass";   // the cable is out of the circuit
 inline constexpr char toneUp[] = "toneUp";       // pulled up (full up): the master tone is bypassed, as if at 10
 inline constexpr char position[] = "position";
 // 5.3 Wiring / Parts
@@ -49,10 +50,11 @@ inline constexpr char puMiddleCp[] = "puMiddleCp";
 inline constexpr char puRearL[] = "puRearL";
 inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
+inline constexpr char inputZ[] = "inputZ";   // interface input impedance, Ohm
 }  // namespace ids
 
-extern const std::array<const char*, 30> kAllParamIds;   // every parameter, spec 5.1 - 5.5
-extern const std::array<const char*, 16> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
+extern const std::array<const char*, 32> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 17> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
 inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
@@ -73,6 +75,7 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.volume = getPlain(ids::volume);
     u.volBypass = getPlain(ids::volumeUp) > 0.5f;
     u.toneBypass = getPlain(ids::toneUp) > 0.5f;
+    u.cableBypass = getPlain(ids::cableBypass) > 0.5f;
     u.potOnly = i(ids::pickupMode) == 1;
     u.tone1 = getPlain(ids::tone);
     u.cap1Dev = getPlain(ids::tone1CapDev);
@@ -101,6 +104,7 @@ circuit::SourceParams makeSourceParams(Get&& getPlain) {
     for (std::size_t p = 0; p < r.pickups.size(); ++p)
         r.pickups[p] = { getPlain(kPickupParamIds[p][0]), getPlain(kPickupParamIds[p][1]),
                          getPlain(kPickupParamIds[p][2]), pickupLoss };
+    r.inputOhms = getPlain(ids::inputZ);
     return r;
 }
 

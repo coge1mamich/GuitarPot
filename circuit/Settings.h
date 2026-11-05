@@ -16,6 +16,7 @@ struct UserParams {                     // raw A/B-target parameter values (spec
     // discrete (crossfaded)
     int position = 3, volPot = 0, tonePot = 0, volTaper = 0, toneTaper = 0;
     bool volBypass = false, toneBypass = false;   // pot taken out of the circuit (pulled up)
+    bool cableBypass = false;           // the cable is out of the circuit
     bool potOnly = false;               // "Pot only": the pickups are damped; a pulled-up pot then stays in as a pot at 10
     int layout = 0;                     // circuit::Layout of the guitar
     int toneSwitch = 1;                 // Gretsch tone switch: 0 slight roll-off, 1 off, 2 medium (see kPresetToneKnob)
@@ -24,6 +25,7 @@ struct UserParams {                     // raw A/B-target parameter values (spec
 
 struct SourceParams {                   // the guitar's pickups, treated as discrete
     std::array<PickupParams, 3> pickups = kDefaultPickups;
+    double inputOhms = kInputZOhms;     // what the cable plugs into (the interface input)
     bool operator==(const SourceParams&) const = default;
 };
 

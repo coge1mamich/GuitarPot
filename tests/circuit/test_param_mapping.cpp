@@ -16,8 +16,11 @@ TEST_CASE("makeVirtual maps choices") {
     REQUIRE(s.cableMeters == 5);
 }
 
-TEST_CASE("the interface input is a fixed 1 Mohm") {
+TEST_CASE("the interface input defaults to 1 Mohm and follows SourceParams") {
     REQUIRE(makeVirtual({}, {}).rIn == Approx(1e6));
+    SourceParams r;
+    r.inputOhms = 100e3;
+    REQUIRE(makeVirtual({}, r).rIn == Approx(100e3));
 }
 
 TEST_CASE("virtual pickups come from SourceParams") {
@@ -25,4 +28,12 @@ TEST_CASE("virtual pickups come from SourceParams") {
     r.pickups[2].R = 9000;
     auto s = makeVirtual({}, r);
     REQUIRE(s.pickups[2].R == 9000);
+}
+
+TEST_CASE("cable bypass takes the cable out whatever its length") {
+    UserParams u;
+    u.cableLen = 5.0f;
+    REQUIRE(makeVirtual(u, {}).cableMeters == 5.0);
+    u.cableBypass = true;
+    REQUIRE(makeVirtual(u, {}).cableMeters == 0.0);
 }

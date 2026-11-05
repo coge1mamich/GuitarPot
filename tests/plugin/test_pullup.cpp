@@ -221,7 +221,7 @@ TEST_CASE("a locked pickup selector ignores clicks but a double-click still reac
     CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }
 
-TEST_CASE("pot only with both pots pulled up is flat in the lows and the same wherever the knobs are") {
+TEST_CASE("everything bypassed is exactly flat, wherever the knobs are") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
@@ -234,9 +234,7 @@ TEST_CASE("pot only with both pots pulled up is flat in the lows and the same wh
         potlab::resetPickupParams(p.apvts, guitar);
         for (int position = 1; position <= 5; ++position) {
             potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
-            const auto r = responseOf(p);
-            for (int i = 0; i < potlab::gui::kGraphPoints; ++i)
-                if (potlab::gui::graphFrequency(i) <= 200.0) CHECK(std::abs(r[static_cast<std::size_t>(i)]) < 0.6f);   // the pot at 10 still loads a little
+            for (const float db : responseOf(p)) CHECK(std::abs(db) < 0.02f);
         }
     }
     // With the natural pickup the pots really leave the circuit, so the response is not exactly flat.

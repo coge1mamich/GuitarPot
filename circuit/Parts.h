@@ -82,6 +82,8 @@ constexpr std::array<double, 3> kPotValues { 250e3, 500e3, 1e6 };
 constexpr std::array<double, 7> kCapValues { 0.1e-6, 0.068e-6, 0.047e-6, 0.033e-6, 0.022e-6, 0.015e-6, 0.01e-6 };
 // What the virtual guitar plugs into: a typical 1 Mohm instrument input.
 constexpr double kInputZOhms = 1e6;
+// Pot only: an input that loads nothing.
+constexpr double kIdealInputOhms = 1e9;
 constexpr double kCablePfPerMetre = 100e-12;
 
 double taper(double knob0to10, bool audioTaper);

@@ -7,7 +7,7 @@
 
 namespace potlab {
 
-const std::array<const char*, 30> kAllParamIds {
+const std::array<const char*, 32> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
@@ -17,13 +17,15 @@ const std::array<const char*, 30> kAllParamIds {
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
+    ids::inputZ, ids::cableBypass,
 };
 
-const std::array<const char*, 16> kAbParamIds {
+const std::array<const char*, 17> kAbParamIds {
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
     ids::tone1CapValue, ids::tone1CapType,
     ids::tone1CapDev, ids::tbType, ids::tbCap, ids::tbRes, ids::cableLen,
+    ids::cableBypass,
 };
 
 namespace {
@@ -142,7 +144,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     layout.add(knob(ids::volume, "Volume"), knob(ids::tone, "Master Tone"),
                std::make_unique<juce::AudioParameterInt>(pid(ids::position), "Recorded Pickup", 1, 5, 3),
                std::make_unique<SwitchParameter>(pid(ids::volumeUp), "Volume Pull-Up", false),
-               std::make_unique<SwitchParameter>(pid(ids::toneUp), "Master Tone Pull-Up", false));
+               std::make_unique<SwitchParameter>(pid(ids::toneUp), "Master Tone Pull-Up", false),
+               std::make_unique<SwitchParameter>(pid(ids::cableBypass), "Cable Bypass", false));
 
     // 5.3 Wiring / Parts
     auto cap1Type = choice(ids::tone1CapType, "Tone Cap Type", kCapTypeChoices, 0);
@@ -160,7 +163,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                                                            juce::NormalisableRange<float>(100e3f, 330e3f), 150e3f,
                                                            withUnit("Ohm")),
                std::make_unique<juce::AudioParameterFloat>(pid(ids::cableLen), "Cable",
-                                                           juce::NormalisableRange<float>(0.5f, 10.0f), 3.0f,
+                                                           juce::NormalisableRange<float>(0.5f, 10.0f, 0.1f), 3.0f,
                                                            juce::AudioParameterFloatAttributes().withLabel("m")));
 
     // The guitar and its switches (not automatable except the tone switch)
@@ -185,6 +188,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                                                                static_cast<float>(d.Cp),
                                                                withUnit("F").withAutomatable(false)));
     }
+    layout.add(std::make_unique<juce::AudioParameterFloat>(pid(ids::inputZ), "Input Z", logRange(50e3f, 10e6f),
+                                                           static_cast<float>(circuit::kInputZOhms),
+                                                           withUnit("Ohm").withAutomatable(false)));
     return layout;
 }
 

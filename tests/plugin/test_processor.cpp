@@ -193,7 +193,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 30);
+    CHECK(p.getParameters().size() == 32);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
@@ -207,9 +207,9 @@ TEST_CASE("one master tone") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 30);
-    CHECK(potlab::kAllParamIds.size() == 30);
-    CHECK(potlab::kAbParamIds.size() == 16);
+    CHECK(p.getParameters().size() == 32);
+    CHECK(potlab::kAllParamIds.size() == 32);
+    CHECK(potlab::kAbParamIds.size() == 17);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.
     for (const char* retired : { "tone2", "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev", "recVolPot", "recTonePot", "recToneCap", "recCableLen", "recInputZ", "recInputZCustom" })

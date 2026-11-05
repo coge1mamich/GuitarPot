@@ -1,6 +1,6 @@
 #pragma once
 
-// Right-hand lower panel: four tabs (Main / Wiring / Parts / Adv) of "label ... value" rows bound
+// Right-hand lower panel: three tabs (Main / Parts / Adv) of "label ... value" rows bound
 // to the APVTS (spec 5.3 - 5.5, 6.2). Each tab scrolls vertically inside its viewport.
 
 #include <array>
@@ -29,8 +29,8 @@ public:
 
     static constexpr int kTabHeight = 25;
     static constexpr int kRowHeight = 22;
-    static constexpr int kNumTabs = 4;
-    static constexpr int kMainTab = 0, kWiringTab = 1, kPartsTab = 2, kAdvTab = 3;
+    static constexpr int kNumTabs = 3;
+    static constexpr int kMainTab = 0, kPartsTab = 1, kAdvTab = 2;
 
 private:
     class Row;
