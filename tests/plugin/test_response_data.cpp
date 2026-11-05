@@ -50,9 +50,9 @@ TEST_CASE("master tone 0 cuts highs at position 4") {
     CHECK(r[static_cast<std::size_t>(i5k)] <= r[static_cast<std::size_t>(i100)] - 6.0f);
 }
 
-TEST_CASE("clamped to -18 dB") {
+TEST_CASE("clamped to the graph limit") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::volume, 0.0f);
-    for (float v : responseOf(p)) CHECK(v == Approx(-18.0f));
+    for (float v : responseOf(p)) CHECK(v == Approx(static_cast<float>(-potlab::gui::kGraphDbLimit)));
 }

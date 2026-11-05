@@ -35,9 +35,13 @@ private:
     void parameterChanged(const juce::String&, float) override;   // may run on the audio thread
     void recompute();
     juce::Rectangle<float> plotArea() const;
+    void cycleRange();
+    void applyRange();
 
     PotLabProcessor& processor_;
     juce::TextButton aButton_ { "A" }, bButton_ { "B" }, copyButton_ { juce::CharPointer_UTF8("A\xe2\x86\x92" "B") };
+    juce::TextButton rangeButton_;   // vertical scale: click to cycle +/-6 ... +/-48 dB
+    int rangeIndex_ = 2;             // into kDbRanges; kept in the plugin state
     std::array<float, kGraphPoints> active_ {}, inactive_ {};
     std::atomic<bool> dirty_ { true };
     int shownSlot_ = -1;

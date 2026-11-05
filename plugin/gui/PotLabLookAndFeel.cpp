@@ -285,4 +285,15 @@ void PotLabLookAndFeel::drawKnobCaption(juce::Graphics& g, const PotKnob& knob, 
                juce::Justification::centred, false);
 }
 
+// Check box + label at the same 11 px as the settings rows (the stock one scales the font with the button height).
+void PotLabLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& b, bool, bool) {
+    constexpr float kBox = 14.0f;
+    const auto box = juce::Rectangle<float>(0.0f, (static_cast<float>(b.getHeight()) - kBox) * 0.5f, kBox, kBox).translated(2.0f, 0.0f);
+    drawTickBox(g, b, box.getX(), box.getY(), box.getWidth(), box.getHeight(), b.getToggleState(), b.isEnabled(), false, false);
+    g.setColour(b.findColour(juce::ToggleButton::textColourId));
+    g.setFont(sansFont(11.0f));
+    g.drawFittedText(b.getButtonText(), b.getLocalBounds().withTrimmedLeft(static_cast<int>(box.getRight()) + 6),
+                     juce::Justification::centredLeft, 1);
+}
+
 }  // namespace potlab::gui

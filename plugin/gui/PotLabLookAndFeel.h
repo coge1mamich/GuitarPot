@@ -34,6 +34,7 @@ public:
                           float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
     void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool isOver, bool isDown) override;
     void drawButtonText(juce::Graphics&, juce::TextButton&, bool isOver, bool isDown) override;
+    void drawToggleButton(juce::Graphics&, juce::ToggleButton&, bool isOver, bool isDown) override;
     void drawScrollbar(juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height, bool isVertical,
                        int thumbStart, int thumbSize, bool isMouseOver, bool isMouseDown) override;
     int getDefaultScrollbarWidth() override { return 6; }

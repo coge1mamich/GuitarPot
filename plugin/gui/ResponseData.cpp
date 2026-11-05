@@ -17,8 +17,8 @@ std::array<float, kGraphPoints> computeResponseDb(const circuit::UserParams& use
     std::array<float, kGraphPoints> out {};
     for (int i = 0; i < kGraphPoints; ++i) {
         const double mag = std::abs(circuit::evalRatio(ratio, graphFrequency(i)));
-        const double db = mag > 0.0 ? 20.0 * std::log10(mag) : -18.0;
-        out[static_cast<std::size_t>(i)] = static_cast<float>(std::clamp(db, -18.0, 18.0));
+        const double db = mag > 0.0 ? 20.0 * std::log10(mag) : -kGraphDbLimit;
+        out[static_cast<std::size_t>(i)] = static_cast<float>(std::clamp(db, -kGraphDbLimit, kGraphDbLimit));
     }
     return out;
 }

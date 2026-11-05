@@ -76,6 +76,21 @@ public:
         buttonAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, id, toggle_);
     }
 
+    // Several checkboxes sharing one row, side by side across the full width (no row label).
+    void addToggles(std::initializer_list<std::pair<const char*, const char*>> items) {
+        name_.setVisible(false);
+        for (const auto& [id, text] : items) {
+            auto t = std::make_unique<juce::ToggleButton>(text);
+            t->setColour(juce::ToggleButton::textColourId, theme::text);
+            t->setColour(juce::ToggleButton::tickColourId, theme::accent);
+            t->setColour(juce::ToggleButton::tickDisabledColourId, theme::dim);
+            addAndMakeVisible(*t);
+            toggleAttachments_.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, id, *t));
+            toggles_.push_back(std::move(t));
+        }
+        resized();
+    }
+
     void addButton(const juce::String& text, std::function<void()> onClick) {
         button_.setButtonText(text);
         button_.onClick = std::move(onClick);
@@ -145,6 +160,11 @@ public:
 
     void resized() override {
         auto r = getLocalBounds();
+        if (!toggles_.empty()) {
+            const int w = r.getWidth() / static_cast<int>(toggles_.size());
+            for (auto& t : toggles_) t->setBounds(r.removeFromLeft(w));
+            return;
+        }
         constexpr int kControlW = 118;
         const auto controls = r.removeFromRight(kControlW);
         if (preset_) r.removeFromLeft(9);   // room for the edited dot
@@ -179,6 +199,8 @@ private:
     juce::Slider slider_;
     juce::TextButton button_;
     juce::ToggleButton toggle_;
+    std::vector<std::unique_ptr<juce::ToggleButton>> toggles_;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments_;
     juce::RangedAudioParameter* param_ = nullptr;
     juce::RangedAudioParameter* posParam_ = nullptr;
     std::vector<int> posValues_;
@@ -206,6 +228,7 @@ public:
 
     Row& position(const juce::String& label) { auto& r = add(label); r.addPosition(); return r; }
     Row& toggle(const juce::String& label, const char* id, const juce::String& text) { auto& r = add(label); r.addToggle(id, text); return r; }
+    Row& toggles(std::initializer_list<std::pair<const char*, const char*>> items) { auto& r = add(""); r.addToggles(items); return r; }
 
     void refresh() { for (auto& r : rows_) r->refresh(); }
     void setRowEnabled(std::size_t index, bool e) { rows_[index]->setRowEnabled(e); }
@@ -232,12 +255,10 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     auto knobValue = [](float v) { return juce::String(v, 1); };
     auto& main = *pages_[kMainTab];
     main.position("Recorded pickup");
-    main.choice("Pickup resonance", pickupMode);
-    main.setRowHeight(18);   // six rows fit the panel without scrolling
     main.slider("Volume", volume, knobValue);
-    main.toggle("   Pull-up", volumeUp, "Up (bypass)");
     main.slider("Master tone", tone, knobValue);
-    main.toggle("   Pull-up", toneUp, "Up (bypass)");
+    // Pickup bypass = "Pot only" (pickup resonance damped away); vol / tone bypass = the pulled-up pots.
+    main.toggles({ { pickupMode, "Pickup bypass" }, { volumeUp, "Vol bypass" }, { toneUp, "Tone bypass" } });
 
     auto& wiring = *pages_[kWiringTab];
     wiring.choice("Treble bleed", tbType);

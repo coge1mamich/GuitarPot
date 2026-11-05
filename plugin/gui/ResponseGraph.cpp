@@ -14,7 +14,9 @@ namespace potlab::gui {
 
 namespace {
 constexpr float kPlotLeft = 30.0f, kPlotRight = 8.0f, kPlotTop = 26.0f, kPlotBottom = 18.0f;
-constexpr float kDbMax = 18.0f;
+constexpr float kDbRanges[] { 6.0f, 12.0f, 18.0f, 24.0f, 36.0f, 48.0f };
+constexpr int kNumRanges = static_cast<int>(std::size(kDbRanges));
+constexpr const char* kRangeProperty = "graphDbRange";   // index into kDbRanges, stored in the APVTS state
 
 bool isAbParam(const char* id) {
     return std::any_of(kAbParamIds.begin(), kAbParamIds.end(),
@@ -27,7 +29,11 @@ juce::Font monoFont(float h) { return juce::Font(juce::FontOptions(juce::Font::g
 ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCount_(p.stateRestoredCount()) {
     for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
 
-    for (auto* b : { &aButton_, &bButton_, &copyButton_ }) {
+    rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 2)));
+    rangeButton_.setTooltip("Vertical scale (click to change)");
+    rangeButton_.onClick = [this] { cycleRange(); };
+    applyRange();
+    for (auto* b : { &aButton_, &bButton_, &copyButton_, &rangeButton_ }) {
         b->setConnectedEdges(0);
         addAndMakeVisible(*b);
     }
@@ -40,6 +46,17 @@ ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCou
 ResponseGraph::~ResponseGraph() {
     stopTimer();
     for (auto* id : kAllParamIds) processor_.apvts.removeParameterListener(id, this);
+}
+
+void ResponseGraph::applyRange() {
+    rangeButton_.setButtonText(juce::String(juce::CharPointer_UTF8("\xc2\xb1")) + juce::String(juce::roundToInt(kDbRanges[rangeIndex_])) + "dB");
+}
+
+void ResponseGraph::cycleRange() {
+    rangeIndex_ = (rangeIndex_ + 1) % kNumRanges;
+    processor_.apvts.state.setProperty(kRangeProperty, rangeIndex_, nullptr);
+    applyRange();
+    repaint();
 }
 
 void ResponseGraph::parameterChanged(const juce::String&, float) { dirty_.store(true, std::memory_order_relaxed); }
@@ -82,6 +99,7 @@ void ResponseGraph::recompute() {
     style(aButton_, aActive);
     style(bButton_, !aActive);
     style(copyButton_, false);
+    style(rangeButton_, false);
 }
 
 juce::Rectangle<float> ResponseGraph::plotArea() const {
@@ -90,10 +108,12 @@ juce::Rectangle<float> ResponseGraph::plotArea() const {
 }
 
 void ResponseGraph::resized() {
-    // Mockup: buttons 10 px from the left, 6 px from the top, 4 px apart.
-    aButton_.setBounds(10, 6, 20, 17);
-    bButton_.setBounds(34, 6, 20, 17);
-    copyButton_.setBounds(58, 6, 34, 17);
+    // Buttons start at the plot's left edge (clear of the dB labels), 6 px from the top, 4 px apart.
+    constexpr int x0 = 36;
+    aButton_.setBounds(x0, 6, 20, 17);
+    bButton_.setBounds(x0 + 24, 6, 20, 17);
+    copyButton_.setBounds(x0 + 48, 6, 34, 17);
+    rangeButton_.setBounds(x0 + 90, 6, 46, 17);
 }
 
 void ResponseGraph::paint(juce::Graphics& g) {
@@ -102,14 +122,19 @@ void ResponseGraph::paint(juce::Graphics& g) {
     g.fillRoundedRectangle(bounds, 8.0f);
 
     const auto plot = plotArea();
-    auto yOf = [&](float db) { return plot.getBottom() - (db + kDbMax) / (2.0f * kDbMax) * plot.getHeight(); };
+    const float dbMax = kDbRanges[rangeIndex_];
+    const float step = dbMax <= 12.0f ? 3.0f : dbMax <= 24.0f ? 6.0f : 12.0f;   // grid spacing
+    auto yOf = [&](float db) { return plot.getBottom() - (db + dbMax) / (2.0f * dbMax) * plot.getHeight(); };
     auto xOfHz = [&](double hz) {
         return plot.getX() + static_cast<float>(std::log(hz / 20.0) / std::log(1000.0)) * plot.getWidth();
     };
 
-    // Grid: 100 Hz / 1 kHz / 10 kHz verticals; 0 / -6 / -12 dB horizontals.
+    // Grid: 100 Hz / 1 kHz / 10 kHz verticals; a horizontal every 6 dB (0 dB brighter, the others fainter).
+    g.setColour(theme::panelLine.withMultipliedAlpha(0.5f));
+    for (float db = step; db <= dbMax + 0.01f; db += step)
+        for (float d : { db, -db }) g.drawHorizontalLine(juce::roundToInt(yOf(d)), plot.getX(), plot.getRight());
     g.setColour(theme::panelLine);
-    for (float db : { 0.0f, -6.0f, -12.0f }) g.drawHorizontalLine(juce::roundToInt(yOf(db)), plot.getX(), plot.getRight());
+    g.drawHorizontalLine(juce::roundToInt(yOf(0.0f)), plot.getX(), plot.getRight());
     for (double hz : { 100.0, 1000.0, 10000.0 }) g.drawVerticalLine(juce::roundToInt(xOfHz(hz)), plot.getY(), plot.getBottom());
     g.setColour(theme::panelLine.withMultipliedAlpha(0.5f));   // the 2x and 4x steps, fainter
     for (double hz : { 50.0, 200.0, 500.0, 2000.0, 5000.0 })
@@ -118,7 +143,10 @@ void ResponseGraph::paint(juce::Graphics& g) {
     g.setColour(theme::dim);
     g.setFont(monoFont(9.0f));
     g.drawText("0dB", 2, juce::roundToInt(yOf(0.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
-    g.drawText("-12", 2, juce::roundToInt(yOf(-12.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
+    for (float db = step; db <= dbMax + 0.01f; db += step)
+        for (float d : { db, -db })
+            g.drawText((d > 0 ? "+" : "") + juce::String(juce::roundToInt(d)), 2, juce::roundToInt(yOf(d)) - 5, 28, 10,
+                       juce::Justification::centredLeft, false);
     for (auto [hz, label] : { std::pair { 20.0, "20" }, std::pair { 50.0, "50" }, std::pair { 100.0, "100" }, std::pair { 200.0, "200" }, std::pair { 500.0, "500" },
                               std::pair { 1000.0, "1k" }, std::pair { 2000.0, "2k" }, std::pair { 5000.0, "5k" },
                               std::pair { 10000.0, "10k" }, std::pair { 20000.0, "20k" } }) {
