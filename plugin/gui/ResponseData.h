@@ -13,7 +13,7 @@ inline constexpr double kGraphDbLimit = 60.0;
 constexpr int kGraphPoints = 256;
 
 // 20 log10 |H_virt / H_rec| at kGraphPoints log-spaced frequencies, 20 Hz - 20 kHz inclusive, clamped to +-18 dB.
-std::array<float, kGraphPoints> computeResponseDb(const circuit::UserParams&, const circuit::RecordingParams&);
+std::array<float, kGraphPoints> computeResponseDb(const circuit::UserParams&, const circuit::SourceParams&);
 
 // Frequency of graph point i (log-spaced, 20 Hz - 20 kHz).
 double graphFrequency(int i);

@@ -22,12 +22,9 @@ struct UserParams {                     // raw A/B-target parameter values (spec
     int cap1Value = 2, cap1Type = 0, tbType = 0;
 };
 
-struct RecordingParams {                // spec 5.4 + 5.5, all treated as discrete
-    int recVolPot = 0, recTonePot = 0, recToneCap = 2;
-    float recCableLen = 3.0f;
-    int recInputZ = 1; float recInputZCustom = 1e6f;
+struct SourceParams {                   // the guitar's pickups, treated as discrete
     std::array<PickupParams, 3> pickups = kDefaultPickups;
-    bool operator==(const RecordingParams&) const = default;
+    bool operator==(const SourceParams&) const = default;
 };
 
 }  // namespace potlab::circuit

@@ -23,7 +23,6 @@ target_sources(GuitarPot PRIVATE
     ABState.cpp
     Parameters.cpp
     Presets.cpp
-    RecPresets.cpp
     PluginProcessor.cpp
     PluginEditor.cpp
     gui/PotLabLookAndFeel.cpp

@@ -42,9 +42,7 @@ TEST_CASE("all spec parameter IDs exist with defaults") {
     CHECK(plainValue(p, ids::volume) == Approx(10.0f));
     CHECK(plainValue(p, ids::position) == Approx(3.0f));
     CHECK(plainValue(p, ids::tone1CapValue) == Approx(2.0f));
-    CHECK(plainValue(p, ids::recInputZ) == Approx(1.0f));
     CHECK(plainValue(p, ids::tbCap) == Approx(1e-9f));
-    CHECK(plainValue(p, ids::recInputZCustom) == Approx(1e6f));
     CHECK(plainValue(p, ids::puRearL) == Approx(7.0f));
     CHECK(plainValue(p, ids::puRearR) == Approx(8200.0f));
     CHECK(plainValue(p, ids::puFrontCp) == Approx(120e-12f));
@@ -60,21 +58,18 @@ TEST_CASE("parameter values map onto the circuit params") {
     CHECK(def.position == 3);
     CHECK(def.cap1Value == 2);
     CHECK(def.tbCap == Approx(1e-9f));
-    const auto defRec = potlab::makeRecordingParams(get);
-    CHECK(defRec.recInputZ == 1);
+    const auto defRec = potlab::makeSourceParams(get);
     CHECK(defRec.pickups[2].L == Approx(7.0));
 
     setPlain(p, ids::position, 5.0f);
     setPlain(p, ids::tone1CapType, 3.0f);
     setPlain(p, ids::tbType, 2.0f);
-    setPlain(p, ids::recTonePot, 2.0f);
     setPlain(p, ids::puMiddleR, 9000.0f);
     const auto u = potlab::makeUserParams(get);
     CHECK(u.position == 5);
     CHECK(u.cap1Type == 3);
     CHECK(u.tbType == 2);
-    const auto r = potlab::makeRecordingParams(get);
-    CHECK(r.recTonePot == 2);
+    const auto r = potlab::makeSourceParams(get);
     CHECK(r.pickups[1].R == Approx(9000.0).epsilon(1e-4));
 }
 
@@ -104,12 +99,12 @@ TEST_CASE("bus layouts") {
                                                    juce::AudioChannelSet::create5point1())));
 }
 
-TEST_CASE("default plugin is an identity") {
+TEST_CASE("default plugin passes the signal with only the load of ten and ten") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
     p.prepareToPlay(48000.0, 512);
     juce::MidiBuffer midi;
-    float worst = 0.0f;
+    double inEnergy = 0.0, outEnergy = 0.0;
     for (int b = 0; b < 10; ++b) {
         juce::AudioBuffer<float> buf(2, 512);
         std::vector<std::vector<float>> in;
@@ -119,12 +114,17 @@ TEST_CASE("default plugin is an identity") {
         }
         p.processBlock(buf, midi);
         for (int c = 0; c < 2; ++c)
-            for (int i = 0; i < 512; ++i)
-                worst = std::fmax(worst, std::fabs(buf.getSample(c, i) - in[static_cast<std::size_t>(c)][static_cast<std::size_t>(i)]));
+            for (int i = 0; i < 512; ++i) {
+                const double x = in[static_cast<std::size_t>(c)][static_cast<std::size_t>(i)], y = buf.getSample(c, i);
+                inEnergy += x * x;
+                outEnergy += y * y;
+            }
     }
-    CHECK(worst < 1e-5f);
+    const double lossDb = 10.0 * std::log10(outEnergy / inEnergy);
+    CHECK(lossDb < -0.01);   // not an identity any more
+    CHECK(lossDb > -8.0);    // white noise loses its top: a slight loss, not a mute
     CHECK(p.inMeter.getRmsDbfs() > -20.0f);
-    CHECK(p.outMeter.getRmsDbfs() > -20.0f);
+    CHECK(p.outMeter.getRmsDbfs() > -26.0f);
 }
 
 TEST_CASE("state round-trip") {
@@ -144,11 +144,9 @@ TEST_CASE("state round-trip") {
     CHECK(plainValue(q, ids::puRearL) == Approx(3.1f));
 }
 
-TEST_CASE("recording params are not automatable") {
+TEST_CASE("pickup params are not automatable") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK_FALSE(p.apvts.getParameter(ids::recVolPot)->isAutomatable());
-    CHECK_FALSE(p.apvts.getParameter(ids::recInputZCustom)->isAutomatable());
     CHECK_FALSE(p.apvts.getParameter(ids::puFrontL)->isAutomatable());
     CHECK(p.apvts.getParameter(ids::volume)->isAutomatable());
     CHECK(p.apvts.getParameter(ids::tbType)->isAutomatable());
@@ -195,7 +193,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 36);
+    CHECK(p.getParameters().size() == 30);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
@@ -209,12 +207,12 @@ TEST_CASE("one master tone") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 36);
-    CHECK(potlab::kAllParamIds.size() == 36);
+    CHECK(p.getParameters().size() == 30);
+    CHECK(potlab::kAllParamIds.size() == 30);
     CHECK(potlab::kAbParamIds.size() == 16);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.
-    for (const char* retired : { "tone2", "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev" })
+    for (const char* retired : { "tone2", "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev", "recVolPot", "recTonePot", "recToneCap", "recCableLen", "recInputZ", "recInputZCustom" })
         CHECK(p.apvts.getParameter(retired) == nullptr);
 
     setPlain(p, ids::tone, 3.0f);
@@ -233,7 +231,7 @@ TEST_CASE("a state saved with the retired parameters still loads") {
     auto xml = juce::AudioProcessor::getXmlFromBinary(block.getData(), static_cast<int>(block.getSize()));
     REQUIRE(xml != nullptr);
     auto state = juce::ValueTree::fromXml(*xml);
-    for (const char* id : { "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev" }) {
+    for (const char* id : { "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev", "recVolPot", "recTonePot", "recToneCap", "recCableLen", "recInputZ", "recInputZCustom" }) {
         juce::ValueTree param("PARAM");
         param.setProperty("id", id, nullptr);
         param.setProperty("value", 1.0f, nullptr);

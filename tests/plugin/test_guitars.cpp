@@ -17,8 +17,13 @@ namespace c = potlab::circuit;
 namespace {
 float plainValue(potlab::PotLabProcessor& p, const char* id) { return p.apvts.getRawParameterValue(id)->load(); }
 
-double mag(const c::UserParams& u, const c::RecordingParams& r, double hz) {
-    return std::abs(c::evalRatio(c::makeRatio(c::makeVirtual(u, r), c::makeRecording(u, r)), hz));
+// |H_a / H_b|: how two circuits differ (1 when they are the same circuit).
+double relative(const c::CircuitSettings& a, const c::CircuitSettings& b, double hz) {
+    return std::abs(c::evalRatio(c::makeRatio(a), hz) / c::evalRatio(c::makeRatio(b), hz));
+}
+
+double mag(const c::UserParams& u, const c::SourceParams& r, double hz) {
+    return std::abs(c::evalRatio(c::makeRatio(c::makeVirtual(u, r)), hz));
 }
 }  // namespace
 
@@ -74,38 +79,38 @@ TEST_CASE("a two-pickup guitar's BOTH stop is front and rear in parallel") {
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);   // one tone branch, as position 2 of the blade has
     u.position = 2;
     u.tone1 = 10;
-    c::RecordingParams r;
+    c::SourceParams r;
     r.pickups = c::kGuitars[2].pickups;   // Telecaster: front and rear differ
     // The same circuit written for a 5-way blade: position 2 is rear || middle, with the middle set to the front.
     c::UserParams five = u;
     five.layout = static_cast<int>(c::Layout::fiveWay);
-    c::RecordingParams rFive = r;
+    c::SourceParams rFive = r;
     rFive.pickups[1] = r.pickups[0];
     const auto a = c::makeVirtual(u, r), b = c::makeVirtual(five, rFive);
     for (const double hz : { 500.0, 3000.0, 7000.0 })
-        CHECK(std::abs(c::evalRatio(c::makeRatio(a, b), hz)) == Approx(1.0).margin(1e-6));
+        CHECK(relative(a, b, hz) == Approx(1.0).margin(1e-6));
 }
 
 TEST_CASE("the rear and front stops select the rear and front pickups") {
     c::UserParams u;
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);
     u.tone1 = 10;
-    c::RecordingParams r;
+    c::SourceParams r;
     r.pickups = c::kGuitars[2].pickups;
     // Same circuit with the rear pickup swapped for the front one: only the stops that use the rear differ.
-    c::RecordingParams swapped = r;
+    c::SourceParams swapped = r;
     swapped.pickups[2] = r.pickups[0];
     u.position = 1;
-    CHECK(std::abs(c::evalRatio(c::makeRatio(c::makeVirtual(u, r), c::makeVirtual(u, swapped)), 4000.0)) != Approx(1.0).margin(1e-3));
+    CHECK(relative(c::makeVirtual(u, r), c::makeVirtual(u, swapped), 4000.0) != Approx(1.0).margin(1e-3));
     u.position = 5;
-    CHECK(std::abs(c::evalRatio(c::makeRatio(c::makeVirtual(u, r), c::makeVirtual(u, swapped)), 4000.0)) == Approx(1.0).margin(1e-9));
+    CHECK(relative(c::makeVirtual(u, r), c::makeVirtual(u, swapped), 4000.0) == Approx(1.0).margin(1e-9));
 }
 
 TEST_CASE("the tone circuit does not depend on the guitar layout (passive volume/tone box)") {
     c::UserParams u;
     u.position = 2;
     u.tone1 = 0;
-    c::RecordingParams r;
+    c::SourceParams r;
     r.pickups = c::kGuitars[3].pickups;
     u.layout = static_cast<int>(c::Layout::twoPickupTones);
     const double lp = mag(u, r, 3000.0);
@@ -119,7 +124,7 @@ TEST_CASE("the Gretsch tone switch adds a slight or a medium roll-off beside the
     c::UserParams u;
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);
     u.position = 2;
-    c::RecordingParams r;
+    c::SourceParams r;
     r.pickups = c::kGuitars[c::kGretschGuitar].pickups;
     u.tone1 = 10;
     u.toneSwitch = 1;

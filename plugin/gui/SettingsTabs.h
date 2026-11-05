@@ -1,6 +1,6 @@
 #pragma once
 
-// Right-hand lower panel: five tabs (Main / Wiring / Parts / Rec / Adv) of "label ... value" rows bound
+// Right-hand lower panel: four tabs (Main / Wiring / Parts / Adv) of "label ... value" rows bound
 // to the APVTS (spec 5.3 - 5.5, 6.2). Each tab scrolls vertically inside its viewport.
 
 #include <array>
@@ -10,7 +10,6 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include "plugin/RecPresets.h"
 
 namespace potlab::gui {
 
@@ -30,8 +29,8 @@ public:
 
     static constexpr int kTabHeight = 25;
     static constexpr int kRowHeight = 22;
-    static constexpr int kNumTabs = 5;
-    static constexpr int kMainTab = 0, kWiringTab = 1, kPartsTab = 2, kRecTab = 3, kAdvTab = 4;
+    static constexpr int kNumTabs = 4;
+    static constexpr int kMainTab = 0, kWiringTab = 1, kPartsTab = 2, kAdvTab = 3;
 
 private:
     class Row;
@@ -42,7 +41,6 @@ private:
     void refreshAll();
 
     juce::AudioProcessorValueTreeState& apvts_;
-    RecPresetStore recPresets_;   // before pages_: the Rec tab's preset row points at it
     std::array<juce::TextButton, kNumTabs> tabButtons_;
     std::array<std::unique_ptr<Page>, kNumTabs> pages_;
     std::array<std::unique_ptr<juce::Viewport>, kNumTabs> viewports_;

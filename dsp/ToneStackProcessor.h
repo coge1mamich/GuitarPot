@@ -26,7 +26,7 @@ public:
     void reset();
     // Once per block, before process. Only sets smoother targets and the pending
     // discrete values; the first call after prepare/reset snaps the smoothers.
-    void setParams(const circuit::UserParams&, const circuit::RecordingParams&);
+    void setParams(const circuit::UserParams&, const circuit::SourceParams&);
     // The next setParams snaps the smoothers and its values are applied via a crossfade (A/B switch).
     void requestCrossfade();
     // In place; channels beyond kMaxChannels are left untouched.
@@ -40,18 +40,18 @@ private:
         circuit::CascadeCoeffs coeffs {};
         circuit::RootCache cache {};
         circuit::UserParams params {};       // params the coefficients were computed from
-        circuit::RecordingParams rec {};
+        circuit::SourceParams rec {};
     };
 
     enum class InPlace { Applied, Failed, NeedsFade };
 
     circuit::UserParams smoothedParams() const;
     void update();                       // at every global sample index divisible by kUpdateInterval
-    bool install(Slot&, const circuit::UserParams&, const circuit::RecordingParams&);   // cold, fresh state
-    InPlace updateInPlace(Slot&, const circuit::UserParams&, const circuit::RecordingParams&);
-    bool startFade(const circuit::UserParams&, const circuit::RecordingParams&);
+    bool install(Slot&, const circuit::UserParams&, const circuit::SourceParams&);   // cold, fresh state
+    InPlace updateInPlace(Slot&, const circuit::UserParams&, const circuit::SourceParams&);
+    bool startFade(const circuit::UserParams&, const circuit::SourceParams&);
     void processChunk(float* const* channels, int numChannels, int start, int n);
-    void noteFailure(const circuit::UserParams&, const circuit::RecordingParams&);
+    void noteFailure(const circuit::UserParams&, const circuit::SourceParams&);
 
     double fs_ = 48000.0;
     int fadeLen_ = 960;
@@ -62,7 +62,7 @@ private:
     int fadePos_ = 0;
 
     circuit::UserParams pending_ {};
-    circuit::RecordingParams pendingRec_ {};
+    circuit::SourceParams pendingRec_ {};
     bool haveParams_ = false, installed_ = false, snapNext_ = true;
     bool crossfadeOnNextParams_ = false, forceFade_ = false;
     std::uint64_t sampleIndex_ = 0;
@@ -70,7 +70,7 @@ private:
     // Last params whose discretize failed; not retried until the params change.
     bool failed_ = false;
     circuit::UserParams failedParams_ {};
-    circuit::RecordingParams failedRec_ {};
+    circuit::SourceParams failedRec_ {};
 
     std::array<std::array<float, kUpdateInterval>, kMaxChannels> scratch_ {};
 };

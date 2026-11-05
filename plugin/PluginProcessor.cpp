@@ -70,7 +70,7 @@ void PotLabProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     inGainStage_.setGainDb(inGain_->load(std::memory_order_relaxed));
     outGainStage_.setGainDb(outGain_->load(std::memory_order_relaxed));
     if (crossfadeRequested_.exchange(false)) toneStack_.requestCrossfade();
-    toneStack_.setParams(makeUserParams(get), makeRecordingParams(get));
+    toneStack_.setParams(makeUserParams(get), makeSourceParams(get));
 
     inGainStage_.process(ch, numCh, n);
     inMeter.process(ch, numCh, n);

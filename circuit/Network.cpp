@@ -79,10 +79,11 @@ NetworkPieces buildNetwork(const CircuitSettings& s) {
     return out;
 }
 
-AnalogRatio makeRatio(const CircuitSettings& virt, const CircuitSettings& rec) {
-    const NetworkPieces v = buildNetwork(virt);
-    const NetworkPieces r = buildNetwork(rec);
-    return { { v.g, v.t, r.g, r.t }, { +1, +1, -1, -1 } };
+AnalogRatio makeRatio(const CircuitSettings& s) {
+    const NetworkPieces v = buildNetwork(s);
+    const Rational ds { sourceImpedance(s).den, Poly::constant(1.0) };
+    const Rational one { Poly::constant(1.0), Poly::constant(1.0) };
+    return { { v.g, v.t, ds, one }, { +1, +1, +1, +1 } };
 }
 
 std::complex<double> evalRatio(const AnalogRatio& ratio, double hz) {

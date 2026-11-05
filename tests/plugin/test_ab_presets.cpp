@@ -54,15 +54,15 @@ TEST_CASE("copy active to other") {
     CHECK(plainValue(p, ids::tbType) == Approx(3.0f));
 }
 
-TEST_CASE("I/O and recording params are untouched by A/B") {
+TEST_CASE("I/O params are untouched by A/B") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
     setPlain(p, ids::inGain, 6.0f);
-    setPlain(p, ids::recCableLen, 8.0f);
+    setPlain(p, ids::outGain, -4.0f);
     p.ab.switchTo(ABState::Slot::B);
     p.ab.switchTo(ABState::Slot::A);
     CHECK(plainValue(p, ids::inGain) == Approx(6.0f));
-    CHECK(plainValue(p, ids::recCableLen) == Approx(8.0f));
+    CHECK(plainValue(p, ids::outGain) == Approx(-4.0f));
 }
 
 TEST_CASE("switch requests crossfade before writing values") {

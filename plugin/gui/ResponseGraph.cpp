@@ -81,7 +81,7 @@ bool ResponseGraph::refreshIfDirty() {
 void ResponseGraph::recompute() {
     auto& apvts = processor_.apvts;
     auto live = [&](const char* id) { return apvts.getRawParameterValue(id)->load(); };
-    const auto rec = makeRecordingParams(live);
+    const auto rec = makeSourceParams(live);
     active_ = computeResponseDb(makeUserParams(live), rec);
 
     const auto activeSlot = processor_.ab.active();

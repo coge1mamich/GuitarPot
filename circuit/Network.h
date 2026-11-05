@@ -1,7 +1,7 @@
 #pragma once
 
-// Guitar circuit as rational functions (spec 3.1, 3.2) and the analog
-// ratio H_virt / H_rec (spec 2.1). Standard library only.
+// Guitar circuit as rational functions (spec 3.1, 3.2) and its analog transfer function
+// H = g * t * D_s: the whole volume / tone circuit, pickup resonance included. Standard library only.
 
 #include <array>
 #include <complex>
@@ -23,13 +23,13 @@ struct NetworkPieces {
 
 NetworkPieces buildNetwork(const CircuitSettings&);
 
-// H_virt / H_rec = (g_v * t_v) / (g_r * t_r); D_s cancels.
+// H = g * t * D_s, as four factors (the last is the constant 1).
 struct AnalogRatio {
-    std::array<Rational, 4> pieces;   // g_v, t_v, g_r, t_r
-    std::array<int, 4> sign;          // +1, +1, -1, -1
+    std::array<Rational, 4> pieces;   // g, t, D_s, 1
+    std::array<int, 4> sign;          // all +1
 };
 
-AnalogRatio makeRatio(const CircuitSettings& virt, const CircuitSettings& rec);
+AnalogRatio makeRatio(const CircuitSettings&);
 std::complex<double> evalRatio(const AnalogRatio&, double hz);
 
 }  // namespace potlab::circuit

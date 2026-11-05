@@ -13,10 +13,11 @@
 #include <vector>
 
 #include "SignalHelpers.h"
+#include "circuit/ParamMapping.h"
 #include "dsp/ToneStackProcessor.h"
 
 using namespace potlab;
-using circuit::RecordingParams;
+using circuit::SourceParams;
 using circuit::UserParams;
 using dsp::ToneStackProcessor;
 using test::maxAbsDelta;
@@ -116,14 +117,17 @@ UserParams knobs(int position) {
 
 }  // namespace
 
-TEST_CASE("default parameters are an exact identity") {
+TEST_CASE("default parameters give the analog gain of ten and ten") {
     ToneStackProcessor p;
-    p.prepare(kFs, 512, 2);
-    const auto x0 = test::noise(kMinus18dBFS, 48000, 1), x1 = test::noise(kMinus18dBFS, 48000, 2);
-    Channels ch { x0, x1 };
+    p.prepare(kFs, 512, 1);
+    Channels ch { test::sine(1000.0, 0.125f, kFs, 48000) };
+    const auto x = ch[0];
     render(p, ch, 512, [](ToneStackProcessor& q, int) { q.setParams({}, {}); });
-    REQUIRE(maxError(ch[0], x0) < 1e-5f);
-    REQUIRE(maxError(ch[1], x1) < 1e-5f);
+    const double want = std::abs(circuit::evalRatio(circuit::makeRatio(circuit::makeVirtual({}, {})), 1000.0));
+    float peak = 0.0f;
+    for (std::size_t i = 24000; i < ch[0].size(); ++i) peak = std::fmax(peak, std::fabs(ch[0][i]));
+    REQUIRE(peak == Catch::Approx(0.125 * want).epsilon(0.01));
+    REQUIRE(want < 1.0);   // ten and ten is not an identity
 }
 
 TEST_CASE("volume sweep has no zipper noise") {
@@ -215,15 +219,14 @@ TEST_CASE("smoother ramps linearly and reaches the target exactly") {
     REQUIRE(a.advance(1000) == 9.7f);
 }
 
-// recInputZCustom = 0 makes discretize fail: the processor keeps its current
+// a NaN pickup value makes discretize fail: the processor keeps its current
 // coefficients (output identical to never having seen the bad params), and a
 // later valid change is applied again.
 TEST_CASE("failed discretize keeps the current filter") {
     const UserParams u = knobs(3);
-    RecordingParams bad, other;
-    bad.recInputZ = 3;
-    bad.recInputZCustom = 0.0f;
-    other.recInputZ = 2;
+    SourceParams bad, other;
+    bad.pickups[1].L = std::numeric_limits<double>::quiet_NaN();   // the default position (3) plays the middle pickup
+    other.pickups[1].R = 9000.0;
     constexpr int kBad = 9600, kGood = 14400, kOther = 19200, kLen = 28800;
     const auto x = test::noise(kMinus18dBFS, kLen, 11);
 
@@ -231,10 +234,10 @@ TEST_CASE("failed discretize keeps the current filter") {
     ref.prepare(kFs, 64, 1);
     p.prepare(kFs, 64, 1);
     Channels r { x }, y { x };
-    render(ref, r, 64, [&](ToneStackProcessor& q, int start) { q.setParams(u, start < kOther ? RecordingParams {} : other); });
+    render(ref, r, 64, [&](ToneStackProcessor& q, int start) { q.setParams(u, start < kOther ? SourceParams {} : other); });
     render(p, y, 64, [&](ToneStackProcessor& q, int start) {
         const bool isBad = start >= kBad && start < kGood;
-        q.setParams(u, isBad ? bad : start < kOther ? RecordingParams {} : other);
+        q.setParams(u, isBad ? bad : start < kOther ? SourceParams {} : other);
     });
     REQUIRE(y[0] == r[0]);
     REQUIRE(maxError(y[0], x) > 1e-3f);   // non-trivial filter
@@ -278,7 +281,7 @@ TEST_CASE("random parameters never produce NaN or blow up") {
     std::vector<float> l(512), r(512);
     float* ptrs[2] = { l.data(), r.data() };
     std::normal_distribution<float> nd(0.0f, kMinus18dBFS);
-    RecordingParams rec;
+    SourceParams rec;
     bool ok = true;
     for (int block = 0; block < 2000 && ok; ++block) {
         UserParams u;
@@ -297,12 +300,11 @@ TEST_CASE("random parameters never produce NaN or blow up") {
         u.cap1Type = pick(0, 3);
         u.tbType = pick(0, 3);
         if (block % 100 == 0) {
-            rec.recVolPot = pick(0, 2);
-            rec.recTonePot = pick(0, 2);
-            rec.recToneCap = pick(0, 6);
-            rec.recCableLen = uni(0.5f, 10.0f);
-            rec.recInputZ = pick(0, 3);
-            rec.recInputZCustom = uni(100e3f, 10e6f);
+            for (auto& pk : rec.pickups) {
+                pk.L = uni(1.0f, 10.0f);
+                pk.R = uni(2e3f, 20e3f);
+                pk.Cp = uni(50e-12f, 500e-12f);
+            }
         }
         if (pick(0, 9) == 0) p.requestCrossfade();
         const int n = pick(1, 512);
@@ -404,8 +406,8 @@ TEST_CASE("prepare twice at different rates") {
     const auto x0 = test::noise(kMinus18dBFS, 192000, 5), x1 = test::noise(kMinus18dBFS, 192000, 6);
     Channels b { x0, x1 };
     render(p, b, 256, [](ToneStackProcessor& q, int) { q.setParams({}, {}); });
-    REQUIRE(maxError(b[0], x0) < 1e-5f);
-    REQUIRE(maxError(b[1], x1) < 1e-5f);
+    REQUIRE(allFinite(b, 100.0f));
+    (void)x0; (void)x1;
 
     Channels c { test::noise(kMinus18dBFS, 19200, 8), test::noise(kMinus18dBFS, 19200, 9) };
     render(p, c, 256, [&](ToneStackProcessor& q, int) { q.setParams(u, {}); });

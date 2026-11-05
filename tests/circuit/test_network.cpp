@@ -52,27 +52,28 @@ cd directH(const CircuitSettings& st, double hz) {
 
 }  // namespace
 
-TEST_CASE("identity ratio is exactly flat") {
-    auto s = makeRecording({}, {});
-    for (double f : {100.0, 1e3, 1e4})
-        REQUIRE(std::abs(evalRatio(makeRatio(s, s), f) - 1.0) < 1e-9);
-}
-
 TEST_CASE("volume 0 is silent") {
     UserParams u;
     u.volume = 0;
-    auto r = makeRatio(makeVirtual(u, {}), makeRecording(u, {}));
+    auto r = makeRatio(makeVirtual(u, {}));
     REQUIRE(20 * std::log10(std::abs(evalRatio(r, 1e3))) < -80);
 }
 
-TEST_CASE("ratio matches direct complex nodal calculation") {
+TEST_CASE("transfer function matches direct complex nodal calculation") {
     for (int pos = 1; pos <= 5; ++pos) for (int tb = 0; tb < 4; ++tb) {
         UserParams u;
         u.position = pos; u.tbType = tb; u.volume = 6; u.tone1 = 3;
-        auto v = makeVirtual(u, {}), r = makeRecording(u, {});
+        const auto v = makeVirtual(u, {});
         for (double f : {50.0, 500.0, 3000.0, 12000.0})
-            REQUIRE(std::abs(evalRatio(makeRatio(v, r), f) / (directH(v, f) / directH(r, f)) - 1.0) < 1e-6);
+            REQUIRE(std::abs(evalRatio(makeRatio(v), f) / directH(v, f) - 1.0) < 1e-6);
     }
+}
+
+TEST_CASE("ten and ten is not flat: the pots and cable still load the pickup") {
+    const auto v = makeVirtual(UserParams {}, {});
+    const double db = 20 * std::log10(std::abs(evalRatio(makeRatio(v), 1e3)));
+    REQUIRE(db < -0.05);
+    REQUIRE(db > -6.0);
 }
 
 TEST_CASE("g is built in reduced form") {

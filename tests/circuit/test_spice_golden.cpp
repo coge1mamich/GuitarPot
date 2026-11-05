@@ -18,15 +18,46 @@ using namespace potlab::circuit;
 
 namespace {
 
-using Setter = std::function<void(UserParams&, RecordingParams&, const std::string&)>;
+// The recording-side values of the old ratio model. The plugin no longer has them; the golden files were simulated
+// as virtual / recording, so the test rebuilds that recording circuit here.
+struct LegacyRec {
+    int recVolPot = 0, recTonePot = 0, recToneCap = 2;
+    float recCableLen = 3.0f;
+    int recInputZ = 1;
+    float recInputZCustom = 1e6f;
+};
+
+double legacyInputZ(const LegacyRec& r) {
+    static constexpr double kZ[] { 500e3, 1e6, 2.2e6 };
+    return r.recInputZ == 3 ? static_cast<double>(r.recInputZCustom) : kZ[std::clamp(r.recInputZ, 0, 2)];
+}
+
+CircuitSettings legacyRecording(const UserParams& u, const LegacyRec& r) {
+    CircuitSettings s = makeVirtual(u, {});
+    s.volPotR = kPotValues[static_cast<std::size_t>(std::clamp(r.recVolPot, 0, 2))];
+    s.tonePotR = kPotValues[static_cast<std::size_t>(std::clamp(r.recTonePot, 0, 2))];
+    s.volTaperA = true;
+    s.toneTaperA = true;
+    s.volume = 10;
+    s.tone1 = 10;
+    s.volBypass = s.toneBypass = false;
+    s.cap1 = makeCap(kCapValues[static_cast<std::size_t>(std::clamp(r.recToneCap, 0, 6))], CapType::Ceramic, 0.0);
+    s.presetTone = -1.0;
+    s.tb = TrebleBleed::None;
+    s.cableMeters = r.recCableLen;
+    s.rIn = legacyInputZ(r);
+    return s;
+}
+
+using Setter = std::function<void(UserParams&, LegacyRec&, const std::string&)>;
 
 const std::map<std::string, Setter>& setters() {
     static const std::map<std::string, Setter> m = [] {
         std::map<std::string, Setter> s;
-#define U_FLOAT(f) s[#f] = [](UserParams& u, RecordingParams&, const std::string& v) { u.f = std::stof(v); }
-#define U_INT(f) s[#f] = [](UserParams& u, RecordingParams&, const std::string& v) { u.f = std::stoi(v); }
-#define R_FLOAT(f) s[#f] = [](UserParams&, RecordingParams& r, const std::string& v) { r.f = std::stof(v); }
-#define R_INT(f) s[#f] = [](UserParams&, RecordingParams& r, const std::string& v) { r.f = std::stoi(v); }
+#define U_FLOAT(f) s[#f] = [](UserParams& u, LegacyRec&, const std::string& v) { u.f = std::stof(v); }
+#define U_INT(f) s[#f] = [](UserParams& u, LegacyRec&, const std::string& v) { u.f = std::stoi(v); }
+#define R_FLOAT(f) s[#f] = [](UserParams&, LegacyRec& r, const std::string& v) { r.f = std::stof(v); }
+#define R_INT(f) s[#f] = [](UserParams&, LegacyRec& r, const std::string& v) { r.f = std::stoi(v); }
         U_FLOAT(volume); U_FLOAT(tone1);
         U_FLOAT(cap1Dev);
         U_FLOAT(tbCap); U_FLOAT(tbRes); U_FLOAT(cableLen);
@@ -53,7 +84,7 @@ bool isLegacyKey(const std::string& k) {
 struct Golden {
     UserParams user;
     std::map<std::string, double> legacy;
-    RecordingParams rec;
+    LegacyRec rec;
     std::vector<std::string> unknownKeys;
     struct Row { double hz, magDb, phaseDeg; };
     std::vector<Row> rows;
@@ -126,15 +157,17 @@ TEST_CASE("analog ratio matches ngspice golden data") {
         const bool nonIdentity = std::any_of(g.rows.begin(), g.rows.end(),
             [](const Golden::Row& r) { return std::abs(r.magDb) > 0.05; });
         REQUIRE(nonIdentity);   // a vacuous (identity) config would test nothing
-        const auto virt = makeVirtual(g.user, g.rec);
-        const auto rec = makeRecording(g.user, g.rec);
+        auto virt = makeVirtual(g.user, {});
+        virt.rIn = legacyInputZ(g.rec);   // the old model shared the interface input between both sides
+        const auto rec = legacyRecording(g.user, g.rec);
         if (!oldTopologyIsSingleMasterTone(g, true) || !oldTopologyIsSingleMasterTone(g, false)) continue;   // stale, see above
         ++checked;
-        const auto ratio = makeRatio(virt, rec);
+        const auto virtH = makeRatio(virt);
+        const auto recH = makeRatio(rec);
         for (const auto& row : g.rows) {
             if (row.magDb <= -60.0) continue;
             INFO("hz: " << row.hz);
-            const auto h = evalRatio(ratio, row.hz);
+            const auto h = evalRatio(virtH, row.hz) / evalRatio(recH, row.hz);
             const double db = 20.0 * std::log10(std::abs(h));
             const double deg = std::arg(h) * 180.0 / 3.14159265358979323846;
             double dp = std::fmod(deg - row.phaseDeg, 360.0);

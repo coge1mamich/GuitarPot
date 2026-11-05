@@ -32,6 +32,7 @@ if(POTLAB_BUILD_PLUGIN)
     FetchContent_MakeAvailable(JUCE)
     add_subdirectory(plugin)
     add_subdirectory(tools/snapshot)
+    add_subdirectory(tools/render)
 endif()
 
 if(POTLAB_BUILD_TESTS)

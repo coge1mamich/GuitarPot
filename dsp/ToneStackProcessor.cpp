@@ -29,8 +29,8 @@ bool sameContinuous(const circuit::UserParams& a, const circuit::UserParams& b) 
            a.tbCap == b.tbCap && a.tbRes == b.tbRes && a.cableLen == b.cableLen;
 }
 
-circuit::AnalogRatio ratioFor(const circuit::UserParams& u, const circuit::RecordingParams& r) {
-    return circuit::makeRatio(circuit::makeVirtual(u, r), circuit::makeRecording(u, r));
+circuit::AnalogRatio ratioFor(const circuit::UserParams& u, const circuit::SourceParams& r) {
+    return circuit::makeRatio(circuit::makeVirtual(u, r));
 }
 
 }  // namespace
@@ -79,7 +79,7 @@ void ToneStackProcessor::reset() {
 
 void ToneStackProcessor::requestCrossfade() { crossfadeOnNextParams_ = true; }
 
-void ToneStackProcessor::setParams(const circuit::UserParams& u, const circuit::RecordingParams& rec) {
+void ToneStackProcessor::setParams(const circuit::UserParams& u, const circuit::SourceParams& rec) {
     const float values[kNumContinuous] = { u.volume, u.tone1, u.cap1Dev,
                                            u.tbCap, u.tbRes, u.cableLen };
     const bool snap = snapNext_ || crossfadeOnNextParams_;
@@ -107,7 +107,7 @@ circuit::UserParams ToneStackProcessor::smoothedParams() const {
     return u;
 }
 
-bool ToneStackProcessor::install(Slot& s, const circuit::UserParams& u, const circuit::RecordingParams& rec) {
+bool ToneStackProcessor::install(Slot& s, const circuit::UserParams& u, const circuit::SourceParams& rec) {
     circuit::RootCache cache;   // cold
     circuit::CascadeCoeffs c;
     if (!circuit::discretize(ratioFor(u, rec), fs_, cache, c)) return false;
@@ -121,7 +121,7 @@ bool ToneStackProcessor::install(Slot& s, const circuit::UserParams& u, const ci
 }
 
 ToneStackProcessor::InPlace ToneStackProcessor::updateInPlace(Slot& s, const circuit::UserParams& u,
-                                                              const circuit::RecordingParams& rec) {
+                                                              const circuit::SourceParams& rec) {
     circuit::RootCache trial = s.cache;   // committed only if the update is applied
     circuit::CascadeCoeffs c;
     if (!circuit::discretize(ratioFor(u, rec), fs_, trial, c)) return InPlace::Failed;
@@ -133,14 +133,14 @@ ToneStackProcessor::InPlace ToneStackProcessor::updateInPlace(Slot& s, const cir
     return InPlace::Applied;
 }
 
-bool ToneStackProcessor::startFade(const circuit::UserParams& u, const circuit::RecordingParams& rec) {
+bool ToneStackProcessor::startFade(const circuit::UserParams& u, const circuit::SourceParams& rec) {
     if (!install(slots_[static_cast<std::size_t>(1 - cur_)], u, rec)) return false;
     fading_ = true;
     fadePos_ = 0;
     return true;
 }
 
-void ToneStackProcessor::noteFailure(const circuit::UserParams& u, const circuit::RecordingParams& rec) {
+void ToneStackProcessor::noteFailure(const circuit::UserParams& u, const circuit::SourceParams& rec) {
     failed_ = true;
     failedParams_ = u;
     failedRec_ = rec;
@@ -149,7 +149,7 @@ void ToneStackProcessor::noteFailure(const circuit::UserParams& u, const circuit
 void ToneStackProcessor::update() {
     if (!haveParams_) return;
     const circuit::UserParams want = smoothedParams();
-    const circuit::RecordingParams& rec = pendingRec_;
+    const circuit::SourceParams& rec = pendingRec_;
 
     // A failed discretize keeps the current coefficients and is retried only
     // once the (smoothed) params differ from the failed attempt.

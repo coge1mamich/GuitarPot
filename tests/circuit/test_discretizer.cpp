@@ -16,8 +16,8 @@ using cd = std::complex<double>;
 namespace {
 
 AnalogRatio ratioFor(const UserParams& u) {
-    const RecordingParams rec {};
-    return makeRatio(makeVirtual(u, rec), makeRecording(u, rec));
+    const SourceParams rec {};
+    return makeRatio(makeVirtual(u, rec));
 }
 
 double dB(cd h) { return 20.0 * std::log10(std::abs(h)); }
@@ -48,14 +48,16 @@ double worstErrorDb(const AnalogRatio& ratio, const CascadeCoeffs& c, double fs,
 
 }  // namespace
 
-TEST_CASE("identity yields no sections and unity gain") {
-    auto s = makeRecording({}, {});
+TEST_CASE("ten and ten still load the pickup slightly") {
+    const UserParams u;   // volume 10, tone 10, nothing bypassed
+    const AnalogRatio r = ratioFor(u);
     RootCache c;
     CascadeCoeffs o;
-    REQUIRE(discretize(makeRatio(s, s), 48000, c, o));
-    REQUIRE(o.numSections == 0);
-    REQUIRE(o.gain == Approx(1.0));
-    REQUIRE(c.valid);
+    REQUIRE(discretize(r, 48000, c, o));
+    const double mid = dB(evalCascade(o, 1000.0, 48000));
+    INFO("1 kHz at 10/10: " << mid << " dB");
+    REQUIRE(mid < -0.05);   // the pots and the cable load the pickup even when fully up
+    REQUIRE(mid > -6.0);    // but only slightly
 }
 
 TEST_CASE("digital matches analog within 0.5 dB to 10 kHz") {

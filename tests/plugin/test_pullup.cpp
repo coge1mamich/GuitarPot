@@ -21,7 +21,7 @@ potlab::circuit::UserParams userOf(potlab::PotLabProcessor& p) {
 
 std::array<float, potlab::gui::kGraphPoints> responseOf(potlab::PotLabProcessor& p) {
     auto get = [&](const char* id) { return plainValue(p, id); };
-    return potlab::gui::computeResponseDb(potlab::makeUserParams(get), potlab::makeRecordingParams(get));
+    return potlab::gui::computeResponseDb(potlab::makeUserParams(get), potlab::makeSourceParams(get));
 }
 }  // namespace
 
@@ -97,18 +97,19 @@ TEST_CASE("bypassing is not the same as turning the knob to 10: the pot no longe
     CHECK(peakBypassed > peakFull);   // unloaded, the resonance stands higher
 }
 
-TEST_CASE("bypassing both pots changes a full-up recording only slightly, at every position") {
+TEST_CASE("bypassing both pots changes a full-up sound only moderately, at every position") {
     juce::ScopedJuceInitialiser_GUI juce;
     for (int position = 1; position <= 5; ++position) {
         potlab::PotLabProcessor p;
         potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
+        const auto full = responseOf(p);
         potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
         potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
-        float peak = -100.0f, low = 100.0f;
-        for (float db : responseOf(p)) { peak = std::fmax(peak, db); low = std::fmin(low, db); }
-        INFO("position " << position);
-        CHECK(peak < 6.0f);
-        CHECK(low > -1.0f);
+        const auto bypassed = responseOf(p);
+        float worst = 0.0f;
+        for (std::size_t i = 0; i < full.size(); ++i) worst = std::fmax(worst, std::fabs(bypassed[i] - full[i]));
+        INFO("position " << position << " worst difference " << worst << " dB");
+        CHECK(worst < 6.0f);
     }
 }
 
@@ -220,7 +221,7 @@ TEST_CASE("a locked pickup selector ignores clicks but a double-click still reac
     CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }
 
-TEST_CASE("pot only with both pots pulled up is exactly flat") {
+TEST_CASE("pot only with both pots pulled up is flat in the lows and the same wherever the knobs are") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
@@ -233,7 +234,9 @@ TEST_CASE("pot only with both pots pulled up is exactly flat") {
         potlab::resetPickupParams(p.apvts, guitar);
         for (int position = 1; position <= 5; ++position) {
             potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
-            for (const float db : responseOf(p)) CHECK(std::abs(db) < 0.001f);
+            const auto r = responseOf(p);
+            for (int i = 0; i < potlab::gui::kGraphPoints; ++i)
+                if (potlab::gui::graphFrequency(i) <= 200.0) CHECK(std::abs(r[static_cast<std::size_t>(i)]) < 0.6f);   // the pot at 10 still loads a little
         }
     }
     // With the natural pickup the pots really leave the circuit, so the response is not exactly flat.

@@ -31,7 +31,7 @@ TEST_CASE("ToneStackProcessor: 10 s stereo with automation under 1% of real time
     float* chans[2] = {l.data(), r.data()};
 
     potlab::circuit::UserParams u;
-    const potlab::circuit::RecordingParams rec;
+    const potlab::circuit::SourceParams rec;
 
     const auto t0 = std::chrono::steady_clock::now();
     for (int b = 0; b < totalBlocks; ++b) {
