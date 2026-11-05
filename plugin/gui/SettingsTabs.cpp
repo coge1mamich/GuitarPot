@@ -92,8 +92,11 @@ public:
     }
 
     // A group title: small accent-coloured caps with a solid rule, no control.
-    void addHeader() {
+    // Clicking it folds or unfolds the rows below (onToggle runs after the state flips).
+    void addHeader(std::function<void()> onToggle) {
         header_ = true;
+        onToggle_ = std::move(onToggle);
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
         name_.setText(name_.getText().toUpperCase(), juce::dontSendNotification);
         name_.setFont(PotLabLookAndFeel::sansFont(9.5f));
         name_.setColour(juce::Label::textColourId, theme::accent);
@@ -221,8 +224,21 @@ public:
                        juce::dontSendNotification);
     }
 
+    bool isCollapsed() const { return collapsed_; }
+
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!header_ || !getLocalBounds().contains(e.getPosition()) || e.mouseWasDraggedSinceMouseDown()) return;
+        collapsed_ = !collapsed_;
+        repaint();
+        if (onToggle_) onToggle_();
+    }
+
     void resized() override {
         auto r = getLocalBounds();
+        if (header_) {
+            name_.setBounds(r.withTrimmedLeft(14));
+            return;
+        }
         if (!toggles_.empty()) {
             const int w = r.getWidth() / static_cast<int>(toggles_.size());
             for (auto& t : toggles_) t->setBounds(r.removeFromLeft(w));
@@ -262,6 +278,12 @@ public:
         g.setColour(theme::panelLine);
         if (header_) {
             g.fillRect(0, getHeight() - 1, getWidth(), 1);
+            g.setColour(theme::accent);
+            const float cy = static_cast<float>(getHeight()) * 0.5f;
+            juce::Path arrow;   // right when folded, down when open
+            if (collapsed_) arrow.addTriangle(3.0f, cy - 4.0f, 3.0f, cy + 4.0f, 9.0f, cy);
+            else arrow.addTriangle(2.0f, cy - 3.0f, 10.0f, cy - 3.0f, 6.0f, cy + 3.0f);
+            g.fillPath(arrow);
             return;
         }
         juce::Path line;
@@ -287,7 +309,8 @@ private:
     juce::AudioParameterChoice* potParam_ = nullptr;
     juce::AudioParameterChoice* taperParam_ = nullptr;
     bool updatingPot_ = false;
-    bool header_ = false;
+    bool header_ = false, collapsed_ = false;
+    std::function<void()> onToggle_;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments_;
     juce::RangedAudioParameter* param_ = nullptr;
     juce::RangedAudioParameter* posParam_ = nullptr;
@@ -308,6 +331,7 @@ public:
 
     Row& add(const juce::String& label) {
         rows_.push_back(std::make_unique<Row>(apvts_, label));
+        group_.push_back(group_.empty() ? -1 : currentGroup_);
         addAndMakeVisible(*rows_.back());
         return *rows_.back();
     }
@@ -320,7 +344,15 @@ public:
     }
     void setSliderWidth(int w) { sliderWidth_ = w; }   // control width given to the sliders added after this call
 
-    Row& header(const juce::String& label) { auto& r = add(label); r.addHeader(); return r; }
+    // A foldable group title: the rows added after it belong to it until the next header.
+    Row& header(const juce::String& label) {
+        const int index = static_cast<int>(rows_.size());
+        currentGroup_ = index;
+        auto& r = add(label);
+        group_.back() = -1;   // a header is never hidden
+        r.addHeader([this] { layoutFor(width_); });
+        return r;
+    }
     Row& potAndTaper(const juce::String& label, const char* potId, const char* taperId) { auto& r = add(label); r.addPotAndTaper(potId, taperId); return r; }
     Row& position(const juce::String& label) { auto& r = add(label); r.addPosition(); return r; }
     Row& toggle(const juce::String& label, const char* id, const juce::String& text) { auto& r = add(label); r.addToggle(id, text); return r; }
@@ -331,16 +363,30 @@ public:
 
     void setRowHeight(int h) { rowHeight_ = h; }
     void layoutFor(int width) {
-        setSize(width, static_cast<int>(rows_.size()) * rowHeight_);
+        width_ = width;
+        int visible = 0;
+        for (std::size_t i = 0; i < rows_.size(); ++i) {
+            const bool hidden = group_[i] >= 0 && rows_[static_cast<std::size_t>(group_[i])]->isCollapsed();
+            rows_[i]->setVisible(!hidden);
+            if (!hidden) ++visible;
+        }
+        setSize(width, visible * rowHeight_);
+        resized();
     }
     void resized() override {
         int y = 0;
-        for (auto& r : rows_) { r->setBounds(0, y, getWidth(), rowHeight_); y += rowHeight_; }
+        for (auto& r : rows_) {
+            if (!r->isVisible()) continue;
+            r->setBounds(0, y, getWidth(), rowHeight_);
+            y += rowHeight_;
+        }
     }
 
 private:
     juce::AudioProcessorValueTreeState& apvts_;
     std::vector<std::unique_ptr<Row>> rows_;
+    std::vector<int> group_;   // per row: the row index of the header it belongs to, -1 for none / headers
+    int currentGroup_ = -1, width_ = 0;
     int rowHeight_ = kRowHeight;
     int sliderWidth_ = 0;
 };
