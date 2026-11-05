@@ -65,13 +65,13 @@ TEST_CASE("parameter values map onto the circuit params") {
     CHECK(defRec.pickups[2].L == Approx(7.0));
 
     setPlain(p, ids::position, 5.0f);
-    setPlain(p, ids::tone2CapType, 3.0f);
+    setPlain(p, ids::tone1CapType, 3.0f);
     setPlain(p, ids::tbType, 2.0f);
     setPlain(p, ids::recTonePot, 2.0f);
     setPlain(p, ids::puMiddleR, 9000.0f);
     const auto u = potlab::makeUserParams(get);
     CHECK(u.position == 5);
-    CHECK(u.cap2Type == 3);
+    CHECK(u.cap1Type == 3);
     CHECK(u.tbType == 2);
     const auto r = potlab::makeRecordingParams(get);
     CHECK(r.recTonePot == 2);
@@ -195,13 +195,13 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 40);
+    CHECK(p.getParameters().size() == 36);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
 }
 
-TEST_CASE("master tone replaces tone1 and tone2") {
+TEST_CASE("one master tone") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
     REQUIRE(p.apvts.getParameter("tone") != nullptr);
@@ -209,18 +209,45 @@ TEST_CASE("master tone replaces tone1 and tone2") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 40);
-    CHECK(potlab::kAllParamIds.size() == 40);
-    CHECK(potlab::kAbParamIds.size() == 20);
+    CHECK(p.getParameters().size() == 36);
+    CHECK(potlab::kAllParamIds.size() == 36);
+    CHECK(potlab::kAbParamIds.size() == 16);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
-    CHECK(p.apvts.getParameter(ids::tone2CapType)->getName(64) == "Middle Cap Type");
-    CHECK(p.apvts.getParameter(ids::tone2CapDev)->getName(64) == "Middle Cap Dev.");
+    // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.
+    for (const char* retired : { "tone2", "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev" })
+        CHECK(p.apvts.getParameter(retired) == nullptr);
 
     setPlain(p, ids::tone, 3.0f);
     auto get = [&p](const char* id) { return plainValue(p, id); };
     const auto u = potlab::makeUserParams(get);
     CHECK(u.tone1 == Approx(3.0f));
-    CHECK(u.tone2 == Approx(3.0f));
+}
+
+TEST_CASE("a state saved with the retired parameters still loads") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    PotLabProcessor src;
+    setPlain(src, ids::volume, 4.0f);
+    setPlain(src, ids::tone, 6.0f);
+    juce::MemoryBlock block;
+    src.getStateInformation(block);
+    auto xml = juce::AudioProcessor::getXmlFromBinary(block.getData(), static_cast<int>(block.getSize()));
+    REQUIRE(xml != nullptr);
+    auto state = juce::ValueTree::fromXml(*xml);
+    for (const char* id : { "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev" }) {
+        juce::ValueTree param("PARAM");
+        param.setProperty("id", id, nullptr);
+        param.setProperty("value", 1.0f, nullptr);
+        state.appendChild(param, nullptr);
+        state.getChildWithName("AB").setProperty(id, 1.0f, nullptr);
+    }
+    juce::MemoryBlock old;
+    if (auto out = state.createXml()) juce::AudioProcessor::copyXmlToBinary(*out, old);
+
+    PotLabProcessor dst;
+    dst.setStateInformation(old.getData(), static_cast<int>(old.getSize()));
+    CHECK(plainValue(dst, ids::volume) == Approx(4.0f));
+    CHECK(plainValue(dst, ids::tone) == Approx(6.0f));
+    CHECK(dst.apvts.getParameter("toneWiring") == nullptr);
 }
 
 namespace {

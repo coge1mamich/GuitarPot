@@ -111,7 +111,6 @@ UserParams knobs(int position) {
     u.position = position;
     u.volume = 7.0f;
     u.tone1 = 3.0f;
-    u.tone2 = 5.0f;
     return u;
 }
 
@@ -285,22 +284,17 @@ TEST_CASE("random parameters never produce NaN or blow up") {
         UserParams u;
         u.volume = uni(0, 10);
         u.tone1 = uni(0, 10);
-        u.tone2 = uni(0, 10);
         u.cap1Dev = uni(-1, 1);
-        u.cap2Dev = uni(-1, 1);
         u.tbCap = uni(470e-12f, 2.2e-9f);
         u.tbRes = uni(100e3f, 330e3f);
         u.cableLen = uni(0.5f, 10.0f);
         u.position = pick(1, 5);
-        u.toneWiring = pick(0, 1);
         u.volPot = pick(0, 2);
         u.tonePot = pick(0, 2);
         u.volTaper = pick(0, 1);
         u.toneTaper = pick(0, 1);
         u.cap1Value = pick(0, 6);
-        u.cap2Value = pick(0, 6);
         u.cap1Type = pick(0, 3);
-        u.cap2Type = pick(0, 3);
         u.tbType = pick(0, 3);
         if (block % 100 == 0) {
             rec.recVolPot = pick(0, 2);
@@ -334,7 +328,6 @@ TEST_CASE("output is block-size invariant") {
     UserParams start, target;
     start.position = target.position = 2;
     start.tone1 = target.tone1 = 6.0f;
-    start.tone2 = target.tone2 = 4.0f;
     start.tbType = target.tbType = 2;
     start.cableLen = target.cableLen = 5.0f;
     target.volume = 4.0f;

@@ -4,6 +4,7 @@
 
 #include "circuit/Parts.h"
 #include "plugin/Parameters.h"
+#include "plugin/RecPresets.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -76,6 +77,41 @@ public:
         buttonAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, id, toggle_);
     }
 
+    // The Rec tab's preset row: an editable list of saved recording setups (pick one to load it, or type a name and
+    // press Save), plus a Delete button.
+    void addPresets(const RecPresetStore& store) {
+        store_ = &store;
+        name_.setText("Preset", juce::dontSendNotification);
+        combo_.setEditableText(true);
+        combo_.setTextWhenNothingSelected("Recording preset");
+        combo_.onChange = [this] {
+            if (combo_.getSelectedId() > 0) store_->load(combo_.getText(), apvts_);   // typing a new name loads nothing
+        };
+        addAndMakeVisible(combo_);
+        button_.setButtonText("Save");
+        button_.onClick = [this] {
+            const auto used = store_->save(combo_.getText(), apvts_);
+            if (used.isNotEmpty()) refreshPresets(used);
+        };
+        addAndMakeVisible(button_);
+        deleteButton_.setButtonText("Del");
+        deleteButton_.onClick = [this] {
+            store_->remove(combo_.getText());
+            refreshPresets({});
+        };
+        addAndMakeVisible(deleteButton_);
+        refreshPresets({});
+        presetRow_ = true;
+        resized();
+    }
+
+    void refreshPresets(const juce::String& select) {
+        combo_.clear(juce::dontSendNotification);
+        const auto names = store_->names();
+        for (int i = 0; i < names.size(); ++i) combo_.addItem(names[i], i + 1);
+        combo_.setText(select, juce::dontSendNotification);   // selects the matching item, or just shows the text
+    }
+
     // Several checkboxes sharing one row, side by side across the full width (no row label).
     void addToggles(std::initializer_list<std::pair<const char*, const char*>> items) {
         name_.setVisible(false);
@@ -96,6 +132,9 @@ public:
         button_.onClick = std::move(onClick);
         addAndMakeVisible(button_);
     }
+
+    // Width of the control column (the default 118 px leaves a 72 px slider).
+    void setControlWidth(int w) { controlWidth_ = w; resized(); }
 
     void setRowEnabled(bool e) {
         setEnabled(e);
@@ -160,13 +199,21 @@ public:
 
     void resized() override {
         auto r = getLocalBounds();
+        if (presetRow_) {
+            deleteButton_.setBounds(r.removeFromRight(38).withSizeKeepingCentre(38, 18));
+            r.removeFromRight(4);
+            button_.setBounds(r.removeFromRight(44).withSizeKeepingCentre(44, 18));
+            r.removeFromRight(6);
+            combo_.setBounds(r.removeFromRight(110));
+            name_.setBounds(r);
+            return;
+        }
         if (!toggles_.empty()) {
             const int w = r.getWidth() / static_cast<int>(toggles_.size());
             for (auto& t : toggles_) t->setBounds(r.removeFromLeft(w));
             return;
         }
-        constexpr int kControlW = 118;
-        const auto controls = r.removeFromRight(kControlW);
+        const auto controls = r.removeFromRight(controlWidth_);
         if (preset_) r.removeFromLeft(9);   // room for the edited dot
         name_.setBounds(r);
         combo_.setBounds(controls);
@@ -194,6 +241,10 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState& apvts_;
+    int controlWidth_ = 118;
+    bool presetRow_ = false;
+    const RecPresetStore* store_ = nullptr;
+    juce::TextButton deleteButton_;
     juce::Label name_, value_;
     juce::ComboBox combo_;
     juce::Slider slider_;
@@ -228,6 +279,7 @@ public:
 
     Row& position(const juce::String& label) { auto& r = add(label); r.addPosition(); return r; }
     Row& toggle(const juce::String& label, const char* id, const juce::String& text) { auto& r = add(label); r.addToggle(id, text); return r; }
+    Row& presets(const RecPresetStore& s) { auto& r = add(""); r.addPresets(s); return r; }
     Row& toggles(std::initializer_list<std::pair<const char*, const char*>> items) { auto& r = add(""); r.addToggles(items); return r; }
 
     void refresh() { for (auto& r : rows_) r->refresh(); }
@@ -248,15 +300,15 @@ private:
     int rowHeight_ = kRowHeight;
 };
 
-SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(apvts) {
+SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(apvts), recPresets_(RecPresetStore::defaultDirectory()) {
     using namespace ids;
     for (auto& p : pages_) p = std::make_unique<Page>(apvts);
 
     auto knobValue = [](float v) { return juce::String(v, 1); };
     auto& main = *pages_[kMainTab];
     main.position("Recorded pickup");
-    main.slider("Volume", volume, knobValue);
-    main.slider("Master tone", tone, knobValue);
+    main.slider("Volume", volume, knobValue).setControlWidth(230);   // long bars: finer to set
+    main.slider("Master tone", tone, knobValue).setControlWidth(230);
     // Pickup bypass = "Pot only" (pickup resonance damped away); vol / tone bypass = the pulled-up pots.
     main.toggles({ { pickupMode, "Pickup bypass" }, { volumeUp, "Vol bypass" }, { toneUp, "Tone bypass" } });
 
@@ -276,6 +328,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     parts.slider("Tone cap dev.", tone1CapDev);
 
     auto& rec = *pages_[kRecTab];
+    rec.presets(recPresets_);
     rec.choice("Guitar vol pot", recVolPot);
     rec.choice("Guitar tone pot", recTonePot);
     rec.choice("Guitar tone cap", recToneCap);
@@ -315,7 +368,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
         viewports_[static_cast<std::size_t>(i)] = std::move(vp);
     }
 
-    for (const char* id : { tbType, recInputZ, tone1CapType, tone2CapType, tbCap, tbRes, tone1CapDev, tone2CapDev, guitar, position }) {
+    for (const char* id : { tbType, recInputZ, tone1CapType, tbCap, tbRes, tone1CapDev, guitar, position }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
@@ -354,7 +407,7 @@ void SettingsTabs::refreshAll() {
     const int inZ = juce::roundToInt(apvts_.getRawParameterValue(ids::recInputZ)->load());   // 3 = Custom
     pages_[kWiringTab]->setRowEnabled(2, tb != 0);                 // TB cap: unused with no treble bleed
     pages_[kWiringTab]->setRowEnabled(3, tb == 2 || tb == 3);      // TB resistor: only with Cap || R / Cap + R
-    pages_[kRecTab]->setRowEnabled(5, inZ == 3);                // custom input Z only when Custom
+    pages_[kRecTab]->setRowEnabled(6, inZ == 3);                // custom input Z only when Custom
 }
 
 void SettingsTabs::timerCallback() {

@@ -73,7 +73,7 @@ TEST_CASE("a two-pickup guitar's BOTH stop is front and rear in parallel") {
     c::UserParams u;
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);   // one tone branch, as position 2 of the blade has
     u.position = 2;
-    u.tone1 = u.tone2 = 10;
+    u.tone1 = 10;
     c::RecordingParams r;
     r.pickups = c::kGuitars[2].pickups;   // Telecaster: front and rear differ
     // The same circuit written for a 5-way blade: position 2 is rear || middle, with the middle set to the front.
@@ -89,7 +89,7 @@ TEST_CASE("a two-pickup guitar's BOTH stop is front and rear in parallel") {
 TEST_CASE("the rear and front stops select the rear and front pickups") {
     c::UserParams u;
     u.layout = static_cast<int>(c::Layout::twoPickupOneTone);
-    u.tone1 = u.tone2 = 10;
+    u.tone1 = 10;
     c::RecordingParams r;
     r.pickups = c::kGuitars[2].pickups;
     // Same circuit with the rear pickup swapped for the front one: only the stops that use the rear differ.
@@ -104,7 +104,7 @@ TEST_CASE("the rear and front stops select the rear and front pickups") {
 TEST_CASE("the tone circuit does not depend on the guitar layout (passive volume/tone box)") {
     c::UserParams u;
     u.position = 2;
-    u.tone1 = u.tone2 = 0;
+    u.tone1 = 0;
     c::RecordingParams r;
     r.pickups = c::kGuitars[3].pickups;
     u.layout = static_cast<int>(c::Layout::twoPickupTones);
@@ -121,7 +121,7 @@ TEST_CASE("the Gretsch tone switch adds a slight or a medium roll-off beside the
     u.position = 2;
     c::RecordingParams r;
     r.pickups = c::kGuitars[c::kGretschGuitar].pickups;
-    u.tone1 = u.tone2 = 10;
+    u.tone1 = 10;
     u.toneSwitch = 1;
     const double off = mag(u, r, 4000.0);
     u.toneSwitch = 0;
@@ -130,7 +130,7 @@ TEST_CASE("the Gretsch tone switch adds a slight or a medium roll-off beside the
     const double medium = mag(u, r, 4000.0);
     CHECK(slight < off);
     CHECK(medium < slight);
-    u.tone1 = u.tone2 = 0;   // the master tone still works with the switch on
+    u.tone1 = 0;   // the master tone still works with the switch on
     CHECK(mag(u, r, 4000.0) < medium);
 }
 

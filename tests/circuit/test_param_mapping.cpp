@@ -18,14 +18,13 @@ TEST_CASE("makeVirtual maps choices") {
 
 TEST_CASE("makeRecording fixes knobs and wiring") {
     UserParams u;
-    u.volume = 2; u.toneWiring = 1; u.position = 4; u.tbType = 1;
+    u.volume = 2; u.position = 4; u.tbType = 1;
     RecordingParams r;
     r.recInputZ = 3; r.recInputZCustom = 3.3e6f;
     auto s = makeRecording(u, r);
     REQUIRE(s.volume == 10);
     REQUIRE(s.tone1 == 10);
     REQUIRE(s.position == 4);
-    REQUIRE(s.toneWiring == ToneWiring::Vintage);
     REQUIRE(s.tb == TrebleBleed::None);
     REQUIRE(s.rIn == Approx(3.3e6));
 }
@@ -37,7 +36,6 @@ TEST_CASE("recording uses recording-side parts") {
     REQUIRE(s.volPotR == 1e6);
     REQUIRE(s.tonePotR == 500e3);
     REQUIRE(s.cap1.C == Approx(0.01e-6));
-    REQUIRE(s.cap2.C == Approx(0.01e-6));
     REQUIRE(s.cableMeters == Approx(7.0));
 }
 

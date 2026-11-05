@@ -7,7 +7,6 @@
 
 namespace potlab::circuit {
 
-enum class ToneWiring { Vintage = 0, Modern = 1 };
 enum class TrebleBleed { None = 0, Cap = 1, CapParallelR = 2, CapSeriesR = 3 };
 enum class CapType { Ceramic = 0, Polyester = 1, Polypropylene = 2, PaperInOil = 3 };
 
@@ -66,13 +65,12 @@ struct CapParams { double C, esr; };
 struct CircuitSettings {                // physical values
     int position = 3;                   // 1..5
     Layout layout = Layout::fiveWay;
-    ToneWiring toneWiring = ToneWiring::Vintage;
     double volPotR = 250e3, tonePotR = 250e3;
     bool volTaperA = true, toneTaperA = true;
-    double volume = 10, tone1 = 10, tone2 = 10;   // 0..10
+    double volume = 10, tone1 = 10;   // 0..10
     bool volBypass = false, toneBypass = false;   // pot removed from the circuit: no pot, no tone branches
     double presetTone = -1;             // Gretsch tone switch: knob value of the extra tone branch, < 0 = none
-    CapParams cap1 {}, cap2 {};
+    CapParams cap1 {};
     TrebleBleed tb = TrebleBleed::None;
     double tbC = 1e-9, tbR = 150e3;
     double cableMeters = 3.0;

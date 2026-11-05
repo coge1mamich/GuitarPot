@@ -143,7 +143,6 @@ TEST_CASE("factory presets apply") {
     setPlain(p, ids::volume, 4.0f);   // an unlisted A/B param must reset to its default
     p.setCurrentProgram(1);
     CHECK(p.getCurrentProgram() == 1);
-    CHECK(plainValue(p, ids::toneWiring) == Approx(1.0f));
     CHECK(plainValue(p, ids::tone1CapValue) == Approx(4.0f));
     CHECK(plainValue(p, ids::tone1CapType) == Approx(1.0f));
     CHECK(plainValue(p, ids::tbType) == Approx(2.0f));
@@ -152,14 +151,13 @@ TEST_CASE("factory presets apply") {
     CHECK(plainValue(p, ids::volume) == Approx(10.0f));
 
     p.setCurrentProgram(2);
-    CHECK(plainValue(p, ids::toneWiring) == Approx(0.0f));
     CHECK(plainValue(p, ids::volPotValue) == Approx(1.0f));
     CHECK(plainValue(p, ids::tonePotValue) == Approx(1.0f));
     CHECK(plainValue(p, ids::tbType) == Approx(1.0f));
 
     p.setCurrentProgram(0);
     CHECK(plainValue(p, ids::tone1CapValue) == Approx(0.0f));
-    CHECK(plainValue(p, ids::tone2CapType) == Approx(3.0f));
+    CHECK(plainValue(p, ids::tone1CapType) == Approx(3.0f));
     CHECK(plainValue(p, ids::tbType) == Approx(0.0f));
     CHECK(plainValue(p, ids::volPotValue) == Approx(0.0f));
 }

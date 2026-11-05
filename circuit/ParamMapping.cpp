@@ -25,9 +25,6 @@ CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
     CircuitSettings s;
     s.position = u.position;
     s.layout = static_cast<Layout>(std::clamp(u.layout, 0, 2));
-    // A pulled-up master tone in Pot only is the recording's own tone circuit at 10, including its wiring (on a blade,
-    // the rear pickup has no tone), so nothing at all changes.
-    s.toneWiring = u.toneWiring == 1 && !(u.potOnly && u.toneBypass) ? ToneWiring::Modern : ToneWiring::Vintage;
     s.volPotR = pick(kPotValues, u.volPot);
     s.tonePotR = pick(kPotValues, u.tonePot);
     s.volTaperA = u.volTaper == 0;
@@ -38,11 +35,9 @@ CircuitSettings makeVirtual(const UserParams& u, const RecordingParams& r) {
     const bool pullVol = u.volBypass && !u.potOnly, pullTone = u.toneBypass && !u.potOnly;
     s.volume = u.potOnly && u.volBypass ? 10.0f : u.volume;
     s.tone1 = u.potOnly && u.toneBypass ? 10.0f : u.tone1;
-    s.tone2 = u.potOnly && u.toneBypass ? 10.0f : u.tone2;
     s.volBypass = pullVol;
     s.toneBypass = pullTone;
     s.cap1 = makeCap(pick(kCapValues, u.cap1Value), static_cast<CapType>(clampType(u.cap1Type)), u.cap1Dev);
-    s.cap2 = makeCap(pick(kCapValues, u.cap2Value), static_cast<CapType>(clampType(u.cap2Type)), u.cap2Dev);
     s.presetTone = kPresetToneKnob[std::clamp(u.toneSwitch, 0, 2)];
     s.tb = static_cast<TrebleBleed>(clampType(u.tbType));
     s.tbC = u.tbCap;
@@ -57,16 +52,13 @@ CircuitSettings makeRecording(const UserParams& u, const RecordingParams& r) {
     CircuitSettings s;
     s.position = u.position;
     s.layout = static_cast<Layout>(std::clamp(u.layout, 0, 2));
-    s.toneWiring = ToneWiring::Vintage;
     s.volPotR = pick(kPotValues, r.recVolPot);
     s.tonePotR = pick(kPotValues, r.recTonePot);
     s.volTaperA = true;
     s.toneTaperA = true;
     s.volume = 10;
     s.tone1 = 10;
-    s.tone2 = 10;
     s.cap1 = makeCap(pick(kCapValues, r.recToneCap), CapType::Ceramic, 0.0);
-    s.cap2 = s.cap1;
     s.tb = TrebleBleed::None;
     s.cableMeters = r.recCableLen;
     s.rIn = inputZ(r);

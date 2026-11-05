@@ -10,6 +10,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/RecPresets.h"
+
 namespace potlab::gui {
 
 class SettingsTabs : public juce::Component,
@@ -40,6 +42,7 @@ private:
     void refreshAll();
 
     juce::AudioProcessorValueTreeState& apvts_;
+    RecPresetStore recPresets_;   // before pages_: the Rec tab's preset row points at it
     std::array<juce::TextButton, kNumTabs> tabButtons_;
     std::array<std::unique_ptr<Page>, kNumTabs> pages_;
     std::array<std::unique_ptr<juce::Viewport>, kNumTabs> viewports_;

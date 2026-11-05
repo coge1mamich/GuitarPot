@@ -61,62 +61,58 @@ TEST_CASE("identity yields no sections and unity gain") {
 TEST_CASE("digital matches analog within 0.5 dB to 10 kHz") {
     for (double fs : { 44100.0, 48000.0, 96000.0 })
         for (int pos = 1; pos <= 5; ++pos)
-            for (int w = 0; w < 2; ++w)
-                for (int tb = 0; tb < 4; ++tb)
-                    for (float vol : { 10.f, 5.f, 2.f })
-                        for (float tone : { 10.f, 3.f, 0.f }) {
+            for (int tb = 0; tb < 4; ++tb)
+                for (float vol : { 10.f, 5.f, 2.f })
+                    for (float tone : { 10.f, 3.f, 0.f }) {
+                        {
                             UserParams u;
                             u.position = pos;
-                            u.toneWiring = w;
                             u.tbType = tb;
                             u.volume = vol;
-                            u.tone1 = u.tone2 = tone;
+                            u.tone1 = tone;
                             const AnalogRatio ratio = ratioFor(u);
                             RootCache cache;
                             CascadeCoeffs out;
-                            INFO("fs " << fs << " pos " << pos << " wiring " << w << " tb " << tb
+                            INFO("fs " << fs << " pos " << pos << " tb " << tb
                                        << " vol " << vol << " tone " << tone);
                             REQUIRE(discretize(ratio, fs, cache, out));
                             REQUIRE(worstErrorDb(ratio, out, fs, 10000.0) <= 0.5);
                         }
+                    }
 }
 
 TEST_CASE("corner settings are stable") {
     int checked = 0;
     for (float vol : { 0.f, 10.f })
         for (float t1 : { 0.f, 10.f })
-            for (float t2 : { 0.f, 10.f })
-                for (int volPot : { 0, 2 })
+            for (int volPot : { 0, 2 })
                     for (int tonePot : { 0, 2 })
                         for (int cap1 : { 0, 6 })
-                            for (int cap2 : { 0, 6 })
-                                for (float cable : { 0.5f, 10.f })
+                            for (float cable : { 0.5f, 10.f })
                                     for (int tb = 0; tb < 4; ++tb)
                                         for (int pos = 1; pos <= 5; ++pos) {
                                             UserParams u;
                                             u.volume = vol;
                                             u.tone1 = t1;
-                                            u.tone2 = t2;
                                             u.volPot = volPot;
                                             u.tonePot = tonePot;
                                             u.cap1Value = cap1;
-                                            u.cap2Value = cap2;
                                             u.cableLen = cable;
                                             u.tbType = tb;
                                             u.position = pos;
                                             RootCache cache;
                                             CascadeCoeffs out;
                                             if (!discretize(ratioFor(u), 48000.0, cache, out)) {
-                                                INFO("vol " << vol << " t1 " << t1 << " t2 " << t2 << " volPot "
+                                                INFO("vol " << vol << " t1 " << t1 << " volPot "
                                                             << volPot << " tonePot " << tonePot << " cap1 " << cap1
-                                                            << " cap2 " << cap2 << " cable " << cable << " tb "
+                                                            << " cable " << cable << " tb "
                                                             << tb << " pos " << pos);
                                                 FAIL("discretize returned false");
                                             }
                                             if (!(maxPoleMagnitude(out) < 1.0)) FAIL("unstable pole");
                                             ++checked;
                                         }
-    REQUIRE(checked == 2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 4 * 5);
+    REQUIRE(checked == 2 * 2 * 2 * 2 * 2 * 2 * 4 * 5);
 }
 
 TEST_CASE("discretize at extreme sample rates") {
@@ -127,7 +123,7 @@ TEST_CASE("discretize at extreme sample rates") {
                 u.position = pos;
                 u.tbType = tb;
                 u.volume = 6;
-                u.tone1 = u.tone2 = 4;
+                u.tone1 = 4;
                 const AnalogRatio ratio = ratioFor(u);
                 RootCache cache;
                 CascadeCoeffs out;

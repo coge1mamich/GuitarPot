@@ -20,22 +20,18 @@ inline constexpr char inGain[] = "inGain";
 inline constexpr char outGain[] = "outGain";
 // 5.2 Main
 inline constexpr char volume[] = "volume";
-inline constexpr char tone[] = "tone";   // Master Tone: drives both tone networks
+inline constexpr char tone[] = "tone";   // Master Tone: the one tone circuit
 inline constexpr char volumeUp[] = "volumeUp";   // pulled up (full up): the volume pot is bypassed, as if at 10
 inline constexpr char toneUp[] = "toneUp";       // pulled up (full up): the master tone is bypassed, as if at 10
 inline constexpr char position[] = "position";
 // 5.3 Wiring / Parts
-inline constexpr char toneWiring[] = "toneWiring";
 inline constexpr char volPotValue[] = "volPotValue";
 inline constexpr char volPotTaper[] = "volPotTaper";
 inline constexpr char tonePotValue[] = "tonePotValue";
 inline constexpr char tonePotTaper[] = "tonePotTaper";
 inline constexpr char tone1CapValue[] = "tone1CapValue";
-inline constexpr char tone2CapValue[] = "tone2CapValue";
 inline constexpr char tone1CapType[] = "tone1CapType";
-inline constexpr char tone2CapType[] = "tone2CapType";
 inline constexpr char tone1CapDev[] = "tone1CapDev";
-inline constexpr char tone2CapDev[] = "tone2CapDev";
 inline constexpr char tbType[] = "tbType";
 inline constexpr char tbCap[] = "tbCap";
 inline constexpr char tbRes[] = "tbRes";
@@ -62,8 +58,8 @@ inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
 }  // namespace ids
 
-extern const std::array<const char*, 40> kAllParamIds;   // every parameter, spec 5.1 - 5.5
-extern const std::array<const char*, 20> kAbParamIds;    // spec 5.2 (5) + 5.3 (15)
+extern const std::array<const char*, 36> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 16> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
 inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
@@ -85,24 +81,20 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.volBypass = getPlain(ids::volumeUp) > 0.5f;
     u.toneBypass = getPlain(ids::toneUp) > 0.5f;
     u.potOnly = i(ids::pickupMode) == 1;
-    u.tone1 = u.tone2 = getPlain(ids::tone);   // one master knob feeds both tone networks
+    u.tone1 = getPlain(ids::tone);
     u.cap1Dev = getPlain(ids::tone1CapDev);
-    u.cap2Dev = getPlain(ids::tone2CapDev);
     u.tbCap = getPlain(ids::tbCap);
     u.tbRes = getPlain(ids::tbRes);
     u.cableLen = getPlain(ids::cableLen);
     u.position = i(ids::position);
     u.layout = static_cast<int>(circuit::kGuitars[static_cast<std::size_t>(guitarIndex(i(ids::guitar)))].layout);
     u.toneSwitch = i(ids::guitar) == circuit::kGretschGuitar ? i(ids::toneSwitch) : 1;   // only the Gretsch has the switch
-    u.toneWiring = 1;   // the tone works at every position, the rear included; the Tone Wiring parameter is retired
     u.volPot = i(ids::volPotValue);
     u.tonePot = i(ids::tonePotValue);
     u.volTaper = i(ids::volPotTaper);
     u.toneTaper = i(ids::tonePotTaper);
     u.cap1Value = i(ids::tone1CapValue);
-    u.cap2Value = i(ids::tone2CapValue);
     u.cap1Type = i(ids::tone1CapType);
-    u.cap2Type = i(ids::tone2CapType);
     u.tbType = i(ids::tbType);
     return u;
 }

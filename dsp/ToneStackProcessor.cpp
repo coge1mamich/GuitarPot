@@ -17,16 +17,16 @@ constexpr double kFadeSeconds = 0.020;
 constexpr double kMaxInPlaceGain = 1.0e5;
 
 bool sameDiscrete(const circuit::UserParams& a, const circuit::UserParams& b) {
-    return a.position == b.position && a.toneWiring == b.toneWiring && a.volPot == b.volPot &&
+    return a.position == b.position && a.volPot == b.volPot &&
            a.tonePot == b.tonePot && a.volTaper == b.volTaper && a.toneTaper == b.toneTaper &&
-           a.cap1Value == b.cap1Value && a.cap2Value == b.cap2Value && a.cap1Type == b.cap1Type &&
-           a.cap2Type == b.cap2Type && a.tbType == b.tbType && a.volBypass == b.volBypass &&
+           a.cap1Value == b.cap1Value && a.cap1Type == b.cap1Type &&
+           a.tbType == b.tbType && a.volBypass == b.volBypass &&
            a.toneBypass == b.toneBypass && a.potOnly == b.potOnly;
 }
 
 bool sameContinuous(const circuit::UserParams& a, const circuit::UserParams& b) {
-    return a.volume == b.volume && a.tone1 == b.tone1 && a.tone2 == b.tone2 && a.cap1Dev == b.cap1Dev &&
-           a.cap2Dev == b.cap2Dev && a.tbCap == b.tbCap && a.tbRes == b.tbRes && a.cableLen == b.cableLen;
+    return a.volume == b.volume && a.tone1 == b.tone1 && a.cap1Dev == b.cap1Dev &&
+           a.tbCap == b.tbCap && a.tbRes == b.tbRes && a.cableLen == b.cableLen;
 }
 
 circuit::AnalogRatio ratioFor(const circuit::UserParams& u, const circuit::RecordingParams& r) {
@@ -70,9 +70,7 @@ void ToneStackProcessor::reset() {
         snapNext_ = false;
         smoothers_[kVolume].snap(u.volume);
         smoothers_[kTone1].snap(u.tone1);
-        smoothers_[kTone2].snap(u.tone2);
         smoothers_[kCap1Dev].snap(u.cap1Dev);
-        smoothers_[kCap2Dev].snap(u.cap2Dev);
         smoothers_[kTbCap].snap(u.tbCap);
         smoothers_[kTbRes].snap(u.tbRes);
         smoothers_[kCableLen].snap(u.cableLen);
@@ -82,8 +80,8 @@ void ToneStackProcessor::reset() {
 void ToneStackProcessor::requestCrossfade() { crossfadeOnNextParams_ = true; }
 
 void ToneStackProcessor::setParams(const circuit::UserParams& u, const circuit::RecordingParams& rec) {
-    const float values[kNumContinuous] = { u.volume, u.tone1, u.tone2, u.cap1Dev,
-                                           u.cap2Dev, u.tbCap, u.tbRes, u.cableLen };
+    const float values[kNumContinuous] = { u.volume, u.tone1, u.cap1Dev,
+                                           u.tbCap, u.tbRes, u.cableLen };
     const bool snap = snapNext_ || crossfadeOnNextParams_;
     for (int i = 0; i < kNumContinuous; ++i) {
         Smoother& s = smoothers_[static_cast<std::size_t>(i)];
@@ -102,9 +100,7 @@ circuit::UserParams ToneStackProcessor::smoothedParams() const {
     circuit::UserParams u = pending_;
     u.volume = smoothers_[kVolume].current();
     u.tone1 = smoothers_[kTone1].current();
-    u.tone2 = smoothers_[kTone2].current();
     u.cap1Dev = smoothers_[kCap1Dev].current();
-    u.cap2Dev = smoothers_[kCap2Dev].current();
     u.tbCap = smoothers_[kTbCap].current();
     u.tbRes = smoothers_[kTbRes].current();
     u.cableLen = smoothers_[kCableLen].current();

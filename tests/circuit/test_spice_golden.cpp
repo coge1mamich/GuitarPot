@@ -27,12 +27,12 @@ const std::map<std::string, Setter>& setters() {
 #define U_INT(f) s[#f] = [](UserParams& u, RecordingParams&, const std::string& v) { u.f = std::stoi(v); }
 #define R_FLOAT(f) s[#f] = [](UserParams&, RecordingParams& r, const std::string& v) { r.f = std::stof(v); }
 #define R_INT(f) s[#f] = [](UserParams&, RecordingParams& r, const std::string& v) { r.f = std::stoi(v); }
-        U_FLOAT(volume); U_FLOAT(tone1); U_FLOAT(tone2);
-        U_FLOAT(cap1Dev); U_FLOAT(cap2Dev);
+        U_FLOAT(volume); U_FLOAT(tone1);
+        U_FLOAT(cap1Dev);
         U_FLOAT(tbCap); U_FLOAT(tbRes); U_FLOAT(cableLen);
-        U_INT(position); U_INT(toneWiring); U_INT(volPot); U_INT(tonePot);
+        U_INT(position); U_INT(volPot); U_INT(tonePot);
         U_INT(volTaper); U_INT(toneTaper);
-        U_INT(cap1Value); U_INT(cap2Value); U_INT(cap1Type); U_INT(cap2Type); U_INT(tbType);
+        U_INT(cap1Value); U_INT(cap1Type); U_INT(tbType);
         R_INT(recVolPot); R_INT(recTonePot); R_INT(recToneCap); R_FLOAT(recCableLen);
         R_INT(recInputZ); R_FLOAT(recInputZCustom);
 #undef U_FLOAT
@@ -44,8 +44,15 @@ const std::map<std::string, Setter>& setters() {
     return m;
 }
 
+// Keys of the old two-branch tone table. The plugin no longer has these parameters; they are only read here, to tell
+// which of the old files still describe the single master tone.
+bool isLegacyKey(const std::string& k) {
+    return k == "tone2" || k == "toneWiring" || k == "cap2Value" || k == "cap2Type" || k == "cap2Dev";
+}
+
 struct Golden {
     UserParams user;
+    std::map<std::string, double> legacy;
     RecordingParams rec;
     std::vector<std::string> unknownKeys;
     struct Row { double hz, magDb, phaseDeg; };
@@ -64,7 +71,8 @@ Golden load(const std::filesystem::path& path) {
         const auto eq = tok.find('=');
         const std::string key = tok.substr(0, eq);
         const auto it = setters().find(key);
-        if (eq == std::string::npos || it == setters().end()) g.unknownKeys.push_back(tok);
+        if (eq != std::string::npos && isLegacyKey(key)) g.legacy[key] = std::stod(tok.substr(eq + 1));
+        else if (eq == std::string::npos || it == setters().end()) g.unknownKeys.push_back(tok);
         else it->second(g.user, g.rec, tok.substr(eq + 1));
     }
     std::getline(in, line);   // column titles
@@ -79,20 +87,25 @@ Golden load(const std::filesystem::path& path) {
     return g;
 }
 
-// The golden CSVs were simulated with the old per-position tone table. Until they are regenerated with ngspice
-// (tools/spice/gen_golden.py now emits the single master tone), only files whose old topology is one tone branch
-// that equals the master tone -- on both the virtual and the recording side -- still describe the current circuit.
-bool oldTopologyIsSingleMasterTone(const CircuitSettings& s) {
+// The golden CSVs were simulated with the old per-position tone table (two tone branches, Vintage / Modern wiring).
+// Until they are regenerated with ngspice (tools/spice/gen_golden.py now emits the single master tone), only files
+// whose old topology is one tone branch that equals the master tone -- on both the virtual and the recording side --
+// still describe the current circuit.
+bool oldTopologyIsSingleMasterTone(const Golden& g, bool virtualSide) {
+    auto legacy = [&](const char* k, double def) { const auto it = g.legacy.find(k); return it == g.legacy.end() ? def : it->second; };
+    const bool modern = virtualSide && legacy("toneWiring", 0) == 1;   // the recording was always Vintage
     bool t1 = false, t2 = false;
-    switch (s.position) {
-        case 1: t2 = s.toneWiring == ToneWiring::Modern; break;
+    switch (g.user.position) {
+        case 1: t2 = modern; break;
         case 2: case 3: t2 = true; break;
         case 4: t1 = t2 = true; break;
         default: t1 = true; break;
     }
     if (t1 == t2) return false;
     if (t1) return true;
-    return s.tone2 == s.tone1 && s.cap2.C == s.cap1.C && s.cap2.esr == s.cap1.esr;
+    if (!virtualSide) return true;   // the recording had tone2 = tone1 = 10 and cap2 = cap1
+    return legacy("tone2", 10) == g.user.tone1 && legacy("cap2Value", 2) == g.user.cap1Value &&
+           legacy("cap2Type", 0) == g.user.cap1Type && legacy("cap2Dev", 0) == g.user.cap1Dev;
 }
 
 }  // namespace
@@ -115,7 +128,7 @@ TEST_CASE("analog ratio matches ngspice golden data") {
         REQUIRE(nonIdentity);   // a vacuous (identity) config would test nothing
         const auto virt = makeVirtual(g.user, g.rec);
         const auto rec = makeRecording(g.user, g.rec);
-        if (!oldTopologyIsSingleMasterTone(virt) || !oldTopologyIsSingleMasterTone(rec)) continue;   // stale, see above
+        if (!oldTopologyIsSingleMasterTone(g, true) || !oldTopologyIsSingleMasterTone(g, false)) continue;   // stale, see above
         ++checked;
         const auto ratio = makeRatio(virt, rec);
         for (const auto& row : g.rows) {

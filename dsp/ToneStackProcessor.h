@@ -33,7 +33,7 @@ public:
     void process(float* const* channels, int numChannels, int numSamples);
 
 private:
-    enum Continuous { kVolume, kTone1, kTone2, kCap1Dev, kCap2Dev, kTbCap, kTbRes, kCableLen, kNumContinuous };
+    enum Continuous { kVolume, kTone1, kCap1Dev, kTbCap, kTbRes, kCableLen, kNumContinuous };
 
     struct Slot {
         BiquadCascade cascade;

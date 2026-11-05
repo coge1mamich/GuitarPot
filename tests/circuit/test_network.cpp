@@ -68,7 +68,7 @@ TEST_CASE("volume 0 is silent") {
 TEST_CASE("ratio matches direct complex nodal calculation") {
     for (int pos = 1; pos <= 5; ++pos) for (int tb = 0; tb < 4; ++tb) {
         UserParams u;
-        u.position = pos; u.tbType = tb; u.volume = 6; u.tone1 = 3; u.tone2 = 7; u.toneWiring = pos % 2;
+        u.position = pos; u.tbType = tb; u.volume = 6; u.tone1 = 3;
         auto v = makeVirtual(u, {}), r = makeRecording(u, {});
         for (double f : {50.0, 500.0, 3000.0, 12000.0})
             REQUIRE(std::abs(evalRatio(makeRatio(v, r), f) / (directH(v, f) / directH(r, f)) - 1.0) < 1e-6);
