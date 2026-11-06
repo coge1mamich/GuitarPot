@@ -1,5 +1,6 @@
 #include "plugin/gui/SettingsTabs.h"
 
+#include <cmath>
 #include <vector>
 
 #include "circuit/Parts.h"
@@ -10,6 +11,44 @@
 namespace potlab::gui {
 
 namespace {
+// A slider whose Cmd-click (Ctrl-click off macOS) returns it to its default instead of starting a drag.
+class CmdResetSlider : public juce::Slider {
+public:
+    std::function<void()> onReset;
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        swallow_ = e.mods.isCommandDown();
+        if (swallow_) { if (onReset) onReset(); return; }
+        juce::Slider::mouseDown(e);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { if (!swallow_) juce::Slider::mouseDrag(e); }
+    void mouseUp(const juce::MouseEvent& e) override { if (!swallow_) juce::Slider::mouseUp(e); swallow_ = false; }
+
+private:
+    bool swallow_ = false;
+};
+
+// A typed value: a number with an optional SI prefix (p n u/µ k M) and unit; with no prefix the number is in
+// `defaultScale` (the unit the row displays). NaN when there is no number.
+double parseSi(const juce::String& text, double defaultScale) {
+    const auto t = text.trim();
+    int i = 0;
+    while (i < t.length() && juce::String("+-0123456789.").containsChar(t[i])) ++i;
+    if (i == 0) return std::nan("");
+    const double n = t.substring(0, i).getDoubleValue();
+    const auto rest = t.substring(i).trim();
+    double scale = defaultScale;
+    if (rest.isNotEmpty()) {
+        const auto c = rest[0];
+        if (c == 'p') scale = 1e-12;
+        else if (c == 'n') scale = 1e-9;
+        else if (c == 'u' || c == 0xB5) scale = 1e-6;
+        else if (c == 'k' || c == 'K') scale = 1e3;
+        else if (c == 'M') scale = 1e6;
+    }
+    return n * scale;
+}
+
 // Parameter strings use ASCII units ("kOhm", "uF"); show the proper symbols.
 juce::String prettyUnits(juce::String s) { return s.replace("Ohm", juce::String::fromUTF8("\xce\xa9")).replace("uF", juce::String::fromUTF8("\xc2\xb5" "F")); }
 }  // namespace
@@ -45,7 +84,17 @@ public:
         value_.setColour(juce::Label::textColourId, theme::accent);
         value_.setJustificationType(juce::Justification::centredRight);
         value_.setBorderSize(juce::BorderSize<int>(0));
-        value_.setInterceptsMouseClicks(false, false);
+        slider_.onReset = [this] {   // the guitar's own value for a pickup row, else the parameter's default
+            const double d = preset_ ? static_cast<double>(preset_())
+                                     : static_cast<double>(param_->convertFrom0to1(param_->getDefaultValue()));
+            slider_.setValue(d, juce::sendNotificationSync);
+        };
+        value_.setEditable(false, true, false);   // double-click the number to type a value
+        value_.setColour(juce::Label::textWhenEditingColourId, theme::text);
+        value_.setColour(juce::Label::backgroundWhenEditingColourId, theme::panel);
+        value_.setColour(juce::Label::outlineWhenEditingColourId, theme::accent);
+        value_.onTextChange = [this] { commitTyped(); };
+        value_.addMouseListener(this, false);   // Cmd-click on the number: back to the default (see mouseDown)
         addAndMakeVisible(value_);
         sliderAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts_, id, slider_);
         slider_.onValueChange = [this] { refresh(); };
@@ -107,6 +156,9 @@ public:
         button_.onClick = std::move(onClick);
         addAndMakeVisible(button_);
     }
+
+    // How a typed value becomes the parameter's plain value (NaN = not a number). Default: the parameter's own parser.
+    void setParser(std::function<double(const juce::String&)> p) { parser_ = std::move(p); }
 
     // A pot's value as radio buttons plus its taper as a push-to-flip A / B button, all on one row.
     void addPotAndTaper(const char* potId, const char* taperId) {
@@ -194,6 +246,16 @@ public:
         posUpdating_ = false;
     }
 
+    void commitTyped() {
+        if (param_ == nullptr) return;
+        const auto text = value_.getText();
+        double plain = std::nan("");
+        if (parser_) plain = parser_(text);
+        else plain = static_cast<double>(param_->convertFrom0to1(param_->getValueForText(text)));
+        if (!std::isnan(plain)) slider_.setValue(plain, juce::sendNotificationSync);   // clamped to the slider's range
+        refresh();   // shows the value actually taken (or restores the old one)
+    }
+
     static void setChoice(juce::AudioParameterChoice& p, int index) {
         p.beginChangeGesture();
         p.setValueNotifyingHost(p.convertTo0to1(static_cast<float>(index)));
@@ -220,11 +282,16 @@ public:
                 repaint();
             }
         }
+        if (value_.isBeingEdited()) return;
         value_.setText(fmt_ ? fmt_(param_->convertFrom0to1(param_->getValue())) : prettyUnits(param_->getCurrentValueAsText()),
                        juce::dontSendNotification);
     }
 
     bool isCollapsed() const { return collapsed_; }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.eventComponent == &value_ && e.mods.isCommandDown() && slider_.onReset) slider_.onReset();
+    }
 
     void mouseUp(const juce::MouseEvent& e) override {
         if (!header_ || !getLocalBounds().contains(e.getPosition()) || e.mouseWasDraggedSinceMouseDown()) return;
@@ -300,7 +367,7 @@ private:
     int controlWidth_ = 118;
     juce::Label name_, value_;
     juce::ComboBox combo_;
-    juce::Slider slider_;
+    CmdResetSlider slider_;
     juce::TextButton button_;
     juce::ToggleButton toggle_;
     std::vector<std::unique_ptr<juce::ToggleButton>> toggles_;
@@ -309,6 +376,7 @@ private:
     juce::AudioParameterChoice* potParam_ = nullptr;
     juce::AudioParameterChoice* taperParam_ = nullptr;
     bool updatingPot_ = false;
+    std::function<double(const juce::String&)> parser_;
     bool header_ = false, collapsed_ = false;
     std::function<void()> onToggle_;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> toggleAttachments_;
@@ -332,6 +400,7 @@ public:
     Row& add(const juce::String& label) {
         rows_.push_back(std::make_unique<Row>(apvts_, label));
         group_.push_back(group_.empty() ? -1 : currentGroup_);
+        hiddenRow_.push_back(false);
         addAndMakeVisible(*rows_.back());
         return *rows_.back();
     }
@@ -353,6 +422,7 @@ public:
         r.addHeader([this] { layoutFor(width_); });
         return r;
     }
+    Row& radios(const juce::String& label, const char* id, int width) { auto& r = add(label); r.addRadios(id, width); return r; }
     Row& potAndTaper(const juce::String& label, const char* potId, const char* taperId) { auto& r = add(label); r.addPotAndTaper(potId, taperId); return r; }
     Row& position(const juce::String& label) { auto& r = add(label); r.addPosition(); return r; }
     Row& toggle(const juce::String& label, const char* id, const juce::String& text) { auto& r = add(label); r.addToggle(id, text); return r; }
@@ -360,13 +430,18 @@ public:
 
     void refresh() { for (auto& r : rows_) r->refresh(); }
     void setRowEnabled(std::size_t index, bool e) { rows_[index]->setRowEnabled(e); }
+    void setRowHidden(std::size_t index, bool h) {
+        if (hiddenRow_[index] == h) return;
+        hiddenRow_[index] = h;
+        layoutFor(width_);
+    }
 
     void setRowHeight(int h) { rowHeight_ = h; }
     void layoutFor(int width) {
         width_ = width;
         int visible = 0;
         for (std::size_t i = 0; i < rows_.size(); ++i) {
-            const bool hidden = group_[i] >= 0 && rows_[static_cast<std::size_t>(group_[i])]->isCollapsed();
+            const bool hidden = hiddenRow_[i] || (group_[i] >= 0 && rows_[static_cast<std::size_t>(group_[i])]->isCollapsed());
             rows_[i]->setVisible(!hidden);
             if (!hidden) ++visible;
         }
@@ -385,7 +460,8 @@ public:
 private:
     juce::AudioProcessorValueTreeState& apvts_;
     std::vector<std::unique_ptr<Row>> rows_;
-    std::vector<int> group_;   // per row: the row index of the header it belongs to, -1 for none / headers
+    std::vector<bool> hiddenRow_;
+    std::vector<int> group_;  // per row: the row index of the header it belongs to, -1 for none / headers
     int currentGroup_ = -1, width_ = 0;
     int rowHeight_ = kRowHeight;
     int sliderWidth_ = 0;
@@ -402,6 +478,8 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     main.slider("Master tone", tone, knobValue).setControlWidth(230);
     // Pickup bypass = "Pot only" (pickup resonance damped away); vol / tone bypass = the pulled-up pots.
     main.toggles({ { pickupMode, "Pickup bypass" }, { volumeUp, "Vol bypass" }, { toneUp, "Tone bypass" } });
+    // The Gretsch's preset tone switch: shown only on that skin; any other guitar has it off (see makeUserParams).
+    main.radios("Preset switch", toneSwitch, 230);   // row 4
 
     // Parts: the pots, the tone cap, the treble bleed and the cable.
     auto& parts = *pages_[kPartsTab];
@@ -425,7 +503,10 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
         for (std::size_t k = 0; k < 3; ++k) {
             Row::Formatter fmt;
             if (k == 0) fmt = [](float v) { return juce::String(v, 2) + " H"; };
-            adv.slider(n + fields[k], kPickupParamIds[p][k], fmt).setPreset([this, p, k] {
+            auto& row = adv.slider(n + fields[k], kPickupParamIds[p][k], fmt);
+            const double unit = k == 0 ? 1.0 : (k == 1 ? 1e3 : 1e-12);   // typed bare numbers: H, kOhm, pF
+            row.setParser([unit](const juce::String& s) { return parseSi(s, unit); });
+            row.setPreset([this, p, k] {
                 return pickupPresetValue(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())), p, k);
             });
         }
@@ -435,12 +516,20 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     adv.choice("Tone cap type", tone1CapType);
     adv.slider("Tone cap dev.", tone1CapDev);
     adv.header("Volume treble bleed");
-    adv.slider("TB cap", tbCap);      // row 15
-    adv.slider("TB resistor", tbRes); // row 16
+    adv.slider("TB cap", tbCap)       // row 15
+        .setParser([](const juce::String& s) { return parseSi(s, 1e-9); });        // bare number: nF
+    adv.slider("TB resistor", tbRes)  // row 16
+        .setParser([](const juce::String& s) { return parseSi(s, 1e3); });         // bare number: kOhm
     adv.header("Interface");
-    adv.slider("Input Z", inputZ, [](float v) {
+    auto& inputRow = adv.slider("Input Z", inputZ, [](float v) {
         return v >= 1e6f ? juce::String(v / 1e6f, 2) + " M" : juce::String(juce::roundToInt(v / 1e3f)) + " k";
-    }).setPreset([] { return static_cast<float>(circuit::kInputZOhms); });
+    });
+    // A bare number is MOhm below 50 (0.3 -> 300k) and kOhm from 50 up (300 -> 300k).
+    inputRow.setParser([](const juce::String& s) {
+        const double bare = parseSi(s, 1.0);
+        return std::isnan(bare) ? bare : parseSi(s, bare < 50.0 ? 1e6 : 1e3);
+    });
+    inputRow.setPreset([] { return static_cast<float>(circuit::kInputZOhms); });
 
     static constexpr const char* kTitles[kNumTabs] { "Main", "Parts", "Adv" };
     for (int i = 0; i < kNumTabs; ++i) {
@@ -460,7 +549,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     }
 
     for (const char* id : { tbType, tone1CapType, tbCap, tbRes, tone1CapDev, guitar, position,
-                            volPotValue, volPotTaper, tonePotValue, tonePotTaper }) {
+                            volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
@@ -494,6 +583,7 @@ void SettingsTabs::refreshAll() {
         pickupsEdited_ = edited;
         repaint();
     }
+    pages_[kMainTab]->setRowHidden(4, juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) != circuit::kGretschGuitar);
     // Enable/disable dependent rows (spec 5.3 / 5.4).
     const int tb = juce::roundToInt(apvts_.getRawParameterValue(ids::tbType)->load());   // 0 None, 1 Cap, 2 Cap||R, 3 Cap+R
     pages_[kAdvTab]->setRowEnabled(15, tb != 0);                   // TB cap: unused with no treble bleed

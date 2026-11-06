@@ -32,6 +32,18 @@ IoStrip::IoStrip(const juce::String& label, juce::RangedAudioParameter& gain, ds
     : label_(label), gain_(gain), meter_(meter), knob_(label + " Gain"), attachment_(gain, knob_) {
     knob_.getProperties().set(PotLabLookAndFeel::kCompactProperty, true);
     addAndMakeVisible(knob_);
+    // Typing a gain: double-click the readout.
+    editor_.setMultiLine(false);
+    editor_.setJustification(juce::Justification::centred);
+    editor_.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::plain)));
+    editor_.setColour(juce::TextEditor::backgroundColourId, theme::panel);
+    editor_.setColour(juce::TextEditor::textColourId, theme::text);
+    editor_.setColour(juce::TextEditor::outlineColourId, theme::accent);
+    editor_.setColour(juce::TextEditor::focusedOutlineColourId, theme::accent);
+    editor_.onReturnKey = [this] { commitEditor(); };
+    editor_.onEscapeKey = [this] { editor_.setVisible(false); };
+    editor_.onFocusLost = [this] { editor_.setVisible(false); };
+    addChildComponent(editor_);
     startTimerHz(30);
 }
 
@@ -60,6 +72,34 @@ juce::Rectangle<float> IoStrip::barBounds() const {
 
 void IoStrip::mouseDown(const juce::MouseEvent& e) {
     if (barBounds().expanded(4.0f, 0.0f).contains(e.position)) meter_.resetClip();
+    if (e.mods.isCommandDown() && readoutBounds().contains(e.getPosition())) {   // Cmd-click the readout: default gain
+        gain_.beginChangeGesture();
+        gain_.setValueNotifyingHost(gain_.getDefaultValue());
+        gain_.endChangeGesture();
+    }
+}
+
+void IoStrip::mouseDoubleClick(const juce::MouseEvent& e) {
+    if (!e.mods.isCommandDown() && readoutBounds().contains(e.getPosition())) showEditor();
+}
+
+void IoStrip::showEditor() {
+    editor_.setBounds(readoutBounds().reduced(6, 0).withHeight(16).translated(0, -1));
+    editor_.setText(juce::String(gain_.convertFrom0to1(gain_.getValue()), 1), false);
+    editor_.setVisible(true);
+    editor_.grabKeyboardFocus();
+    editor_.selectAll();
+}
+
+void IoStrip::commitEditor() {
+    // Accept "-3", "-3.5", "+2 dB" and the U+2212 minus the readout itself uses.
+    const auto text = editor_.getText().replace(kMinus, "-").retainCharacters("+-.0123456789");
+    editor_.setVisible(false);
+    if (text.containsAnyOf("0123456789")) {
+        gain_.beginChangeGesture();
+        gain_.setValueNotifyingHost(gain_.convertTo0to1(static_cast<float>(text.getDoubleValue())));
+        gain_.endChangeGesture();
+    }
 }
 
 void IoStrip::paint(juce::Graphics& g) {

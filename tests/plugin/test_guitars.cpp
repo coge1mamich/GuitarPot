@@ -37,12 +37,12 @@ TEST_CASE("each guitar brings its own pickups") {
         CHECK(plainValue(p, ids::puFrontR) == Approx(static_cast<float>(pk[0].R)));
         CHECK(plainValue(p, ids::puFrontCp) == Approx(static_cast<float>(pk[0].Cp)));
     }
-    // The inductances differ guitar to guitar: P-90 > PAF > Gretsch > Tele bridge > Strat.
+    // The inductances differ guitar to guitar: P-90 > PAF > Tele bridge > Strat > Gretsch (Filter'Tron, low L).
     auto rearL = [](int g) { return c::kGuitars[static_cast<std::size_t>(g)].pickups[2].L; };
     CHECK(rearL(0) > rearL(3));
-    CHECK(rearL(3) > rearL(4));
-    CHECK(rearL(4) > rearL(2));
+    CHECK(rearL(3) > rearL(2));
     CHECK(rearL(2) > rearL(1));
+    CHECK(rearL(1) > rearL(4));
     // The Telecaster's two pickups are not alike.
     CHECK(c::kGuitars[2].pickups[2].L > c::kGuitars[2].pickups[0].L);
 }

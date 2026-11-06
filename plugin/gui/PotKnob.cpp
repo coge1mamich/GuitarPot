@@ -23,6 +23,10 @@ void PotKnob::reanchor(const juce::MouseEvent& e) {
 
 void PotKnob::mouseDown(const juce::MouseEvent& e) {
     if (!isEnabled() || isPulledUp() || e.mods.isPopupMenu()) return;   // a pulled-up knob is out of the circuit: it stays put
+    if (e.mods.isCommandDown()) {   // Cmd-click: back to the default value (no drag follows)
+        if (isDoubleClickReturnEnabled()) setValue(getDoubleClickReturnValue(), juce::sendNotificationSync);
+        return;
+    }
     dragging_ = true;
     fine_ = e.mods.isShiftDown();
     reanchor(e);

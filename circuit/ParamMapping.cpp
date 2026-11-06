@@ -38,12 +38,8 @@ CircuitSettings makeVirtual(const UserParams& u, const SourceParams& r) {
     s.cableMeters = u.cableBypass ? 0.0 : u.cableLen;
     s.rIn = r.inputOhms;
     s.pickups = r.pickups;
-    // Pot only (pickup bypass): the pickup's resonance is damped away, and the cable and the interface input go with
-    // it, so with the pots bypassed too nothing is left in the signal path.
-    if (u.potOnly) {
-        s.cableMeters = 0.0;
-        s.rIn = kIdealInputOhms;
-    }
+    // Pot only (pickup bypass) damps the pickup's resonance away (see SourceParams) and nothing else: the cable and the
+    // interface input stay as set; the cable has its own bypass.
     return s;
 }
 

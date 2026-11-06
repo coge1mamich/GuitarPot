@@ -15,6 +15,7 @@ namespace potlab::gui {
 namespace {
 constexpr float kPlotLeft = 30.0f, kPlotRight = 8.0f, kPlotTop = 26.0f, kPlotBottom = 18.0f;
 constexpr float kDbRanges[] { 6.0f, 12.0f, 18.0f, 24.0f, 36.0f, 48.0f };
+constexpr float kTopFraction = 0.25f;   // headroom above 0 dB, as a fraction of the depth below it
 constexpr int kNumRanges = static_cast<int>(std::size(kDbRanges));
 constexpr const char* kRangeProperty = "graphDbRange";   // index into kDbRanges, stored in the APVTS state
 
@@ -29,7 +30,7 @@ juce::Font monoFont(float h) { return juce::Font(juce::FontOptions(juce::Font::g
 ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCount_(p.stateRestoredCount()) {
     for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
 
-    rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 2)));
+    rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 3)));
     rangeButton_.setTooltip("Vertical scale (click to change)");
     rangeButton_.onClick = [this] { cycleRange(); };
     applyRange();
@@ -49,7 +50,7 @@ ResponseGraph::~ResponseGraph() {
 }
 
 void ResponseGraph::applyRange() {
-    rangeButton_.setButtonText(juce::String(juce::CharPointer_UTF8("\xc2\xb1")) + juce::String(juce::roundToInt(kDbRanges[rangeIndex_])) + "dB");
+    rangeButton_.setButtonText(juce::String(juce::CharPointer_UTF8("\xe2\x88\x92")) + juce::String(juce::roundToInt(kDbRanges[rangeIndex_])) + "dB");
 }
 
 void ResponseGraph::cycleRange() {
@@ -124,15 +125,23 @@ void ResponseGraph::paint(juce::Graphics& g) {
     const auto plot = plotArea();
     const float dbMax = kDbRanges[rangeIndex_];
     const float step = dbMax <= 12.0f ? 3.0f : dbMax <= 24.0f ? 6.0f : 12.0f;   // grid spacing
-    auto yOf = [&](float db) { return plot.getBottom() - (db + dbMax) / (2.0f * dbMax) * plot.getHeight(); };
+    // An attenuator: the scale reaches `dbMax` down but only a quarter of that up (headroom for a resonance peak), so
+    // the 0 dB line sits at the same height (a fifth from the top) whatever the range.
+    const float dbTop = dbMax * kTopFraction;
+    auto yOf = [&](float db) { return plot.getBottom() - (db + dbMax) / (dbMax + dbTop) * plot.getHeight(); };
+    auto gridDbs = [&] {
+        std::vector<float> v;
+        for (float db = -dbMax; db <= dbTop + 0.01f; db += step)
+            if (std::abs(db) > 0.01f) v.push_back(db);
+        return v;
+    }();
     auto xOfHz = [&](double hz) {
         return plot.getX() + static_cast<float>(std::log(hz / 20.0) / std::log(1000.0)) * plot.getWidth();
     };
 
     // Grid: 100 Hz / 1 kHz / 10 kHz verticals; a horizontal every 6 dB (0 dB brighter, the others fainter).
     g.setColour(theme::panelLine.withMultipliedAlpha(0.5f));
-    for (float db = step; db <= dbMax + 0.01f; db += step)
-        for (float d : { db, -db }) g.drawHorizontalLine(juce::roundToInt(yOf(d)), plot.getX(), plot.getRight());
+    for (float d : gridDbs) g.drawHorizontalLine(juce::roundToInt(yOf(d)), plot.getX(), plot.getRight());
     g.setColour(theme::panelLine);
     g.drawHorizontalLine(juce::roundToInt(yOf(0.0f)), plot.getX(), plot.getRight());
     for (double hz : { 100.0, 1000.0, 10000.0 }) g.drawVerticalLine(juce::roundToInt(xOfHz(hz)), plot.getY(), plot.getBottom());
@@ -143,10 +152,9 @@ void ResponseGraph::paint(juce::Graphics& g) {
     g.setColour(theme::dim);
     g.setFont(monoFont(9.0f));
     g.drawText("0dB", 2, juce::roundToInt(yOf(0.0f)) - 5, 28, 10, juce::Justification::centredLeft, false);
-    for (float db = step; db <= dbMax + 0.01f; db += step)
-        for (float d : { db, -db })
-            g.drawText((d > 0 ? "+" : "") + juce::String(juce::roundToInt(d)), 2, juce::roundToInt(yOf(d)) - 5, 28, 10,
-                       juce::Justification::centredLeft, false);
+    for (float d : gridDbs)
+        g.drawText((d > 0 ? "+" : "") + juce::String(juce::roundToInt(d)), 2, juce::roundToInt(yOf(d)) - 5, 28, 10,
+                   juce::Justification::centredLeft, false);
     for (auto [hz, label] : { std::pair { 20.0, "20" }, std::pair { 50.0, "50" }, std::pair { 100.0, "100" }, std::pair { 200.0, "200" }, std::pair { 500.0, "500" },
                               std::pair { 1000.0, "1k" }, std::pair { 2000.0, "2k" }, std::pair { 5000.0, "5k" },
                               std::pair { 10000.0, "10k" }, std::pair { 20000.0, "20k" } }) {
@@ -173,23 +181,10 @@ void ResponseGraph::paint(juce::Graphics& g) {
     {
         juce::Graphics::ScopedSaveState s(g);
         g.reduceClipRegion(plot.expanded(0.0f, 2.0f).toNearestInt());
-        // Inactive slot: dashed dim 1.3 px (dash 4 / gap 3).
-        const juce::Path ip = curve(inactive_);
-        juce::Path dashed;
-        const float dashes[] = { 4.0f, 3.0f };
-        juce::PathStrokeType(1.3f).createDashedStroke(dashed, ip, dashes, 2);
-        g.setColour(theme::dim);
-        g.fillPath(dashed);
-        // Active slot: solid accent 2 px.
+        // Only the active slot is drawn (solid accent 2 px); the other slot is not shown.
         g.setColour(theme::accent);
         g.strokePath(curve(active_), juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-
-    // Legend, top right.
-    g.setFont(PotLabLookAndFeel::sansFont(10.0f));
-    const auto legend = juce::Rectangle<int>(getWidth() - 10 - 150, 6, 150, 14);
-    g.setColour(theme::dim);
-    g.drawText(juce::String(juce::CharPointer_UTF8("\xe2\x80\x94 ")) + "active   - - other slot", legend, juce::Justification::centredRight, false);
 
     g.setColour(theme::panelLine);
     g.drawRoundedRectangle(bounds.reduced(0.5f), 8.0f, 1.0f);

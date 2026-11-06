@@ -46,7 +46,7 @@ constexpr std::array<GuitarModel, 5> kGuitars {{
     { "Les Paul (PAF)", Layout::twoPickupTones,
       {{ {3.9, 7600, 150e-12}, {3.9, 7600, 150e-12}, {4.4, 8200, 150e-12} }} },   // 1950s PAF
     { "Gretsch Tennessean", Layout::twoPickupOneTone,
-      {{ {3.5, 4600, 120e-12}, {3.5, 4600, 120e-12}, {3.6, 4800, 120e-12} }} },
+      {{ {1.4, 3800, 120e-12}, {1.4, 3800, 120e-12}, {1.7, 4200, 120e-12} }} },   // Filter'Tron: ~4k, low L (repro figures)
 }};
 constexpr int kGretschGuitar = 4;
 // Gretsch tone switch: 0 = slight roll-off, 1 = off, 2 = medium roll-off. A stop other than "off" adds a second tone

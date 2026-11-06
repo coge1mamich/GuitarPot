@@ -104,7 +104,7 @@ std::unique_ptr<juce::AudioParameterFloat> knob(const char* id, const char* name
 
 std::unique_ptr<juce::AudioParameterFloat> gainDb(const char* id, const char* name) {
     return std::make_unique<juce::AudioParameterFloat>(
-        pid(id), name, juce::NormalisableRange<float>(-24.0f, 24.0f), 0.0f,
+        pid(id), name, juce::NormalisableRange<float>(-48.0f, 48.0f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel("dB"));
 }
 

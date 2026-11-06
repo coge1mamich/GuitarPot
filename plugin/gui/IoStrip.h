@@ -24,9 +24,14 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
 
 private:
     void timerCallback() override;
+    juce::Rectangle<int> readoutBounds() const { return { 0, 94, getWidth(), 14 }; }
+    void showEditor();
+    void commitEditor();
+    juce::TextEditor editor_;
     juce::Rectangle<float> barBounds() const;
 
     juce::String label_;
