@@ -66,7 +66,7 @@ void PotLabLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b,
     if (b.getProperties().contains(kTabProperty)) {
         if (b.getToggleState()) {
             g.setColour(theme::accent);
-            g.fillRect(r.getX(), r.getBottom() - 2.0f, r.getWidth(), 2.0f);
+            g.fillRect(r.getX(), r.getY(), 2.0f, r.getHeight());
         }
         return;
     }
@@ -82,6 +82,14 @@ void PotLabLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b, b
     const bool filled = b.getProperties().contains(kFillWhenOnProperty) && b.getToggleState();
     g.setColour(filled ? juce::Colour(0xff1a1208) : tab && !b.getToggleState() ? theme::dim : theme::accent);
     g.setFont(sansFont(11.0f));
+    if (tab) {   // the side tabs read top to bottom
+        const auto c = b.getLocalBounds().getCentre().toFloat();
+        juce::Graphics::ScopedSaveState s(g);
+        g.addTransform(juce::AffineTransform::rotation(juce::MathConstants<float>::halfPi, c.x, c.y));
+        g.drawText(b.getButtonText(), juce::Rectangle<int>(b.getHeight(), b.getWidth()).withCentre(b.getLocalBounds().getCentre()),
+                   juce::Justification::centred, false);
+        return;
+    }
     g.drawText(b.getButtonText(), b.getLocalBounds(), juce::Justification::centred, false);
 }
 

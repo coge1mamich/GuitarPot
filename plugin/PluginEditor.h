@@ -34,7 +34,7 @@ public:
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
     // Graph and menu stacked on the left; the guard (switch + volume + tone) is a tall column on the right.
     static inline const juce::Rectangle<int> kGraphRegion { 86, 174, 522, 252 };
-    static inline const juce::Rectangle<int> kTabsRegion { 268, 14, 340, 148 };
+    static inline const juce::Rectangle<int> kTabsRegion { 256, 14, 352, 148 };
     static inline const juce::Rectangle<int> kInStrip { 0, 0, 72, 440 };
     static inline const juce::Rectangle<int> kOutStrip { 828, 0, 72, 440 };
     static inline const juce::Rectangle<int> kGuardRegion { 616, 8, 198, 424 };

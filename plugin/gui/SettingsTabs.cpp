@@ -707,10 +707,10 @@ void SettingsTabs::timerCallback() {
 
 void SettingsTabs::resized() {
     auto r = getLocalBounds();
-    auto strip = r.removeFromTop(kTabHeight);
-    constexpr int w = 64;   // the tabs sit at the left, each a fixed width
-    strip.removeFromLeft(4);
-    for (auto& b : tabButtons_) b.setBounds(strip.removeFromLeft(w));
+    auto strip = r.removeFromRight(kTabWidth);   // the tabs stand in a column at the right, each a fixed height
+    const int h = strip.getHeight() / kNumTabs;   // the tabs share the whole column
+    for (std::size_t i = 0; i < kNumTabs; ++i)
+        tabButtons_[i].setBounds(i + 1 == kNumTabs ? strip : strip.removeFromTop(h));
     r.reduce(6, 3);
     for (std::size_t i = 0; i < kNumTabs; ++i) {
         viewports_[i]->setBounds(r);
@@ -723,12 +723,12 @@ void SettingsTabs::paintOverChildren(juce::Graphics& g) {
     if (!pickupsEdited_) return;
     const auto b = tabButtons_[kAdvTab].getBounds();
     g.setColour(theme::accent);
-    g.fillEllipse(juce::Rectangle<float>(6.0f, 6.0f).withCentre({ static_cast<float>(b.getRight()) - 9.0f, static_cast<float>(b.getY()) + 8.0f }));
+    g.fillEllipse(juce::Rectangle<float>(6.0f, 6.0f).withCentre({ static_cast<float>(b.getX()) + 6.0f, static_cast<float>(b.getY()) + 6.0f }));
 }
 
 void SettingsTabs::paint(juce::Graphics& g) {
     g.setColour(theme::panelLine);
-    g.fillRect(0, kTabHeight - 1, getWidth(), 1);
+    g.fillRect(getWidth() - kTabWidth, 0, 1, getHeight());
 }
 
 }  // namespace potlab::gui

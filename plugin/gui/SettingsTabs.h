@@ -27,7 +27,7 @@ public:
     void paint(juce::Graphics&) override;
     void paintOverChildren(juce::Graphics&) override;
 
-    static constexpr int kTabHeight = 25;
+    static constexpr int kTabWidth = 20;
     static constexpr int kRowHeight = 22;
     static constexpr int kNumTabs = 2;
     static constexpr int kMainTab = 0, kAdvTab = 1;
