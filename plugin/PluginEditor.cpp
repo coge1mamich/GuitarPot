@@ -255,18 +255,21 @@ struct SkinSwitcher : public juce::Component {
         juce::Path left, rightArrow;
         left.addTriangle(10.0f, cy - 4.0f, 10.0f, cy + 4.0f, 4.0f, cy);
         rightArrow.addTriangle(right - 10.0f, cy - 4.0f, right - 10.0f, cy + 4.0f, right - 4.0f, cy);
-        const auto ink = skin.vintageToggle ? juce::Colour(0xfff1e2bd) : skin.headerInk();
+        // White lettering with a soft dark edge, so it reads on every body finish.
+        const juce::Colour ink(0xfffaf6ea), edge(0xaa000000);
+        const auto shadow = juce::AffineTransform::translation(0.0f, 1.0f);
+        g.setColour(edge);
+        g.fillPath(left, shadow);
+        g.fillPath(rightArrow, shadow);
         g.setColour(ink);
         g.fillPath(left);
         g.fillPath(rightArrow);
         g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.1f));
-        // Two lines, split at the space that balances them best ("LP Special / TV Yellow").
-        const juce::String name(skin.name);
-        int split = -1, best = 1 << 20;
-        for (int i = 0; i < name.length(); ++i)
-            if (name[i] == ' ' && std::abs(2 * i - (name.length() - 1)) < best) { best = std::abs(2 * i - (name.length() - 1)); split = i; }
-        const auto text = split < 0 ? name : name.substring(0, split) + "\n" + name.substring(split + 1);
-        g.drawFittedText(text, getLocalBounds().reduced(18, 0), juce::Justification::centred, 2, 1.0f);
+        const juce::String text(skin.shortName != nullptr ? skin.shortName : skin.name);
+        g.setColour(edge);
+        g.drawFittedText(text, getLocalBounds().reduced(18, 0).translated(0, 1), juce::Justification::centred, 1, 1.0f);
+        g.setColour(ink);
+        g.drawFittedText(text, getLocalBounds().reduced(18, 0), juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
@@ -296,7 +299,7 @@ struct PotLabEditor::Canvas : public juce::Component {
     void lookAndFeelChanged() override { updateHeader(); }
 
     // The skin name, centred over the guard, in the skin's header row.
-    void updateHeader() { skinSwitcher.setBounds(PotLabEditor::kSelectorRegion.getCentreX() - 70, PotLabEditor::kSelectorRegion.getY() - 8, 140, 28); }
+    void updateHeader() { skinSwitcher.setBounds(PotLabEditor::kSelectorRegion.getCentreX() - 60, PotLabEditor::kSelectorRegion.getY() + 7, 120, 18); }
 
     SkinSwitcher skinSwitcher;
     CableArt cable;
@@ -360,8 +363,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     const int kKnobBlockH = 122;
     const int knobD = kKnobBlockH - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
     const int cx = kGuardRegion.getCentreX();
-    const int switchCy = kSelectorRegion.getY() + 78;   // a little higher: the cable goes under the selector
-    canvas_->cable.setBounds(kSelectorRegion.getCentreX() - 85, kSelectorRegion.getY() + 131, 170, 25);
+    const int switchCy = kSelectorRegion.getY() + 97;   // centred in the region with the switcher above it
+    canvas_->cable.setBounds(kGuardRegion.getCentreX() - 85, kGuardRegion.getBottom() - 54, 170, 25);   // bottom right, towards the OUT strip
     canvas_->cable.onDoubleClick = [this] { cableWatch_.setValueAsCompleteGesture(canvas_->cable.bypassed ? 0.0f : 1.0f); };
     cableWatch_.sendInitialUpdate();
     selector_.setBounds(kSelectorRegion.getCentreX() - gui::PositionSelector::kWidth / 2, switchCy - gui::PositionSelector::kHeight / 2,

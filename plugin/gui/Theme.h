@@ -63,6 +63,7 @@ struct Skin {
     SelectorStyle selector;
     bool vintageToggle;    // toggle switch: cream plate with orange lettering and an amber tip, instead of black
     juce::Colour binding;  // cream binding round the body's edge (transparent = none)
+    const char* shortName = nullptr;   // the guitar alone, without the finish: what the skin switcher shows
 
     // The brand / skin-name row. On a control plate it sits on the body above the plate, in cream, so it stays
     // where it is on the other skins (and clear of the pickup selector, which reaches up into the plate's header).
@@ -82,7 +83,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff4a3a14), juce::Colour(0xff3d2f10), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::lpSpeed, SelectorStyle::toggle, false, juce::Colours::transparentBlack },
+          KnobStyle::lpSpeed, SelectorStyle::toggle, false, juce::Colours::transparentBlack, "LP Special" },
         { "Strat Sunburst",
           true, 4,
           { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
@@ -93,7 +94,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xfff5f2e9), juce::Colour(0xffe4dfce), juce::Colour(0xffd8d2bf),
           juce::Colour(0xff5b5444), juce::Colour(0xff4a4538), juce::Colour(0xffb3401f),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::stratHat, SelectorStyle::slideTip, false, juce::Colours::transparentBlack },
+          KnobStyle::stratHat, SelectorStyle::slideTip, false, juce::Colours::transparentBlack, "Stratocaster" },
         { "Tele Red",
           true, 4,
           { juce::Colour(0xffd9482f), juce::Colour(0xffc43425), juce::Colour(0xff9d2418), juce::Colour(0xff5e100a) },
@@ -104,7 +105,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xffd7d8d6), juce::Colour(0xff9c9e9c), juce::Colour(0xffe0e1df),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::teleBarrel, SelectorStyle::lever, false, juce::Colours::transparentBlack },
+          KnobStyle::teleBarrel, SelectorStyle::lever, false, juce::Colours::transparentBlack, "Telecaster" },
         { "LP Honey Burst",
           true, 4,
           { juce::Colour(0xfff0b840), juce::Colour(0xffdd9a2e), juce::Colour(0xffb4481a), juce::Colour(0xff4a170a) },
@@ -115,7 +116,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xff2f1a08), juce::Colour(0xff2a1606), juce::Colour(0xff8c2410),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::lpTopHat, SelectorStyle::toggle, true, juce::Colours::transparentBlack },
+          KnobStyle::lpTopHat, SelectorStyle::toggle, true, juce::Colours::transparentBlack, "LP Standard" },
         { "Tennessean Dark Cherry",
           true, 4,
           { juce::Colour(0xff7e2a16), juce::Colour(0xff651f10), juce::Colour(0xff3f130a), juce::Colour(0xff1d0805) },
@@ -126,7 +127,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff1d1b1a), juce::Colour(0xff0b0a0a), juce::Colour(0xff3a3633),
           juce::Colour(0xffe6d6ac), juce::Colour(0xffefe2bd), juce::Colour(0xffffcf6a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::gretschG, SelectorStyle::miniToggle, false, juce::Colour(0xffefe6c8) },
+          KnobStyle::gretschG, SelectorStyle::miniToggle, false, juce::Colour(0xffefe6c8), "Tennessean" },
     };
     return skins[static_cast<int>(id)];
 }
