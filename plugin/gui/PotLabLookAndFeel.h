@@ -41,6 +41,7 @@ public:
 
     // A TextButton carrying this property is drawn as a tab (accent underline when toggled on).
     static constexpr const char* kTabProperty = "potlabTab";
+    static constexpr const char* kFillWhenOnProperty = "potlabFillWhenOn";   // a toggle button filled with the accent while on
 
     static juce::String formatKnobValue(double v);
     static juce::Font serifFont(float height, int style = juce::Font::plain);

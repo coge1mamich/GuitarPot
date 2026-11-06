@@ -181,16 +181,66 @@ struct Backdrop : public juce::Component {
             }
         }
 
-        g.setColour(skin.headerBrand());
-        g.setFont(PotLabLookAndFeel::serifFont(15.0f, juce::Font::italic).withExtraKerningFactor(0.04f));
-        g.drawText("GuitarPot", juce::Rectangle<int>(PotLabEditor::kGuardRegion.getX() + 18, skin.headerY - 4, 80, 22), juce::Justification::centredLeft, false);
-
         // Placeholder panel (tabs); the graph panel paints itself.
         for (auto r : { PotLabEditor::kTabsRegion }) {
             g.setColour(theme::panel);
             g.fillRoundedRectangle(r.toFloat(), 8.0f);
             g.setColour(theme::panelLine);
             g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 8.0f, 1.0f);
+        }
+    }
+};
+
+// A straight cable, drawn flat: a straight 6.3 mm plug at each end, a break in between.
+// Double-click bypasses the cable (it fades while bypassed).
+struct CableArt : public juce::Component {
+    std::function<void()> onDoubleClick;
+    bool bypassed = false;
+
+    CableArt() { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+
+    void setBypassed(bool b) { bypassed = b; setAlpha(b ? 0.3f : 1.0f); repaint(); }
+    void mouseDoubleClick(const juce::MouseEvent&) override { if (onDoubleClick) onDoubleClick(); }
+
+    void paint(juce::Graphics& g) override {
+        g.addTransform(juce::AffineTransform::scale(static_cast<float>(getWidth()) / 200.0f));   // designed on 200 x 30
+        constexpr float cy = 15.0f;
+        const juce::Colour black(0xff131313), rib(0xff2c2c2e), red(0xffb3392a);
+        // A 6.3 mm plug pointing right, ending at x = 198: ribbed strain relief, sleeve, nickel barrel with its
+        // insulating ring, rounded tip. Drawn once and mirrored for the other end.
+        auto plug = [&] {
+            g.setColour(black);
+            g.fillRoundedRectangle(134.0f, cy - 8.0f, 26.0f, 16.0f, 3.0f);
+            g.setColour(rib);
+            for (int i = 0; i < 5; ++i) g.fillRect(137.0f + 4.5f * static_cast<float>(i), cy - 7.0f, 2.2f, 14.0f);
+            g.setColour(juce::Colour(0xff0a0a0a));
+            g.fillRect(160.0f, cy - 6.0f, 8.0f, 12.0f);
+            const juce::Rectangle<float> barrel(168.0f, cy - 4.8f, 24.0f, 9.6f);
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff7f7f5), 0.0f, barrel.getY(), juce::Colour(0xff777a7e), 0.0f, barrel.getBottom(), false));
+            g.fillRect(barrel);
+            g.setColour(red);
+            g.fillRect(186.5f, cy - 4.8f, 2.4f, 9.6f);
+            const juce::Rectangle<float> tip(192.0f, cy - 3.4f, 6.0f, 6.8f);
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff7f7f5), 0.0f, tip.getY(), juce::Colour(0xff777a7e), 0.0f, tip.getBottom(), false));
+            g.fillRoundedRectangle(tip, 3.0f);
+        };
+
+        // The cable between them, with a gap for the break.
+        for (const auto& seg : { juce::Line<float>(40.0f, cy, 94.0f, cy), juce::Line<float>(106.0f, cy, 160.0f, cy) }) {
+            g.setColour(black);
+            g.drawLine(seg, 5.0f);
+            g.setColour(juce::Colour(0x40ffffff));
+            g.drawLine(seg.getStartX(), seg.getStartY() - 1.3f, seg.getEndX(), seg.getEndY() - 1.3f, 0.9f);
+        }
+        g.setColour(juce::Colour(0xff2a7bd0));   // the break marks
+        g.drawLine(95.0f, cy + 7.0f, 101.0f, cy - 7.0f, 1.5f);
+        g.drawLine(99.0f, cy + 7.0f, 105.0f, cy - 7.0f, 1.5f);
+
+        plug();
+        {
+            juce::Graphics::ScopedSaveState mirrored(g);
+            g.addTransform(juce::AffineTransform::scale(-1.0f, 1.0f).translated(200.0f, 0.0f));
+            plug();
         }
     }
 };
@@ -205,11 +255,18 @@ struct SkinSwitcher : public juce::Component {
         juce::Path left, rightArrow;
         left.addTriangle(10.0f, cy - 4.0f, 10.0f, cy + 4.0f, 4.0f, cy);
         rightArrow.addTriangle(right - 10.0f, cy - 4.0f, right - 10.0f, cy + 4.0f, right - 4.0f, cy);
-        g.setColour(skin.headerInk());
+        const auto ink = skin.vintageToggle ? juce::Colour(0xfff1e2bd) : skin.headerInk();
+        g.setColour(ink);
         g.fillPath(left);
         g.fillPath(rightArrow);
         g.setFont(PotLabLookAndFeel::sansFont(10.0f).withExtraKerningFactor(0.1f));
-        g.drawText(skin.name, getLocalBounds().reduced(18, 0), juce::Justification::centred, false);
+        // Two lines, split at the space that balances them best ("LP Special / TV Yellow").
+        const juce::String name(skin.name);
+        int split = -1, best = 1 << 20;
+        for (int i = 0; i < name.length(); ++i)
+            if (name[i] == ' ' && std::abs(2 * i - (name.length() - 1)) < best) { best = std::abs(2 * i - (name.length() - 1)); split = i; }
+        const auto text = split < 0 ? name : name.substring(0, split) + "\n" + name.substring(split + 1);
+        g.drawFittedText(text, getLocalBounds().reduced(18, 0), juce::Justification::centred, 2, 1.0f);
     }
 
     void mouseUp(const juce::MouseEvent& e) override {
@@ -232,15 +289,17 @@ struct PotLabEditor::Canvas : public juce::Component {
     Canvas() {
         addAndMakeVisible(backdrop_);
         addAndMakeVisible(skinSwitcher);
+        addAndMakeVisible(cable);
         updateHeader();
     }
     void resized() override { backdrop_.setBounds(getLocalBounds()); }
     void lookAndFeelChanged() override { updateHeader(); }
 
-    // The skin name sits right of the "GuitarPot" mark, in the skin's header row.
-    void updateHeader() { skinSwitcher.setBounds(PotLabEditor::kGuardRegion.getX() + 84, skinOf(*this).headerY - 2, 160, 18); }
+    // The skin name, centred over the guard, in the skin's header row.
+    void updateHeader() { skinSwitcher.setBounds(PotLabEditor::kSelectorRegion.getCentreX() - 70, PotLabEditor::kSelectorRegion.getY() - 8, 140, 28); }
 
     SkinSwitcher skinSwitcher;
+    CableArt cable;
 
 private:
     Backdrop backdrop_;
@@ -261,6 +320,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
           selector_.setLocked(potOnly);   // faded means out of play: it cannot be moved
       }),
       guitarWatch_(*p.apvts.getParameter(ids::guitar), [this](float v) { applyGuitar(juce::roundToInt(v)); }),
+      cableWatch_(*p.apvts.getParameter(ids::cableBypass), [this](float v) { canvas_->cable.setBypassed(v > 0.5f); }),
       toneSwitch_(*p.apvts.getParameter(ids::toneSwitch)),
       graph_(p),
       tabs_(p.apvts),
@@ -300,13 +360,16 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     const int kKnobBlockH = 122;
     const int knobD = kKnobBlockH - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
     const int cx = kGuardRegion.getCentreX();
-    const int switchCy = kGuardRegion.getY() + 102;
-    selector_.setBounds(cx - gui::PositionSelector::kWidth / 2, switchCy - gui::PositionSelector::kHeight / 2,
+    const int switchCy = kSelectorRegion.getY() + 78;   // a little higher: the cable goes under the selector
+    canvas_->cable.setBounds(kSelectorRegion.getCentreX() - 85, kSelectorRegion.getY() + 131, 170, 25);
+    canvas_->cable.onDoubleClick = [this] { cableWatch_.setValueAsCompleteGesture(canvas_->cable.bypassed ? 0.0f : 1.0f); };
+    cableWatch_.sendInitialUpdate();
+    selector_.setBounds(kSelectorRegion.getCentreX() - gui::PositionSelector::kWidth / 2, switchCy - gui::PositionSelector::kHeight / 2,
                         gui::PositionSelector::kWidth, gui::PositionSelector::kHeight);
-    const int knobTop = kGuardRegion.getY() + 144;
+    const int knobTop = kGuardRegion.getY() + (kGuardRegion.getHeight() - 2 * kKnobBlockH - 8) / 2;
     volume_.setBounds(cx - kKnobBlockW / 2, knobTop, kKnobBlockW, kKnobBlockH);
     tone_.setBounds(cx - kKnobBlockW / 2, knobTop + kKnobBlockH + 8, kKnobBlockW, kKnobBlockH);
-    gretschKnobShift_ = 30;   // the Gretsch nudges the knobs right to make room for its tone switch
+    gretschKnobShift_ = 34;   // the Gretsch lifts the knobs to make room for its tone switch below
     layoutTone();
     guitarWatch_.sendInitialUpdate();
     potOnlyWatch_.sendInitialUpdate();
@@ -330,16 +393,16 @@ void PotLabEditor::applyGuitar(int guitar) {
     sendLookAndFeelChange();
 }
 
-// The Gretsch's tone switch sits left of the two knobs, which shift right to make room for it.
+// The Gretsch's tone switch sits under the tone knob; the knobs move up to make room, all on the guard's centre line.
 void PotLabEditor::layoutTone() {
-    const int dx = toneSwitch_.isVisible() ? gretschKnobShift_ : 0;
     const int kKnobBlockW = juce::roundToInt(110.0f * gui::kControlScale);
-    const int cx = kGuardRegion.getCentreX() + dx;
-    volume_.setBounds(volume_.getBounds().withX(cx - kKnobBlockW / 2));
-    tone_.setBounds(tone_.getBounds().withX(cx - kKnobBlockW / 2));
-    const int knobD = tone_.getHeight() - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
+    const int kKnobBlockH = 122;
+    const int cx = kGuardRegion.getCentreX();
+    const int top = kGuardRegion.getY() + (kGuardRegion.getHeight() - 2 * kKnobBlockH - 8) / 2 - gretschKnobShift_;   // the same place on every skin
+    volume_.setBounds(cx - kKnobBlockW / 2, top, kKnobBlockW, kKnobBlockH);
+    tone_.setBounds(cx - kKnobBlockW / 2, top + kKnobBlockH + 8, kKnobBlockW, kKnobBlockH);
     constexpr int sw = 104, sh = 70;
-    toneSwitch_.setBounds(kGuardRegion.getX() + 4, tone_.getY() + knobD / 2 - 32, sw, sh);
+    toneSwitch_.setBounds(cx - sw / 2, tone_.getBottom() - 4, sw, sh);
 }
 
 void PotLabEditor::resized() {

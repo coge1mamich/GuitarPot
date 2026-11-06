@@ -29,8 +29,8 @@ public:
 
     static constexpr int kTabHeight = 25;
     static constexpr int kRowHeight = 22;
-    static constexpr int kNumTabs = 3;
-    static constexpr int kMainTab = 0, kPartsTab = 1, kAdvTab = 2;
+    static constexpr int kNumTabs = 2;
+    static constexpr int kMainTab = 0, kAdvTab = 1;
 
 private:
     class Row;

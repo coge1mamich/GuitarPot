@@ -7,7 +7,7 @@
 
 namespace potlab {
 
-const std::array<const char*, 32> kAllParamIds {
+const std::array<const char*, 33> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
@@ -17,15 +17,15 @@ const std::array<const char*, 32> kAllParamIds {
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
-    ids::inputZ, ids::cableBypass,
+    ids::inputZ, ids::cableBypass, ids::tbOn,
 };
 
-const std::array<const char*, 17> kAbParamIds {
+const std::array<const char*, 18> kAbParamIds {
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
     ids::tone1CapValue, ids::tone1CapType,
     ids::tone1CapDev, ids::tbType, ids::tbCap, ids::tbRes, ids::cableLen,
-    ids::cableBypass,
+    ids::cableBypass, ids::tbOn,
 };
 
 namespace {
@@ -36,7 +36,7 @@ const juce::StringArray kPotChoices { "250k", "500k", "1M" };
 const juce::StringArray kTaperChoices { "A", "B" };
 const juce::StringArray kCapChoices { "0.1uF", "0.068uF", "0.047uF", "0.033uF", "0.022uF", "0.015uF", "0.01uF" };
 const juce::StringArray kCapTypeChoices { "Ceramic", "Polyester", "Polypropylene", "Paper in Oil" };
-const juce::StringArray kTbTypeChoices { "None", "Cap", "Cap || R", "Cap + R" };
+const juce::StringArray kTbTypeChoices { "Cap", "Cap || R", "Cap + R" };
 const juce::StringArray kPickupModeChoices { "Natural", "Pot only" };
 juce::StringArray kGuitarChoices() {
     juce::StringArray names;
@@ -156,6 +156,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                choice(ids::tonePotTaper, "Tone Taper", kTaperChoices, 0),
                choice(ids::tone1CapValue, "Tone Cap", kCapChoices, 2),
                std::move(cap1Type), std::move(cap1Dev),
+               std::make_unique<SwitchParameter>(pid(ids::tbOn), "Treble Bleed On", false),
                choice(ids::tbType, "Treble Bleed", kTbTypeChoices, 0),
                std::make_unique<juce::AudioParameterFloat>(pid(ids::tbCap), "TB Cap", logRange(470e-12f, 2.2e-9f), 1e-9f,
                                                            withUnit("F")),

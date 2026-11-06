@@ -38,6 +38,8 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
             .drawForPath(g, foot);
     }
 
+    paintPointWasher(g, v, R, k);
+
     // The front half of a vertical band at `radius` between two heights, filled with a glossy black that
     // has a narrow bright reflection on the left and a faint one on the right.
     auto wall = [&](float radius, float z0, float z1, float highlight) {
@@ -127,12 +129,7 @@ void paintSpeedKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle) 
         g.strokePath(glint, juce::PathStrokeType(1.3f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    // Fixed index at 12 o'clock, beyond the far side of the skirt.
-    const float tipY = v.project(polar(R, 0.0f), 0.0f).y - 1.5f * k;
-    juce::Path index;
-    index.addTriangle(o.x - 3.2f * k, tipY - 5.0f * k, o.x + 3.2f * k, tipY - 5.0f * k, o.x, tipY);
-    g.setColour(juce::Colour(0xff2a1f12));
-    g.fillPath(index);
+    paintPointPointer(g, v, R, k);   // chrome point setter at 12 o'clock
 }
 
 }  // namespace potlab::gui

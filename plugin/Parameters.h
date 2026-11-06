@@ -33,7 +33,8 @@ inline constexpr char tonePotTaper[] = "tonePotTaper";
 inline constexpr char tone1CapValue[] = "tone1CapValue";
 inline constexpr char tone1CapType[] = "tone1CapType";
 inline constexpr char tone1CapDev[] = "tone1CapDev";
-inline constexpr char tbType[] = "tbType";
+inline constexpr char tbOn[] = "tbOn";       // the treble bleed in or out of the circuit
+inline constexpr char tbType[] = "tbType";   // which bleed: Cap, Cap || R, Cap + R (see makeUserParams)
 inline constexpr char tbCap[] = "tbCap";
 inline constexpr char tbRes[] = "tbRes";
 inline constexpr char cableLen[] = "cableLen";
@@ -53,8 +54,8 @@ inline constexpr char puRearCp[] = "puRearCp";
 inline constexpr char inputZ[] = "inputZ";   // interface input impedance, Ohm
 }  // namespace ids
 
-extern const std::array<const char*, 32> kAllParamIds;   // every parameter, spec 5.1 - 5.5
-extern const std::array<const char*, 17> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
+extern const std::array<const char*, 33> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 18> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
 inline constexpr std::array<std::array<const char*, 3>, 3> kPickupParamIds {{
@@ -91,7 +92,7 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.toneTaper = i(ids::tonePotTaper);
     u.cap1Value = i(ids::tone1CapValue);
     u.cap1Type = i(ids::tone1CapType);
-    u.tbType = i(ids::tbType);
+    u.tbType = i(ids::tbOn) != 0 ? 1 + i(ids::tbType) : 0;   // circuit: 0 None, 1 Cap, 2 Cap || R, 3 Cap + R
     return u;
 }
 

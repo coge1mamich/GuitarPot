@@ -46,12 +46,12 @@ TEST_CASE("copy active to other") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
     setPlain(p, ids::tone, 2.5f);
-    setPlain(p, ids::tbType, 3.0f);
+    setPlain(p, ids::tbType, 2.0f);
     p.ab.copyActiveToOther();
     CHECK(p.ab.snapshotValue(ABState::Slot::B, ids::tone) == Approx(2.5f));
     p.ab.switchTo(ABState::Slot::B);
     CHECK(plainValue(p, ids::tone) == Approx(2.5f));
-    CHECK(plainValue(p, ids::tbType) == Approx(3.0f));
+    CHECK(plainValue(p, ids::tbType) == Approx(2.0f));
 }
 
 TEST_CASE("I/O params are untouched by A/B") {
@@ -145,7 +145,8 @@ TEST_CASE("factory presets apply") {
     CHECK(p.getCurrentProgram() == 1);
     CHECK(plainValue(p, ids::tone1CapValue) == Approx(4.0f));
     CHECK(plainValue(p, ids::tone1CapType) == Approx(1.0f));
-    CHECK(plainValue(p, ids::tbType) == Approx(2.0f));
+    CHECK(plainValue(p, ids::tbOn) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tbType) == Approx(1.0f));
     CHECK(plainValue(p, ids::tbCap) == Approx(1e-9f).epsilon(1e-4));
     CHECK(plainValue(p, ids::tbRes) == Approx(150e3f));
     CHECK(plainValue(p, ids::volume) == Approx(10.0f));
@@ -153,12 +154,13 @@ TEST_CASE("factory presets apply") {
     p.setCurrentProgram(2);
     CHECK(plainValue(p, ids::volPotValue) == Approx(1.0f));
     CHECK(plainValue(p, ids::tonePotValue) == Approx(1.0f));
-    CHECK(plainValue(p, ids::tbType) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tbOn) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tbType) == Approx(0.0f));
 
     p.setCurrentProgram(0);
     CHECK(plainValue(p, ids::tone1CapValue) == Approx(0.0f));
     CHECK(plainValue(p, ids::tone1CapType) == Approx(3.0f));
-    CHECK(plainValue(p, ids::tbType) == Approx(0.0f));
+    CHECK(plainValue(p, ids::tbOn) == Approx(0.0f));
     CHECK(plainValue(p, ids::volPotValue) == Approx(0.0f));
 }
 

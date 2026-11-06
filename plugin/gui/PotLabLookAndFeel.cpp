@@ -70,7 +70,8 @@ void PotLabLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b,
         }
         return;
     }
-    g.setColour(isOver ? theme::accent.withAlpha(0.18f) : juce::Colours::transparentBlack);
+    const bool filled = b.getProperties().contains(kFillWhenOnProperty) && b.getToggleState();
+    g.setColour(filled ? theme::accent : isOver ? theme::accent.withAlpha(0.18f) : juce::Colours::transparentBlack);
     g.fillRoundedRectangle(r.reduced(0.5f), 3.0f);
     g.setColour(theme::accent.withAlpha(0.7f));
     g.drawRoundedRectangle(r.reduced(0.5f), 3.0f, 1.0f);
@@ -78,7 +79,8 @@ void PotLabLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b,
 
 void PotLabLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool) {
     const bool tab = b.getProperties().contains(kTabProperty);
-    g.setColour(tab && !b.getToggleState() ? theme::dim : theme::accent);
+    const bool filled = b.getProperties().contains(kFillWhenOnProperty) && b.getToggleState();
+    g.setColour(filled ? juce::Colour(0xff1a1208) : tab && !b.getToggleState() ? theme::dim : theme::accent);
     g.setFont(sansFont(11.0f));
     g.drawText(b.getButtonText(), b.getLocalBounds(), juce::Justification::centred, false);
 }

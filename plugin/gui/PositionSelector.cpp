@@ -11,7 +11,7 @@
 namespace potlab::gui {
 
 namespace {
-constexpr float kSlotW = 150.0f, kSlotH = 12.0f, kSlotY = 22.0f + PositionSelector::kHeadroom, kMarkPad = 9.0f;
+constexpr float kSlotW = 132.0f, kSlotH = 11.0f, kSlotY = 22.0f + PositionSelector::kHeadroom, kMarkPad = 9.0f;
 
 // The Telecaster lever has three stops, left to right: front, mix, rear. Each stands for one of the
 // five circuit positions (1 rear, 2 rear + centre, 5 front). There is no rear + front position, so
@@ -54,7 +54,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
     juce::Graphics::ScopedSaveState scaled(g);
     g.addTransform(juce::AffineTransform::scale(kSize, kSize, pivot.x, pivot.y));
     const Oblique v(66.0f, pivot);
-    constexpr float kRadius = 26.0f, kHole = 10.0f, kThickness = 2.6f;
+    constexpr float kRadius = 28.0f, kHole = 10.0f, kThickness = 2.6f;
 
     juce::Path foot = v.circleAt(kRadius, 0.0f);
     juce::DropShadow(juce::Colour(0x99000000), 6, { 0, 3 }).drawForPath(g, foot);
@@ -118,27 +118,53 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
 
     const float lean = juce::degreesToRadians(38.0f * static_cast<float>(stop - 1));
     const juce::Point<float> dir(std::sin(lean), -std::cos(lean));
-    const auto tip = pivot + dir * 32.5f, shoulder = pivot + dir * 22.5f;
+    const auto shoulder = pivot + dir * 11.0f;
     g.setColour(juce::Colour(0xff6b6b70));
     g.drawLine({ pivot, shoulder }, 5.0f);
     g.setColour(juce::Colour(0xffe9e9ea));
     g.drawLine({ pivot, shoulder }, 3.0f);
 
-    // The tip: a fat rounded cylinder (black, or amber) with a soft sheen on its lit side and a thin glint.
+    // The tip: a "bell" cap that narrows towards its base, with a domed top (dark brown, or amber for the vintage
+    // plate), a soft sheen on its lit side and a thin glint.
     const juce::Point<float> side(-dir.y, dir.x);   // across the tip
-    const juce::PathStrokeType round(1.0f);
-    auto stroke = [&](juce::Point<float> a, juce::Point<float> b, float width, juce::Colour colour) {
+    constexpr float kBase = 5.0f, kWide = 8.6f, kStem = 21.0f;   // half widths at the base and the widest part; length of the stem
+    auto bell = [&](juce::Point<float> offset) {
         juce::Path p;
-        p.startNewSubPath(a);
-        p.lineTo(b);
-        g.setColour(colour);
-        g.strokePath(p, juce::PathStrokeType(width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        constexpr int n = 14;
+        auto at = [&](float u, float w) { return shoulder + offset + dir * u + side * w; };
+        for (int i = 0; i <= n; ++i) {   // one side up the stem, then over the dome
+            const float t = static_cast<float>(i) / n;
+            const auto pt = at(kStem * t, -(kBase + (kWide - kBase) * std::pow(t, 0.85f)));
+            if (i == 0) p.startNewSubPath(pt); else p.lineTo(pt);
+        }
+        for (int i = 1; i <= 24; ++i) {
+            const float a = pi * static_cast<float>(i) / 24.0f;
+            p.lineTo(at(kStem + kWide * std::sin(a) * 0.95f, -kWide * std::cos(a)));
+        }
+        for (int i = n; i >= 0; --i) {
+            const float t = static_cast<float>(i) / n;
+            p.lineTo(at(kStem * t, kBase + (kWide - kBase) * std::pow(t, 0.85f)));
+        }
+        p.closeSubPath();
+        return p;
     };
-    stroke(shoulder + juce::Point<float>(1.0f, 2.0f), tip + juce::Point<float>(1.0f, 2.0f), 17.0f,
-           vintage ? juce::Colour(0x55301204) : juce::Colour(0x55000000));
-    stroke(shoulder, tip, 17.0f, vintage ? juce::Colour(0xffd68c1d) : juce::Colour(0xff050505));
-    stroke(shoulder - side * 3.2f, tip - side * 3.2f, 5.6f, vintage ? juce::Colour(0xfff2bd4a) : juce::Colour(0xff2e2e32));
-    stroke(shoulder - side * 4.6f, tip - side * 4.6f, 1.3f, juce::Colour(0x99ffffff));
+    g.setColour(vintage ? juce::Colour(0x55301204) : juce::Colour(0x66000000));
+    g.fillPath(bell({ 1.0f, 2.0f }));
+    const auto body = bell({ 0.0f, 0.0f });
+    juce::ColourGradient fill(vintage ? juce::Colour(0xfff0b13c) : juce::Colour(0xff5a3a2e), (shoulder - side * kWide).x, (shoulder - side * kWide).y,
+                              vintage ? juce::Colour(0xff9a5b0c) : juce::Colour(0xff150a07), (shoulder + side * kWide).x, (shoulder + side * kWide).y, false);
+    fill.addColour(0.22, vintage ? juce::Colour(0xffe39a25) : juce::Colour(0xff3a2219));
+    fill.addColour(0.55, vintage ? juce::Colour(0xffc67912) : juce::Colour(0xff22110c));
+    g.setGradientFill(fill);
+    g.fillPath(body);
+    const auto glintA = shoulder - side * (kWide * 0.55f) + dir * (kStem + 1.5f);   // on the dome's lit shoulder
+    g.setColour(juce::Colour(0x66ffffff));
+    g.fillEllipse(juce::Rectangle<float>(4.0f, 2.6f).withCentre(glintA));
+    g.setColour(juce::Colour(0x44ffffff));
+    juce::Path edge;
+    edge.startNewSubPath(shoulder - side * (kBase + 1.2f) + dir * 1.5f);
+    edge.lineTo(shoulder - side * (kWide - 1.2f) + dir * (kStem - 0.5f));
+    g.strokePath(edge, juce::PathStrokeType(1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 // A Gretsch mini toggle: a small nickel nut seated in the body with a short chrome lever and a silver tip,
@@ -246,7 +272,7 @@ PositionSelector::PositionSelector(juce::RangedAudioParameter& position)
     position_ = juce::jlimit(1, 5, juce::roundToInt(param_.convertFrom0to1(param_.getValue())));
     attachment_.sendInitialUpdate();
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
-    setTitle("Recorded pickup");
+    setTitle("Recorded with");
 }
 
 float PositionSelector::markX(int i) const {
@@ -269,9 +295,12 @@ void PositionSelector::paint(juce::Graphics& g) {
     const bool mini = skin.selector == SelectorStyle::miniToggle;
     const bool lever = skin.selector != SelectorStyle::slideTip;   // three stops
     const bool noSlot = toggle || mini;
+    // The honey burst is dark where the selector sits now: its lettering goes cream.
+    const juce::Colour labelInk = skin.vintageToggle ? juce::Colour(0xfff1e2bd) : skin.ink;
     const float labelDy = toggle ? 24.0f : (mini ? 12.0f : 0.0f);   // the toggle's plate takes the room the slot's labels would use
-    if (skin.surface == Surface::bare && !noSlot) {   // no guard to sit in: a small nickel plate holds the slot
-        const auto plate = slot.expanded(12.0f, 6.0f);
+    if (!noSlot) {   // no guard to sit in: a small nickel plate holds the slot
+        auto plate = slot.expanded(12.0f, 6.0f);
+        if (skin.surface != Surface::bare) plate.setBottom(slot.getBottom() + 38.0f);   // the dark lettering sits on the plate too
         juce::Path shape;
         shape.addRoundedRectangle(plate, 7.0f);
         juce::DropShadow(juce::Colour(0x88000000), 6, { 0, 3 }).drawForPath(g, shape);
@@ -281,7 +310,7 @@ void PositionSelector::paint(juce::Graphics& g) {
         g.setColour(juce::Colour(0xff77756e));
         g.strokePath(shape, juce::PathStrokeType(1.0f));
         for (const float sx : { plate.getX() + 6.0f, plate.getRight() - 6.0f}) {
-            const auto screw = juce::Rectangle<float>(5.0f, 5.0f).withCentre({ sx, plate.getCentreY() });
+            const auto screw = juce::Rectangle<float>(5.0f, 5.0f).withCentre({ sx, slot.getCentreY() });
             g.setColour(juce::Colour(0xff8d8b84));
             g.fillEllipse(screw);
             g.setColour(juce::Colour(0xff55534e));
@@ -301,7 +330,7 @@ void PositionSelector::paint(juce::Graphics& g) {
     if (lever) {
         const int active = leverStopFor(position_);
         for (int i = 0; i < 3; ++i) {
-            g.setColour(i == active ? skin.markOn : skin.ink);
+            g.setColour(i == active ? (skin.vintageToggle ? juce::Colour(0xffffb347) : skin.markOn) : labelInk);
             g.setFont(PotLabLookAndFeel::sansFont(10.0f, i == active ? juce::Font::bold : juce::Font::plain)
                           .withExtraKerningFactor(0.12f));
             g.drawText(toggle ? kToggleLabels[i] : (mini ? kMiniLabels[i] : kLeverLabels[i]),
@@ -321,6 +350,13 @@ void PositionSelector::paint(juce::Graphics& g) {
                    juce::Rectangle<float>(markX(i) - 16.0f, slot.getBottom() + 9.0f, 32.0f, 13.0f).toNearestInt(),
                    juce::Justification::centred, false);
     }
+
+    // What this selector is: not the pickup being played, but the one the DI was recorded with.
+    g.setColour(labelInk.withAlpha(0.7f));
+    g.setFont(PotLabLookAndFeel::sansFont(7.5f).withExtraKerningFactor(0.2f));
+    g.drawText("RECORDED WITH",
+               juce::Rectangle<float>(left, slot.getBottom() + 24.0f + labelDy, kSlotW, 10.0f).toNearestInt(),
+               juce::Justification::centred, false);
 
     if (mini) {
         paintMiniToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_));

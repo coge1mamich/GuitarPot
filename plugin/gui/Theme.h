@@ -101,7 +101,7 @@ inline const Skin& skinFor(SkinId id) {
           0.25f,
           0.0f,
           Surface::controlPlate, 26,
-          juce::Colour(0xffc9c8c1), juce::Colour(0xff8d8c86), juce::Colour(0xffd8d6cf),
+          juce::Colour(0xffd7d8d6), juce::Colour(0xff9c9e9c), juce::Colour(0xffe0e1df),
           juce::Colour(0xff3a4047), juce::Colour(0xff2f343a), juce::Colour(0xffa8321a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::teleBarrel, SelectorStyle::lever, false, juce::Colours::transparentBlack },

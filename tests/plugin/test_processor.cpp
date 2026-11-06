@@ -63,7 +63,8 @@ TEST_CASE("parameter values map onto the circuit params") {
 
     setPlain(p, ids::position, 5.0f);
     setPlain(p, ids::tone1CapType, 3.0f);
-    setPlain(p, ids::tbType, 2.0f);
+    setPlain(p, ids::tbOn, 1.0f);
+    setPlain(p, ids::tbType, 1.0f);
     setPlain(p, ids::puMiddleR, 9000.0f);
     const auto u = potlab::makeUserParams(get);
     CHECK(u.position == 5);
@@ -193,7 +194,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 32);
+    CHECK(p.getParameters().size() == 33);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
@@ -207,9 +208,9 @@ TEST_CASE("one master tone") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 32);
-    CHECK(potlab::kAllParamIds.size() == 32);
-    CHECK(potlab::kAbParamIds.size() == 17);
+    CHECK(p.getParameters().size() == 33);
+    CHECK(potlab::kAllParamIds.size() == 33);
+    CHECK(potlab::kAbParamIds.size() == 18);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.
     for (const char* retired : { "tone2", "toneWiring", "tone2CapValue", "tone2CapType", "tone2CapDev", "recVolPot", "recTonePot", "recToneCap", "recCableLen", "recInputZ", "recInputZCustom" })

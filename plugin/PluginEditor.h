@@ -33,11 +33,12 @@ public:
 
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
     // Graph and menu stacked on the left; the guard (switch + volume + tone) is a tall column on the right.
-    static inline const juce::Rectangle<int> kGraphRegion { 86, 14, 444, 250 };
-    static inline const juce::Rectangle<int> kTabsRegion { 86, 278, 444, 148 };
+    static inline const juce::Rectangle<int> kGraphRegion { 86, 174, 522, 252 };
+    static inline const juce::Rectangle<int> kTabsRegion { 268, 14, 340, 148 };
     static inline const juce::Rectangle<int> kInStrip { 0, 0, 72, 440 };
     static inline const juce::Rectangle<int> kOutStrip { 828, 0, 72, 440 };
-    static inline const juce::Rectangle<int> kGuardRegion { 544, 8, 270, 424 };
+    static inline const juce::Rectangle<int> kGuardRegion { 616, 8, 198, 424 };
+    static inline const juce::Rectangle<int> kSelectorRegion { 86, 14, 178, 148 };
 
 private:
     void layoutTone();
@@ -51,13 +52,14 @@ private:
     gui::PotLabLookAndFeel lookAndFeel_;
     std::unique_ptr<Canvas> canvas_;
     gui::PositionSelector selector_;
-    gui::PotKnob volume_ { "Volume" }, tone_ { "Master Tone" };
+    gui::PotKnob volume_ { "Volume" }, tone_ { "Tone" };
     SliderAttachment volumeAttachment_, toneAttachment_;
     // Pull-up (full up, bypass): double-clicking a knob toggles its parameter; the watchers mirror it onto the knob.
     juce::ParameterAttachment volumeUpWatch_, toneUpWatch_;
     bool volumeUp_ = false, toneUp_ = false;
     juce::ParameterAttachment potOnlyWatch_;   // "Pot only": the pickups are damped, so the selector is drawn faded
     juce::ParameterAttachment guitarWatch_;   // the guitar is the skin: stepping the skin sets the parameter
+    juce::ParameterAttachment cableWatch_;    // the cable bypass: the cable drawing under the selector fades with it
     gui::ToneSwitch toneSwitch_;              // Gretsch only
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;

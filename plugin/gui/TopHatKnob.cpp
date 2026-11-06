@@ -39,6 +39,8 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
             .drawForPath(g, foot);
     }
 
+    paintPointWasher(g, v, R, k);
+
     // A band of the barrel between two heights; `arc0..arc1` are angles (clockwise from 12 o'clock) of the part drawn.
     auto band = [&](float radius, float z0, float z1b, float arc0, float arc1) {
         juce::Path p;
@@ -150,12 +152,7 @@ void paintTopHatKnob(juce::Graphics& g, juce::Rectangle<float> box, float angle)
     g.setColour(juce::Colour(0x55301204));
     g.strokePath(v.circleAt(r1 * 0.9f, z1), juce::PathStrokeType(0.7f));
 
-    // Fixed index at 12 o'clock, beyond the far side of the skirt.
-    const float tipY = v.project(polar(R, 0.0f), 0.0f).y - 1.5f * k;
-    juce::Path index;
-    index.addTriangle(o.x - 3.2f * k, tipY - 5.0f * k, o.x + 3.2f * k, tipY - 5.0f * k, o.x, tipY);
-    g.setColour(juce::Colour(0xff2a1f12));
-    g.fillPath(index);
+    paintPointPointer(g, v, R, k);   // chrome point setter at 12 o'clock
 }
 
 }  // namespace potlab::gui
