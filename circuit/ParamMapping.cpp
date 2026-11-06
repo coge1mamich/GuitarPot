@@ -38,8 +38,10 @@ CircuitSettings makeVirtual(const UserParams& u, const SourceParams& r) {
     s.cableMeters = u.cableBypass ? 0.0 : u.cableLen;
     s.rIn = r.inputOhms;
     s.pickups = r.pickups;
-    // Pot only (pickup bypass) damps the pickup's resonance away (see SourceParams) and nothing else: the cable and the
-    // interface input stay as set; the cable has its own bypass.
+    // Pot only (pickup bypass) takes the pickup out of the picture and nothing else: the cable and the interface input
+    // stay as set (the cable has its own bypass). A merely damped coil would still leave its winding resistance in
+    // series with the input, a different small loss for each pickup.
+    s.idealSource = u.potOnly;
     return s;
 }
 

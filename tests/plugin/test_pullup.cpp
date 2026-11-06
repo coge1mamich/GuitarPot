@@ -221,14 +221,13 @@ TEST_CASE("a locked pickup selector ignores clicks but a double-click still reac
     CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }
 
-TEST_CASE("everything bypassed is exactly flat, wherever the knobs are") {
+TEST_CASE("everything bypassed is flat, wherever the knobs and the pickup selector are (even into 1 MOhm)") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
     potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
     potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
     potlab::setPlainValue(p.apvts, ids::cableBypass, 1.0f);   // the cable has its own bypass
-    potlab::setPlainValue(p.apvts, ids::inputZ, 10e6f);       // and the interface input is set high
     potlab::setPlainValue(p.apvts, ids::volume, 3.0f);   // where the knobs are does not matter once they are pulled up
     potlab::setPlainValue(p.apvts, ids::tone, 2.0f);
     for (int guitar = 0; guitar < potlab::circuit::kNumGuitars; ++guitar) {

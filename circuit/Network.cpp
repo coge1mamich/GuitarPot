@@ -22,6 +22,7 @@ Rational toneBranch(double potR, bool taperA, double knob, const CapParams& cap)
 }  // namespace
 
 Rational sourceImpedance(const CircuitSettings& s) {
+    if (s.idealSource) return resistor(kResidualOhms);
     const auto& pk = s.pickups;
     if (s.layout != Layout::fiveWay) {   // three stops: rear, both, front
         const int pos = std::clamp(s.position, 1, 5);

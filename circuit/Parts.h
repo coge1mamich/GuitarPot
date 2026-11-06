@@ -75,6 +75,7 @@ struct CircuitSettings {                // physical values
     double tbC = 1e-9, tbR = 150e3;
     double cableMeters = 3.0;
     double rIn = 1e6;
+    bool idealSource = false;           // Pot only: the pickup is out of the picture (a 1 Ohm source), only the pots remain
     std::array<PickupParams, 3> pickups = kDefaultPickups;
 };
 
