@@ -221,13 +221,14 @@ TEST_CASE("a locked pickup selector ignores clicks but a double-click still reac
     CHECK(plainValue(p, ids::position) == Approx(5.0f));
 }
 
-TEST_CASE("everything bypassed is flat, wherever the knobs and the pickup selector are (even into 1 MOhm)") {
+TEST_CASE("everything bypassed is flat, wherever the knobs and the pickup selector are") {
     juce::ScopedJuceInitialiser_GUI juce;
     potlab::PotLabProcessor p;
     potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
     potlab::setPlainValue(p.apvts, ids::volumeUp, 1.0f);
     potlab::setPlainValue(p.apvts, ids::toneUp, 1.0f);
     potlab::setPlainValue(p.apvts, ids::cableBypass, 1.0f);   // the cable has its own bypass
+    potlab::setPlainValue(p.apvts, ids::inputZ, 10e6f);       // and the interface input is set high
     potlab::setPlainValue(p.apvts, ids::volume, 3.0f);   // where the knobs are does not matter once they are pulled up
     potlab::setPlainValue(p.apvts, ids::tone, 2.0f);
     for (int guitar = 0; guitar < potlab::circuit::kNumGuitars; ++guitar) {
@@ -243,4 +244,19 @@ TEST_CASE("everything bypassed is flat, wherever the knobs and the pickup select
     float peak = 0.0f;
     for (const float db : responseOf(p)) peak = std::max(peak, std::abs(db));
     CHECK(peak > 0.05f);
+}
+
+TEST_CASE("pot only keeps the tone control working, and the same for every pickup") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::setPlainValue(p.apvts, ids::pickupMode, 1.0f);
+    potlab::setPlainValue(p.apvts, ids::tone, 0.0f);
+    std::array<float, potlab::gui::kGraphPoints> first {};
+    for (int position = 1; position <= 5; ++position) {
+        potlab::setPlainValue(p.apvts, ids::position, static_cast<float>(position));
+        const auto r = responseOf(p);
+        CHECK(r.back() < -10.0f);   // tone all the way down cuts the highs
+        if (position == 1) first = r;
+        else for (std::size_t i = 0; i < r.size(); ++i) CHECK(r[i] == Approx(first[i]).margin(1e-3));
+    }
 }

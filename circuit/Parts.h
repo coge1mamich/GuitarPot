@@ -75,7 +75,7 @@ struct CircuitSettings {                // physical values
     double tbC = 1e-9, tbR = 150e3;
     double cableMeters = 3.0;
     double rIn = 1e6;
-    bool idealSource = false;           // Pot only: the pickup is out of the picture (a 1 Ohm source), only the pots remain
+    bool plainSource = false;           // Pot only: the pickup is replaced by a plain resistor (kPlainSourceOhms), only the pots remain
     std::array<PickupParams, 3> pickups = kDefaultPickups;
 };
 
@@ -83,6 +83,9 @@ constexpr std::array<double, 3> kPotValues { 250e3, 500e3, 1e6 };
 constexpr std::array<double, 7> kCapValues { 0.1e-6, 0.068e-6, 0.047e-6, 0.033e-6, 0.022e-6, 0.015e-6, 0.01e-6 };
 // What the virtual guitar plugs into: a typical 1 Mohm instrument input.
 constexpr double kInputZOhms = 1e6;
+// Pot only: what stands in for the pickup (a typical winding resistance). It is a source the tone control can load, and the
+// same whichever pickup is selected.
+constexpr double kPlainSourceOhms = 6e3;
 // Pot only: an input that loads nothing.
 constexpr double kIdealInputOhms = 1e9;
 constexpr double kCablePfPerMetre = 100e-12;
