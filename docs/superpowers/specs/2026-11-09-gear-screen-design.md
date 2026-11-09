@@ -18,10 +18,10 @@ New behaviour: every skin keeps its own settings, edited from a gear screen aime
 |---|---|
 | Who edits | End users (advanced). Adv tab is removed. |
 | Per-skin items (S2) | Pickups: front / middle / rear × L, R, Cp. Wiring parts: volume / tone pot value and taper, tone cap (value, type), treble bleed (on, method, cap, resistor). |
-| Global (not per skin) | Knob positions, cable length, bypasses, pickup-mode ("Recorded with"), preset switch (Gretsch), input impedance, method. |
+| Global (not per skin) | Knob positions, cable length, bypasses, pickup-mode ("Recorded with"), preset switch (Gretsch), input impedance, tone cap deviation. (The Adv tab's "Method" row is the treble-bleed method, a per-skin wiring item.) |
 | Storage | Approach 2: the 33 existing parameters stay as the working copy of the active skin; per-skin values live in a ValueTree in the saved state. No new automatable parameters. |
 | Gear screen | A full-editor overlay (V1) with a left tab column: Settings / Release notes / Updates / About. |
-| Reset | Per value (double-click), this guitar (confirm), all guitars (confirm). Values that differ from factory are shown in the accent colour. |
+| Reset | Per value (Cmd-click, the plugin's existing gesture; double-click types a value), this guitar (confirm), all guitars (confirm). Values that differ from factory are shown in the accent colour. |
 | Presets (P3) | A preset holds the A/B parameters, all skins' settings and the selected skin. |
 | Preset UI | On the main screen, in the graph's button row (right of A / B / A→B / −24dB): previous / next arrows, name (with `*` when modified), menu (save, save as, load, reset to factory). |
 | Preset files | One XML file each in `~/Library/Audio/Presets/Syko/GuitarPot/`. Factory presets (the current 3) are listed first and are read-only. |
@@ -37,7 +37,7 @@ skinSettings
     wiring:  volPot volTaper tonePot toneTaper cap1Value cap1Type tbOn tbType tbCap tbRes
 ```
 
-- Factory values: the guitar's own pickup values (`pickupPresetValue`) and the guitar's wiring in `circuit::kGuitars` / the factory presets.
+- Factory values: the guitar's own pickup values (`pickupPresetValue`, from `circuit::kGuitars`). `kGuitars` has no wiring today, so a factory wiring table (one entry per guitar) is added; every entry starts at today's parameter defaults (250k pots, taper A, 0.047 µF ceramic cap, treble bleed off), so no guitar sounds different until someone tunes its entry.
 - The live parameters (pickup parameters, `volPotValue`, `volPotTaper`, `tonePotValue`, `tonePotTaper`, `tone1CapType` and value, `tbOn`, `tbType`, `tbCap`, `tbRes`) are the working copy of the selected skin.
 - **Skin change:** write the live values into the old skin's node, then load the new skin's node into the live parameters (main thread, through the existing parameter set path so smoothing applies; no clicks).
 - **Edit in the gear screen:** set the live parameter and write the same value into the selected skin's node.
@@ -53,10 +53,10 @@ skinSettings
   - header: previous / next skin arrows and the skin name;
   - Pickups: 3×3 grid (L, R, Cp for front / middle / rear; the middle row is hidden for guitars without one);
   - Wiring: volume and tone pot value and taper, tone cap, treble bleed (method / cap / resistor rows disabled while it is off);
-  - Global: the non-skin items from the old Adv tab (method, input impedance);
+  - Global: the non-skin items from the old Adv tab (input impedance, tone cap deviation);
   - Reset this guitar, Reset all guitars (both with a confirmation dialog);
-  - values that differ from factory are drawn in the accent colour; double-click resets one value.
-- The main screen's Main/Adv column is removed together with the Adv tab. The Main page becomes the plain panel (no tabs). The "pickups edited" dot is dropped.
+  - values that differ from factory are drawn in the accent colour; Cmd-click resets one value (drag changes it, double-click types one).
+- The main screen's Main/Adv column is removed together with the Adv tab. The Main page becomes the plain panel (no tabs) and keeps its rows (volume, tone, cable, tone cap, treble bleed, preset switch); those controls edit the same parameters as the gear screen's Wiring section. The "pickups edited" dot is dropped.
 - Mockup: `docs/mockups/gear-screen.png`.
 
 ## 5. Presets (built in sub-project 2)
