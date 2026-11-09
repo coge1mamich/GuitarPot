@@ -30,6 +30,8 @@ public:
     // onSwitched runs before any value is written so the next audio block crossfades.
     void switchTo(Slot);
     void copyActiveToOther();
+    // Copies only the parameters `include` accepts (live values) into the other slot; the rest of that slot stays.
+    void copyActiveToOtherFor(const std::function<bool(const char*)>& include);
 
     // Plain value. The active slot reads the live parameters.
     float snapshotValue(Slot, const char* id) const;

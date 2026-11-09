@@ -19,6 +19,9 @@ PotLabProcessor::PotLabProcessor()
     inGain_ = apvts.getRawParameterValue(ids::inGain);
     outGain_ = apvts.getRawParameterValue(ids::outGain);
     ab.onSwitched = [this] { requestCrossfade(); };
+    // An A/B slot is a temporary snapshot made on one guitar: when the skin changes, the other slot takes the new skin's
+    // wiring (the knobs in it stay), so toggling A/B never brings another guitar's wiring across.
+    skinSettings.onSkinChanged = [this] { ab.copyActiveToOtherFor(isSkinParamId); };
 }
 
 float PotLabProcessor::plain(const char* id) const {
@@ -100,9 +103,12 @@ void PotLabProcessor::setCurrentProgram(int index) {
 }
 
 void PotLabProcessor::getStateInformation(juce::MemoryBlock& destData) {
+    skinSettings.sync();   // before the copy: a pending guitar change must reach the parameters first
     auto state = apvts.copyState();
     state.removeChild(state.getChildWithName("AB"), nullptr);
     state.appendChild(ab.toValueTree(), nullptr);
+    state.removeChild(state.getChildWithName("skinSettings"), nullptr);
+    state.appendChild(skinSettings.toValueTree(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
 }
 
@@ -116,6 +122,8 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
         setPlainValue(apvts, ids::guitar, static_cast<float>(static_cast<int>(apvts.state.getProperty(PotLabEditor::kSkinProperty))));
         apvts.state.removeProperty(PotLabEditor::kSkinProperty, nullptr);
     }
+    skinSettings.fromValueTree(apvts.state.getChildWithName("skinSettings"));
+    apvts.state.removeChild(apvts.state.getChildWithName("skinSettings"), nullptr);
     currentProgram_ = -1;
     stateRestored_.fetch_add(1, std::memory_order_relaxed);
 }

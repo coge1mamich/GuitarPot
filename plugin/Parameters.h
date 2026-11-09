@@ -113,10 +113,6 @@ circuit::SourceParams makeSourceParams(Get&& getPlain) {
 float pickupPresetValue(int guitar, std::size_t pickup, std::size_t field);
 bool pickupEdited(juce::AudioProcessorValueTreeState&, std::size_t pickup, std::size_t field);   // differs from the guitar's value
 bool anyPickupEdited(juce::AudioProcessorValueTreeState&);
-// Changing guitar: a pickup value that still equals the old guitar's takes the new guitar's; a value the user
-// changed is kept.
-void switchGuitarPickups(juce::AudioProcessorValueTreeState&, int fromGuitar, int toGuitar);
-
 // Sets every pickup parameter (spec 5.5) to the values of the chosen guitar (the current one if guitar < 0).
 void resetPickupParams(juce::AudioProcessorValueTreeState&, int guitar = -1);
 

@@ -12,6 +12,7 @@
 #include "dsp/ToneStackProcessor.h"
 #include "plugin/ABState.h"
 #include "plugin/Parameters.h"
+#include "plugin/SkinSettings.h"
 
 namespace potlab {
 
@@ -23,6 +24,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     dsp::LevelMeter inMeter, outMeter;
     ABState ab { apvts };
+    SkinSettings skinSettings { apvts };   // per-skin pickups and wiring (the live parameters hold the selected skin's)
 
     // The next processBlock applies the current parameters via a crossfade (A/B switch).
     void requestCrossfade();

@@ -57,6 +57,13 @@ void ABState::copyActiveToOther() {
     snapshot(active_ == Slot::A ? Slot::B : Slot::A) = current(active_);
 }
 
+void ABState::copyActiveToOtherFor(const std::function<bool(const char*)>& include) {
+    auto& other = snapshot(active_ == Slot::A ? Slot::B : Slot::A);
+    const Values now = current(active_);
+    for (std::size_t i = 0; i < kCount; ++i)
+        if (include(kAbParamIds[i])) other[i] = now[i];
+}
+
 juce::ValueTree ABState::toValueTree() const {
     juce::ValueTree tree("AB");
     tree.setProperty("active", slotName(active_), nullptr);

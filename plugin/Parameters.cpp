@@ -219,16 +219,6 @@ bool anyPickupEdited(juce::AudioProcessorValueTreeState& apvts) {
     return false;
 }
 
-void switchGuitarPickups(juce::AudioProcessorValueTreeState& apvts, int fromGuitar, int toGuitar) {
-    for (std::size_t p = 0; p < kPickupParamIds.size(); ++p)
-        for (std::size_t k = 0; k < 3; ++k) {
-            auto* param = apvts.getParameter(kPickupParamIds[p][k]);
-            const float v = apvts.getRawParameterValue(kPickupParamIds[p][k])->load();
-            if (param != nullptr && sameValue(v, pickupPresetValue(fromGuitar, p, k)))
-                param->setValueNotifyingHost(param->convertTo0to1(pickupPresetValue(toGuitar, p, k)));
-        }
-}
-
 void resetPickupParams(juce::AudioProcessorValueTreeState& apvts, int guitar) {
     if (guitar < 0)
         if (auto* g = apvts.getRawParameterValue(ids::guitar)) guitar = static_cast<int>(std::lround(g->load()));
