@@ -1,7 +1,7 @@
 #pragma once
 
-// Right-hand lower panel: three tabs (Main / Parts / Adv) of "label ... value" rows bound
-// to the APVTS (spec 5.3 - 5.5, 6.2). Each tab scrolls vertically inside its viewport.
+// The settings panel beside the graph: "label ... value" rows bound to the APVTS (volume, tone, cable, tone cap,
+// treble bleed, preset switch). Scrolls vertically inside its viewport.
 
 #include <array>
 #include <atomic>
@@ -20,17 +20,11 @@ public:
     explicit SettingsTabs(juce::AudioProcessorValueTreeState&);
     ~SettingsTabs() override;
 
-    void setActiveTab(int index);
-    int getActiveTab() const { return active_; }
-
     void resized() override;
-    void paint(juce::Graphics&) override;
-    void paintOverChildren(juce::Graphics&) override;
 
-    static constexpr int kTabWidth = 20;
     static constexpr int kRowHeight = 22;
-    static constexpr int kNumTabs = 2;
-    static constexpr int kMainTab = 0, kAdvTab = 1;
+    static constexpr int kNumTabs = 1;   // the Main page only: the Adv tab moved to the gear screen
+    static constexpr int kMainTab = 0;
 
 private:
     class Row;
@@ -41,12 +35,9 @@ private:
     void refreshAll();
 
     juce::AudioProcessorValueTreeState& apvts_;
-    std::array<juce::TextButton, kNumTabs> tabButtons_;
     std::array<std::unique_ptr<Page>, kNumTabs> pages_;
     std::array<std::unique_ptr<juce::Viewport>, kNumTabs> viewports_;
     std::vector<juce::String> listened_;
-    int active_ = 0;
-    bool pickupsEdited_ = false;   // any pickup value differs from the chosen guitar's
     std::atomic<bool> dirty_ { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SettingsTabs)

@@ -6,6 +6,7 @@
 #include "circuit/Parts.h"
 #include "plugin/Parameters.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
+#include "plugin/gui/SiParse.h"
 #include "plugin/gui/Theme.h"
 
 namespace potlab::gui {
@@ -27,27 +28,6 @@ public:
 private:
     bool swallow_ = false;
 };
-
-// A typed value: a number with an optional SI prefix (p n u/µ k M) and unit; with no prefix the number is in
-// `defaultScale` (the unit the row displays). NaN when there is no number.
-double parseSi(const juce::String& text, double defaultScale) {
-    const auto t = text.trim();
-    int i = 0;
-    while (i < t.length() && juce::String("+-0123456789.").containsChar(t[i])) ++i;
-    if (i == 0) return std::nan("");
-    const double n = t.substring(0, i).getDoubleValue();
-    const auto rest = t.substring(i).trim();
-    double scale = defaultScale;
-    if (rest.isNotEmpty()) {
-        const auto c = rest[0];
-        if (c == 'p') scale = 1e-12;
-        else if (c == 'n') scale = 1e-9;
-        else if (c == 'u' || c == 0xB5) scale = 1e-6;
-        else if (c == 'k' || c == 'K') scale = 1e3;
-        else if (c == 'M') scale = 1e6;
-    }
-    return n * scale;
-}
 
 // Parameter strings use ASCII units ("kOhm", "uF"); show the proper symbols.
 juce::String prettyUnits(juce::String s) { return s.replace("Ohm", juce::String::fromUTF8("\xce\xa9")).replace("uF", juce::String::fromUTF8("\xc2\xb5" "F")); }
@@ -604,73 +584,17 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     // The Gretsch's preset tone switch: shown only on that skin; any other guitar has it off (see makeUserParams).
     main.radios("Preset switch", toneSwitch, 230);   // row 5
 
-    auto& adv = *pages_[kAdvTab];
-    adv.setSliderWidth(190);   // twice the default bar length (72 px -> 144 px)
-    adv.header("Pickups");
-    static constexpr const char* kNames[] { "Front", "Middle", "Rear" };
-    for (std::size_t p = 0; p < kPickupParamIds.size(); ++p) {
-        const juce::String n(kNames[p]);
-        const char* const fields[3] { " L", " R", " Cp" };
-        for (std::size_t k = 0; k < 3; ++k) {
-            Row::Formatter fmt;
-            if (k == 0) fmt = [](float v) { return juce::String(v, 2) + " H"; };
-            auto& row = adv.slider(n + fields[k], kPickupParamIds[p][k], fmt);
-            const double unit = k == 0 ? 1.0 : (k == 1 ? 1e3 : 1e-12);   // typed bare numbers: H, kOhm, pF
-            row.setParser([unit](const juce::String& s) { return parseSi(s, unit); });
-            row.setPreset([this, p, k] {
-                return pickupPresetValue(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())), p, k);
-            });
-        }
-    }
-    adv.add("").addButton("Reset pickups", [this] { resetPickupParams(apvts_); });
-    adv.header("Tone circuit");
-    adv.choice("Tone cap type", tone1CapType);
-    adv.slider("Tone cap dev.", tone1CapDev);
-    adv.header("Volume treble bleed");
-    adv.choice("Method", tbType);     // row 15: Cap, Cap || R, Cap + R (it is switched on / off on Main)
-    adv.slider("TB cap", tbCap)       // row 16
-        .setParser([](const juce::String& s) { return parseSi(s, 1e-9); });        // bare number: nF
-    adv.slider("TB resistor", tbRes)  // row 17
-        .setParser([](const juce::String& s) { return parseSi(s, 1e3); });         // bare number: kOhm
-    adv.header("Interface");
-    auto& inputRow = adv.slider("Input Z", inputZ, [](float v) {
-        return v >= 1e6f ? juce::String(v / 1e6f, 2) + " M" : juce::String(juce::roundToInt(v / 1e3f)) + " k";
-    });
-    // A bare number is MOhm below 50 (0.3 -> 300k) and kOhm from 50 up (300 -> 300k).
-    inputRow.setParser([](const juce::String& s) {
-        const double bare = parseSi(s, 1.0);
-        return std::isnan(bare) ? bare : parseSi(s, bare < 50.0 ? 1e6 : 1e3);
-    });
-    inputRow.setPreset([] { return static_cast<float>(circuit::kInputZOhms); });
+    auto vp = std::make_unique<juce::Viewport>();
+    vp->setViewedComponent(pages_[kMainTab].get(), false);
+    vp->setScrollBarsShown(true, false);
+    vp->setScrollBarThickness(6);
+    addAndMakeVisible(*vp);
+    viewports_[kMainTab] = std::move(vp);
 
-    static constexpr const char* kTitles[kNumTabs] { "Main", "Adv" };
-    for (int i = 0; i < kNumTabs; ++i) {
-        auto& b = tabButtons_[static_cast<std::size_t>(i)];
-        b.setButtonText(kTitles[i]);
-        b.getProperties().set(PotLabLookAndFeel::kTabProperty, true);
-        b.setClickingTogglesState(false);
-        b.onClick = [this, i] { setActiveTab(i); };
-        addAndMakeVisible(b);
-
-        auto vp = std::make_unique<juce::Viewport>();
-        vp->setViewedComponent(pages_[static_cast<std::size_t>(i)].get(), false);
-        vp->setScrollBarsShown(true, false);
-        vp->setScrollBarThickness(6);
-        addChildComponent(*vp);
-        viewports_[static_cast<std::size_t>(i)] = std::move(vp);
-    }
-
-    for (const char* id : { tbOn, tbType, tone1CapType, tbCap, tbRes, tone1CapDev, guitar, position,
-                            volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
+    for (const char* id : { tbOn, tone1CapType, guitar, position, volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
-    for (const auto& pickup : kPickupParamIds)
-        for (const char* id : pickup) {
-            apvts_.addParameterListener(id, this);
-            listened_.emplace_back(id);
-        }
-    setActiveTab(0);
     refreshAll();
     startTimerHz(30);
 }
@@ -680,25 +604,9 @@ SettingsTabs::~SettingsTabs() {
     stopTimer();
 }
 
-void SettingsTabs::setActiveTab(int index) {
-    active_ = juce::jlimit(0, kNumTabs - 1, index);
-    for (int i = 0; i < kNumTabs; ++i) {
-        viewports_[static_cast<std::size_t>(i)]->setVisible(i == active_);
-        tabButtons_[static_cast<std::size_t>(i)].setToggleState(i == active_, juce::dontSendNotification);
-    }
-}
-
 void SettingsTabs::refreshAll() {
     for (auto& p : pages_) p->refresh();
-    const bool edited = anyPickupEdited(apvts_);
-    if (edited != pickupsEdited_) {
-        pickupsEdited_ = edited;
-        repaint();
-    }
     pages_[kMainTab]->setRowHidden(5, juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) != circuit::kGretschGuitar);
-    // Enable/disable dependent rows (spec 5.3 / 5.4).
-    const int tb = juce::roundToInt(apvts_.getRawParameterValue(ids::tbType)->load());   // 0 Cap, 1 Cap || R, 2 Cap + R
-    pages_[kAdvTab]->setRowEnabled(17, tb == 1 || tb == 2);        // TB resistor: only with Cap || R / Cap + R
 }
 
 void SettingsTabs::timerCallback() {
@@ -706,29 +614,9 @@ void SettingsTabs::timerCallback() {
 }
 
 void SettingsTabs::resized() {
-    auto r = getLocalBounds();
-    auto strip = r.removeFromRight(kTabWidth);   // the tabs stand in a column at the right, each a fixed height
-    const int h = strip.getHeight() / kNumTabs;   // the tabs share the whole column
-    for (std::size_t i = 0; i < kNumTabs; ++i)
-        tabButtons_[i].setBounds(i + 1 == kNumTabs ? strip : strip.removeFromTop(h));
-    r.reduce(6, 3);
-    for (std::size_t i = 0; i < kNumTabs; ++i) {
-        viewports_[i]->setBounds(r);
-        pages_[i]->layoutFor(r.getWidth() - 9);
-    }
-}
-
-// A dot at the top right of the Adv tab while any pickup value differs from the chosen guitar's.
-void SettingsTabs::paintOverChildren(juce::Graphics& g) {
-    if (!pickupsEdited_) return;
-    const auto b = tabButtons_[kAdvTab].getBounds();
-    g.setColour(theme::accent);
-    g.fillEllipse(juce::Rectangle<float>(6.0f, 6.0f).withCentre({ static_cast<float>(b.getX()) + 6.0f, static_cast<float>(b.getY()) + 6.0f }));
-}
-
-void SettingsTabs::paint(juce::Graphics& g) {
-    g.setColour(theme::panelLine);
-    g.fillRect(getWidth() - kTabWidth, 0, 1, getHeight());
+    auto r = getLocalBounds().reduced(6, 3);
+    viewports_[kMainTab]->setBounds(r);
+    pages_[kMainTab]->layoutFor(r.getWidth() - 9);
 }
 
 }  // namespace potlab::gui

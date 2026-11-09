@@ -82,7 +82,7 @@ void PotLabLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b, b
     const bool filled = b.getProperties().contains(kFillWhenOnProperty) && b.getToggleState();
     g.setColour(filled ? juce::Colour(0xff1a1208) : tab && !b.getToggleState() ? theme::dim : theme::accent);
     g.setFont(sansFont(11.0f));
-    if (tab) {   // the side tabs read top to bottom
+    if (tab && b.getHeight() > b.getWidth()) {   // tall tabs (a side column) read top to bottom
         const auto c = b.getLocalBounds().getCentre().toFloat();
         juce::Graphics::ScopedSaveState s(g);
         g.addTransform(juce::AffineTransform::rotation(juce::MathConstants<float>::halfPi, c.x, c.y));

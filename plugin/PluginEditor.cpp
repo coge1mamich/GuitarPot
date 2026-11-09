@@ -313,6 +313,7 @@ private:
 
 PotLabEditor::PotLabEditor(PotLabProcessor& p)
     : juce::AudioProcessorEditor(p),
+      processor_(p),
       apvts_(p.apvts),
       canvas_(std::make_unique<Canvas>()),
       selector_(*p.apvts.getParameter(ids::position)),
@@ -336,12 +337,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
     canvas_->updateHeader();
-    canvas_->skinSwitcher.onStep = [this](int delta) {
-        const int n = (static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins) % kNumSkins;
-        const int old = static_cast<int>(lookAndFeel_.skinId());
-        guitarWatch_.setValueAsCompleteGesture(static_cast<float>(n));
-        switchGuitarPickups(apvts_, old, n);   // a new guitar brings its own pickups, unless the user changed them
-    };
+    canvas_->skinSwitcher.onStep = [this](int delta) { stepSkin(delta); };
     canvas_->addChildComponent(toneSwitch_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
@@ -354,6 +350,9 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
 
     canvas_->addAndMakeVisible(graph_);
     graph_.setBounds(kGraphRegion);
+    canvas_->addAndMakeVisible(gearButton_);
+    gearButton_.setBounds(796, 16, 22, 22);
+    gearButton_.onClick = [this] { setGearVisible(true); };
     canvas_->addAndMakeVisible(tabs_);
     tabs_.setBounds(kTabsRegion);
     canvas_->addAndMakeVisible(inStrip_);
@@ -386,7 +385,28 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setSize(kBaseWidth, kBaseHeight);
 }
 
-PotLabEditor::~PotLabEditor() { setLookAndFeel(nullptr); }
+PotLabEditor::~PotLabEditor() {
+    gearOverlay_.reset();
+    setLookAndFeel(nullptr);
+}
+
+void PotLabEditor::stepSkin(int delta) {
+    const int n = (static_cast<int>(lookAndFeel_.skinId()) + delta + kNumSkins) % kNumSkins;
+    guitarWatch_.setValueAsCompleteGesture(static_cast<float>(n));
+    processor_.skinSettings.sync();   // the new guitar brings its own settings; the old one keeps its edits
+}
+
+void PotLabEditor::setGearVisible(bool show) {
+    if (!show) {
+        gearOverlay_.reset();
+        return;
+    }
+    if (gearOverlay_ != nullptr) return;
+    gearOverlay_ = std::make_unique<gui::GearOverlay>(processor_, [this](int delta) { stepSkin(delta); },
+                                                      [this] { juce::MessageManager::callAsync([safe = juce::Component::SafePointer<PotLabEditor>(this)] { if (safe != nullptr) safe->setGearVisible(false); }); });
+    canvas_->addAndMakeVisible(*gearOverlay_);
+    gearOverlay_->setBounds(0, 0, gui::kBaseWidth, gui::kBaseHeight);
+}
 
 // The guitar lives in a parameter, so it is saved with the project and follows a state restore.
 void PotLabEditor::applyGuitar(int guitar) {

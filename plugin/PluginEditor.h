@@ -11,6 +11,7 @@
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/ResponseGraph.h"
+#include "plugin/gui/GearOverlay.h"
 #include "plugin/gui/SettingsTabs.h"
 #include "plugin/gui/Theme.h"
 #include "plugin/gui/ToneSwitch.h"
@@ -28,8 +29,9 @@ public:
     static inline const juce::Identifier kSkinProperty { "skin" };
 
     void resized() override;
+    void setGearVisible(bool);   // the gear screen (also used by the snapshot tool)
+    bool isGearVisible() const { return gearOverlay_ != nullptr; }
     void refreshGraphNow() { graph_.refreshIfDirty(); }
-    void setSettingsTab(int index) { tabs_.setActiveTab(index); }   // snapshot tool: no timer ticks run
 
     // Base-coordinate regions (mockup J1) that Tasks 12-14 fill.
     // Graph and menu stacked on the left; the guard (switch + volume + tone) is a tall column on the right.
@@ -46,8 +48,10 @@ private:
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    void applyGuitar(int guitar);   // skin, layout of the controls
+    void applyGuitar(int guitar);
+    void stepSkin(int delta);       // the skin arrows (main screen and gear screen)   // skin, layout of the controls
 
+    PotLabProcessor& processor_;
     juce::AudioProcessorValueTreeState& apvts_;
     gui::PotLabLookAndFeel lookAndFeel_;
     std::unique_ptr<Canvas> canvas_;
@@ -63,6 +67,8 @@ private:
     gui::ToneSwitch toneSwitch_;              // Gretsch only
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
+    gui::GearButton gearButton_;
+    std::unique_ptr<gui::GearOverlay> gearOverlay_;
     gui::IoStrip inStrip_, outStrip_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabEditor)

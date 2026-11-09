@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 1.0|2.0] [--tab 0..1: Main Adv] [--skin N] [--signal] [--set id=plainValue]...
+// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--skin N] [--signal] [--set id=plainValue]...
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -13,8 +13,8 @@ int main(int argc, char** argv) {
 
     juce::String outPath;
     double scale = 1.0;
-    int tab = 0;
     int skin = 0;         // gui::SkinId: 0 = LP Special TV Yellow, 1 = Strat Sunburst
+    bool gear = false;    // open the gear screen over the editor
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
@@ -22,10 +22,10 @@ int main(int argc, char** argv) {
         const juce::String a(argv[i]);
         if (a == "--scale" && i + 1 < argc) {
             scale = juce::String(argv[++i]).getDoubleValue();
-        } else if (a == "--tab" && i + 1 < argc) {
-            tab = juce::String(argv[++i]).getIntValue();
         } else if (a == "--skin" && i + 1 < argc) {
             skin = juce::String(argv[++i]).getIntValue();
+        } else if (a == "--gear") {
+            gear = true;
         } else if (a == "--signal") {
             signal = true;
         } else if (a == "--set" && i + 1 < argc) {
@@ -46,13 +46,13 @@ int main(int argc, char** argv) {
         }
     }
     if (outPath.isEmpty() || scale < 0.75 || scale > 2.0) {
-        std::fprintf(stderr, "usage: potlab_snapshot <out.png> [--scale 0.75..2.0] [--tab N] [--set id=plainValue]... [--ab-b id=plainValue]...\n");
+        std::fprintf(stderr, "usage: potlab_snapshot <out.png> [--scale 0.75..2.0] [--set id=plainValue]... [--ab-b id=plainValue]...\n");
         return 2;
     }
 
     potlab::PotLabProcessor processor;
     if (auto* g = processor.apvts.getParameter(potlab::ids::guitar)) g->setValueNotifyingHost(g->convertTo0to1(static_cast<float>(skin)));
-    potlab::resetPickupParams(processor.apvts, skin);
+    processor.skinSettings.sync();
     for (const auto& [id, value] : sets) {
         auto* p = processor.apvts.getParameter(id);
         if (p == nullptr) { std::fprintf(stderr, "unknown parameter: %s\n", id.toRawUTF8()); return 2; }
@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
     editor->setSize(juce::roundToInt(potlab::gui::kBaseWidth * scale), juce::roundToInt(potlab::gui::kBaseHeight * scale));
 
-    if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) { e->setSettingsTab(tab); e->refreshGraphNow(); }
+    if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) { if (gear) e->setGearVisible(true); e->refreshGraphNow(); }
     const juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
     const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile(outPath);
     file.deleteFile();
