@@ -256,7 +256,10 @@ struct SkinSwitcher : public juce::Component {
         left.addTriangle(10.0f, cy - 4.0f, 10.0f, cy + 4.0f, 4.0f, cy);
         rightArrow.addTriangle(right - 10.0f, cy - 4.0f, right - 10.0f, cy + 4.0f, right - 4.0f, cy);
         // White lettering with a soft dark edge, so it reads on every body finish.
-        const juce::Colour ink(0xfffaf6ea), edge(0xaa000000);
+        // (the light TV yellow body takes plain black instead)
+        const bool lightBody = &skin == &skinFor(SkinId::lpSpecialTvYellow);
+        const juce::Colour ink = lightBody ? juce::Colour(0xff000000) : juce::Colour(0xfffaf6ea);
+        const juce::Colour edge = lightBody ? juce::Colours::transparentBlack : juce::Colour(0xaa000000);
         const auto shadow = juce::AffineTransform::translation(0.0f, 1.0f);
         g.setColour(edge);
         g.fillPath(left, shadow);
