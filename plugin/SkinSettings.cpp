@@ -17,11 +17,16 @@ const std::array<const char*, kNumSkinParams> kSkinParamIds {
 
 namespace {
 
-// Factory wiring per guitar, in kSkinParamIds order after the pickups. Every guitar starts at the parameter defaults;
-// tune a row to give a guitar its own wiring.
-constexpr std::array<float, 10> kDefaultWiring { 0, 0, 0, 0, 2, 0, 0, 0, 1e-9f, 150000.0f };
+// Factory wiring per guitar, in kSkinParamIds order after the pickups: vol pot, vol taper, tone pot, tone taper,
+// tone cap value, tone cap type, treble bleed on / method / cap / resistor. Pot choices 250k/500k/1M, cap choices
+// 0.1/0.068/0.047/0.033/0.022/... uF; no guitar ships with a treble bleed.
+constexpr std::array<float, 10> wiring(float pot, float cap) { return { pot, 0, pot, 0, cap, 0, 0, 0, 1e-9f, 150000.0f }; }
 constexpr std::array<std::array<float, 10>, circuit::kNumGuitars> kFactoryWiring {{
-    kDefaultWiring, kDefaultWiring, kDefaultWiring, kDefaultWiring, kDefaultWiring }};
+    wiring(1, 4),    // LP Special (P-90): 500k, 0.022 uF
+    wiring(0, 2),    // Stratocaster: 250k, 0.047 uF
+    wiring(0, 2),    // Telecaster: 250k, 0.047 uF
+    wiring(1, 4),    // Les Paul (PAF): 500k, 0.022 uF
+    wiring(1, 4) }}; // Gretsch Tennessean: 500k, 0.022 uF
 
 int indexOf(const char* id) {
     for (std::size_t i = 0; i < kNumSkinParams; ++i)

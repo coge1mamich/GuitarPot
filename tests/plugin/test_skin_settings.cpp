@@ -60,7 +60,7 @@ TEST_CASE("a wiring value set just before a skin change stays with the old skin"
     potlab::setPlainValue(p.apvts, ids::guitar, 3.0f);   // no sync() in between
     p.skinSettings.sync();
     CHECK(p.skinSettings.stored(0, ids::volPotValue) == 2.0f);
-    CHECK(live(p, ids::volPotValue) == 0.0f);
+    CHECK(live(p, ids::volPotValue) == potlab::skinFactoryValue(3, ids::volPotValue));
 }
 
 TEST_CASE("global parameters are never swapped by a skin change") {
@@ -245,4 +245,16 @@ TEST_CASE("an A/B slot never brings another guitar's wiring across a skin change
     CHECK(p.skinSettings.stored(1, ids::volPotValue) == 0.0f);
     CHECK(p.skinSettings.stored(0, ids::volPotValue) == 2.0f);   // skin 0 kept what it had when it was left
     CHECK(live(p, ids::volume) == Approx(4.0f));   // the knobs are still compared A against B
+}
+
+TEST_CASE("each guitar's factory wiring is its own: pot value and tone cap") {
+    // skin order: LP Special, Strat, Tele, Les Paul, Gretsch. Pot choices 250k/500k/1M, cap choices ... 0.047uF(2), 0.022uF(4).
+    const float pot[5] = { 1, 0, 0, 1, 1 };
+    const float cap[5] = { 4, 2, 2, 4, 4 };
+    for (int k = 0; k < 5; ++k) {
+        CHECK(potlab::skinFactoryValue(k, ids::volPotValue) == pot[k]);
+        CHECK(potlab::skinFactoryValue(k, ids::tonePotValue) == pot[k]);
+        CHECK(potlab::skinFactoryValue(k, ids::tone1CapValue) == cap[k]);
+        CHECK(potlab::skinFactoryValue(k, ids::tbOn) == 0.0f);
+    }
 }
