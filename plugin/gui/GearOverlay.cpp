@@ -7,19 +7,27 @@
 
 namespace potlab::gui {
 
+// A chrome screw head with a gear stamped into it: it stands in for the screw at the pickguard's top right corner.
 void GearButton::paintButton(juce::Graphics& g, bool isOver, bool isDown) {
-    const auto b = getLocalBounds().toFloat().reduced(2.0f);
-    const auto c = b.getCentre();
-    const float outer = b.getWidth() * 0.5f, inner = outer * 0.74f;
+    const auto disc = getLocalBounds().toFloat().reduced(1.0f);
+    const auto c = disc.getCentre();
+    g.setColour(juce::Colour(0x55000000));   // a soft drop shadow
+    g.fillEllipse(disc.translated(0.0f, 1.0f));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xfffbf8f0), disc.getX() + disc.getWidth() * 0.3f, disc.getY() + disc.getHeight() * 0.25f,
+                                           juce::Colour(0xff7d786e), disc.getRight(), disc.getBottom(), true));
+    g.fillEllipse(disc);
+    g.setColour(isOver || isDown ? theme::accent : juce::Colour(0xaa000000));   // the rim lights up under the mouse
+    g.drawEllipse(disc.reduced(0.5f), isOver || isDown ? 1.8f : 1.0f);
+
+    const float outer = disc.getWidth() * 0.34f, inner = outer * 0.78f;
     juce::Path gear;
     gear.setUsingNonZeroWinding(false);
     gear.addStar(c, 8, inner, outer, 0.0f);
-    gear.addEllipse(juce::Rectangle<float>(inner * 0.8f, inner * 0.8f).withCentre(c));   // the hole (even-odd)
-    gear.addEllipse(juce::Rectangle<float>(inner * 1.7f, inner * 1.7f).withCentre(c));   // the body, over the star's valleys
-    const auto* laf = dynamic_cast<PotLabLookAndFeel*>(&getLookAndFeel());
-    const juce::Colour ink = laf != nullptr ? laf->skin().headerInk() : theme::accent;
-    g.setColour(ink.withAlpha(isDown ? 1.0f : isOver ? 0.95f : 0.7f));
-    g.fillPath(gear);
+    gear.addEllipse(juce::Rectangle<float>(inner * 0.85f, inner * 0.85f).withCentre(c));   // the hole (even-odd)
+    g.setColour(juce::Colour(isDown ? 0xff1d1a16 : 0xff3a3631));
+    g.fillPath(gear, juce::AffineTransform::translation(0.0f, isDown ? 0.5f : 0.0f));
+    g.setColour(juce::Colour(0x66ffffff));   // a highlight under the stamp
+    g.strokePath(gear, juce::PathStrokeType(0.5f), juce::AffineTransform::translation(0.0f, 0.8f));
 }
 
 GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, std::function<void()> onClose)

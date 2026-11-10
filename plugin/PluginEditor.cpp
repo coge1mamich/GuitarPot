@@ -165,11 +165,9 @@ struct Backdrop : public juce::Component {
             if (plate)
                 screws = { { guard.getX() + 13.0f, guard.getY() + 13.0f },
                            { guard.getX() + 13.0f, guard.getBottom() - 13.0f },
-                           { guard.getRight() - 13.0f, guard.getY() + 13.0f },
-                           { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };
+                           { guard.getRight() - 13.0f, guard.getBottom() - 13.0f } };   // (the top right one is the gear button)
             else
                 screws = { { guard.getX() + 14 + 4.5f, guard.getBottom() - 14 - 4.5f },
-                           { guard.getRight() - 12 - 4.5f, guard.getY() + 52.0f },
                            { guard.getRight() - 16 - 4.5f, guard.getBottom() - 14 - 4.5f },
                            { guard.getX() + guard.getWidth() * 0.46f + 4.5f, guard.getBottom() - 12 - 4.5f } };
             for (auto p : screws) {
@@ -351,7 +349,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     canvas_->addAndMakeVisible(graph_);
     graph_.setBounds(kGraphRegion);
     canvas_->addAndMakeVisible(gearButton_);
-    gearButton_.setBounds(796, 16, 22, 22);
+    gearButton_.setBounds(kGuardRegion.getRight() - 19 - 14, kGuardRegion.getY() + 22 - 14, 28, 28);   // a big screw holding the pickguard down, in its top right corner
     gearButton_.onClick = [this] { setGearVisible(true); };
     canvas_->addAndMakeVisible(tabs_);
     tabs_.setBounds(kTabsRegion);
