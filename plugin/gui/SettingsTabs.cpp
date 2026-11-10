@@ -76,6 +76,20 @@ public:
         resized();
     }
 
+    // A read-out of a choice parameter at the right end of a slider row (the tone cap): not edited here.
+    void addExtraReadout(const char* id) {
+        readoutParam_ = dynamic_cast<juce::AudioParameterChoice*>(apvts_.getParameter(id));
+        jassert(readoutParam_ != nullptr);
+        readout_.setFont(PotLabLookAndFeel::sansFont(12.0f));
+        readout_.setColour(juce::Label::textColourId, theme::accent);
+        readout_.setJustificationType(juce::Justification::centred);
+        readout_.setBorderSize(juce::BorderSize<int>(0));
+        readout_.setInterceptsMouseClicks(false, false);
+        addAndMakeVisible(readout_);
+        resized();
+        refresh();
+    }
+
     // Filled with the accent colour while on, like the A / B buttons.
     void styleExtraButton() { extraButton_.repaint(); }
 
@@ -324,6 +338,7 @@ public:
             updatingPot_ = false;
         }
         if (taperParam_ != nullptr) taperButton_.setButtonText("Taper " + taperParam_->getCurrentChoiceName());
+        if (readoutParam_ != nullptr) readout_.setText(prettyUnits(readoutParam_->getCurrentChoiceName()), juce::dontSendNotification);
         if (posParam_ != nullptr) syncPosition();
         if (param_ == nullptr) return;
         if (preset_) {
@@ -342,6 +357,17 @@ public:
     }
 
     bool isCollapsed() const { return collapsed_; }
+
+    // The row's drop-down / taper button become a read-out: they show the value but cannot be edited here (the gear
+    // screen sets them) and a click on them does nothing.
+    void makeReadOnly() {
+        taperButton_.setAlpha(0.55f);   // drawn dimmed: a read-out, not a button
+        for (juce::Component* c : { static_cast<juce::Component*>(&extra_), static_cast<juce::Component*>(&combo_),
+                                    static_cast<juce::Component*>(&taperButton_) }) {
+            c->setInterceptsMouseClicks(false, false);
+            c->setColour(juce::ComboBox::arrowColourId, juce::Colours::transparentBlack);
+        }
+    }
 
     void mouseDown(const juce::MouseEvent& e) override {
         if (e.eventComponent == &value_ && e.mods.isCommandDown() && slider_.onReset) slider_.onReset();
@@ -374,9 +400,10 @@ public:
             return;
         }
         auto controls = r.removeFromRight(controlWidth_);
-        if (extraButton_.isVisible()) {
-            extraButton_.setBounds(controls.removeFromRight(88).withSizeKeepingCentre(88, 18));
-            dividerX_ = extraButton_.getX() - 5;
+        if (extraButton_.isVisible() || readout_.isVisible()) {
+            auto& slot = extraButton_.isVisible() ? static_cast<juce::Component&>(extraButton_) : static_cast<juce::Component&>(readout_);
+            slot.setBounds(controls.removeFromRight(kSlotWidth).withSizeKeepingCentre(kSlotWidth, 18));
+            dividerX_ = slot.getX() - 5;
             controls.removeFromRight(8);
         }
         if (extra_.isVisible() && taperParam_ != nullptr) {   // the taper button, right of the pot drop-down
@@ -412,7 +439,7 @@ public:
         toggle_.setBounds(controls);
         button_.setBounds(controls.withSizeKeepingCentre(controls.getWidth(), 18));
         auto c = controls;
-        value_.setBounds(c.removeFromRight(extraButton_.isVisible() ? 38 : !extra_.isVisible() ? 46 : extraCaption_.isVisible() ? 38 : 27));
+        value_.setBounds(c.removeFromRight((extraButton_.isVisible() || readout_.isVisible()) ? 38 : !extra_.isVisible() ? 46 : extraCaption_.isVisible() ? 38 : 27));
         slider_.setBounds(c);
     }
 
@@ -439,7 +466,7 @@ public:
         const float dashes[] { 2.0f, 2.0f };
         juce::PathStrokeType(1.0f).createDashedStroke(dashed, line, dashes, 2);
         g.fillPath(dashed);
-        if (extra_.isVisible() || extraButton_.isVisible()) {   // a thin divider between the value and the drop-down
+        if (extra_.isVisible() || extraButton_.isVisible() || readout_.isVisible()) {   // a thin divider between the value and the drop-down
             const int x = dividerX_;
             g.setColour(theme::panelLine);
             g.fillRect(x, getHeight() / 2 - 6, 1, 12);
@@ -451,7 +478,9 @@ private:
     int controlWidth_ = 118;
     juce::Label name_, value_, hint_;
     juce::ComboBox combo_, extra_;
-    juce::Label extraCaption_;
+    juce::Label extraCaption_, readout_;
+    juce::AudioParameterChoice* readoutParam_ = nullptr;
+    static constexpr int kSlotWidth = 88;
     juce::TextButton extraButton_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> extraButtonAttachment_;
     int extraWidth_ = 58, dividerX_ = 0;
@@ -566,12 +595,10 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     auto& main = *pages_[kMainTab];
     main.setRowHeight(25);   // six rows on the Gretsch must still fit the panel
     main.position("Recorded with").setHint("resonance only");   // not the pickup being played: the one the DI was recorded with
-    main.slider("Volume", volume, knobValue).setControlWidth(236);
-    main.slider("Tone", tone, knobValue).setControlWidth(236);
+    main.slider("Volume", volume, knobValue).setControlWidth(256);
+    main.slider("Tone", tone, knobValue).setControlWidth(256);
     main.rowAt(1).addExtraChoice(volPotValue);   
     main.rowAt(2).addExtraChoice(tonePotValue);
-    main.rowAt(1).addExtraTaper(volPotTaper);
-    main.rowAt(2).addExtraTaper(tonePotTaper);
     // The box before each row is its bypass: Recorded with = "Pot only" (pickup resonance damped away); Volume / Tone = the pulled-up pots;
     // Cable = the cable's own bypass.
     main.rowAt(0).addLeadToggle(pickupMode);
@@ -579,10 +606,12 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     main.rowAt(2).addLeadToggle(toneUp);
     main.slider("Cable", cableLen, [](float v) { return juce::String(v, 1) + " m"; }).setControlWidth(236);
     main.rowAt(3).addLeadToggle(cableBypass);
-    main.rowAt(3).addExtraButton(tbOn, "Treble bleed");   // on / off; which bleed is set on Adv
-    main.choice("Tone cap", tone1CapValue);   // row 4
+    main.rowAt(1).addExtraButton(tbOn, "Treble bleed");   // the volume pot's treble bleed: on / off, its parts are set on the gear screen
+    main.rowAt(2).addExtraReadout(tone1CapValue);   // the tone cap, a read-out
+    // Pot value and tone cap are read-outs here: they are the guitar's wiring, set on the gear screen.
+    for (int row : { 1, 2 }) main.rowAt(row).makeReadOnly();
     // The Gretsch's preset tone switch: shown only on that skin; any other guitar has it off (see makeUserParams).
-    main.radios("Preset switch", toneSwitch, 230);   // row 5
+    main.radios("Preset switch", toneSwitch, 230);   // row 4
 
     auto vp = std::make_unique<juce::Viewport>();
     vp->setViewedComponent(pages_[kMainTab].get(), false);
@@ -591,7 +620,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     addAndMakeVisible(*vp);
     viewports_[kMainTab] = std::move(vp);
 
-    for (const char* id : { tbOn, tone1CapType, guitar, position, volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
+    for (const char* id : { tbOn, tone1CapType, tone1CapValue, guitar, position, volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
@@ -606,7 +635,7 @@ SettingsTabs::~SettingsTabs() {
 
 void SettingsTabs::refreshAll() {
     for (auto& p : pages_) p->refresh();
-    pages_[kMainTab]->setRowHidden(5, juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) != circuit::kGretschGuitar);
+    pages_[kMainTab]->setRowHidden(4, juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) != circuit::kGretschGuitar);
 }
 
 void SettingsTabs::timerCallback() {
