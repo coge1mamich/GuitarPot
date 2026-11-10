@@ -22,7 +22,7 @@ public:
 
     void resized() override;
 
-    static constexpr int kRowHeight = 22;
+    static constexpr int kRowHeight = 27;
     static constexpr int kNumTabs = 1;   // the Main page only: the Adv tab moved to the gear screen
     static constexpr int kMainTab = 0;
 

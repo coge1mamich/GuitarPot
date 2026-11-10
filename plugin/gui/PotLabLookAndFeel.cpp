@@ -38,7 +38,7 @@ void PotLabLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, b
 }
 
 void PotLabLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label) {
-    label.setBounds(0, 0, box.getWidth() - 11, box.getHeight());
+    label.setBounds(0, 0, box.getWidth() - 15, box.getHeight());
     label.setFont(getComboBoxFont(box));
     label.setJustificationType(juce::Justification::centredRight);
     label.setBorderSize(juce::BorderSize<int>(0));
@@ -110,7 +110,7 @@ juce::Font PotLabLookAndFeel::serifFont(float height, int style) {
 }
 
 juce::Font PotLabLookAndFeel::sansFont(float height, int style) {
-    return juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), height, style));
+    return juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), height, style)).withExtraKerningFactor(0.06f);   // a little letter spacing, so small text does not clump
 }
 
 void PotLabLookAndFeel::drawCompactKnob(juce::Graphics& g, juce::Rectangle<float> area, float proportion,

@@ -40,7 +40,7 @@ public:
 
     Row(juce::AudioProcessorValueTreeState& apvts, const juce::String& label) : apvts_(apvts) {
         name_.setText(label, juce::dontSendNotification);
-        name_.setFont(PotLabLookAndFeel::sansFont(11.0f));
+        name_.setFont(PotLabLookAndFeel::sansFont(12.0f));
         name_.setColour(juce::Label::textColourId, theme::text);
         name_.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(name_);
@@ -84,7 +84,7 @@ public:
         extraWidth_ = width;
         if (caption.isNotEmpty()) {
             extraCaption_.setText(caption, juce::dontSendNotification);
-            extraCaption_.setFont(PotLabLookAndFeel::sansFont(9.5f));
+            extraCaption_.setFont(PotLabLookAndFeel::sansFont(10.5f));
             extraCaption_.setColour(juce::Label::textColourId, theme::dim);
             extraCaption_.setJustificationType(juce::Justification::centredLeft);
             extraCaption_.setBorderSize(juce::BorderSize<int>(0, 6, 0, 0));
@@ -105,7 +105,7 @@ public:
         slider_.setSliderStyle(juce::Slider::LinearHorizontal);
         slider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
         addAndMakeVisible(slider_);
-        value_.setFont(PotLabLookAndFeel::sansFont(11.0f));
+        value_.setFont(PotLabLookAndFeel::sansFont(12.0f));
         value_.setColour(juce::Label::textColourId, theme::accent);
         value_.setJustificationType(juce::Justification::centredRight);
         value_.setBorderSize(juce::BorderSize<int>(0));
@@ -190,7 +190,7 @@ public:
         onToggle_ = std::move(onToggle);
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
         name_.setText(name_.getText().toUpperCase(), juce::dontSendNotification);
-        name_.setFont(PotLabLookAndFeel::sansFont(9.5f));
+        name_.setFont(PotLabLookAndFeel::sansFont(10.5f));
         name_.setColour(juce::Label::textColourId, theme::accent);
     }
 
@@ -203,7 +203,7 @@ public:
     // A short dim note after the row's label.
     void setHint(const juce::String& text) {
         hint_.setText(text, juce::dontSendNotification);
-        hint_.setFont(PotLabLookAndFeel::sansFont(9.5f));
+        hint_.setFont(PotLabLookAndFeel::sansFont(10.5f));
         hint_.setColour(juce::Label::textColourId, theme::dim);
         hint_.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(hint_);
@@ -564,7 +564,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
 
     auto knobValue = [](float v) { return juce::String(v, 1); };
     auto& main = *pages_[kMainTab];
-    main.setRowHeight(19);   // six rows on the Gretsch: slightly tighter than the other page
+    main.setRowHeight(25);   // six rows on the Gretsch must still fit the panel
     main.position("Recorded with").setHint("resonance only");   // not the pickup being played: the one the DI was recorded with
     main.slider("Volume", volume, knobValue).setControlWidth(236);
     main.slider("Tone", tone, knobValue).setControlWidth(236);
