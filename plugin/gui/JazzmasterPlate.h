@@ -5,11 +5,11 @@
 namespace potlab::gui {
 
 // The Jazzmaster's rhythm plate: a slide switch (lead / rhythm) and two knurled wheels. The wheels are the same
-// parameters as the Volume / Tone knobs. Click the switch to toggle; drag a wheel sideways (1 px = 0.05 knob units);
-// Cmd-click a wheel for its default. Turned a quarter to the left from the real guitar: switch, volume, tone.
+// parameters as the Volume / Tone knobs. The thumbwheels lie on their side (rollers turned 90 degrees): drag a
+// wheel sideways (right = more, 1 px = 0.05 knob units); click the switch to toggle; Cmd-click a wheel for its default.
 class JazzmasterPlate : public juce::Component {
 public:
-    static constexpr int kWidth = 124, kHeight = 54;
+    static constexpr int kWidth = 152, kHeight = 54;
 
     JazzmasterPlate(juce::RangedAudioParameter& circuit, juce::RangedAudioParameter& volume, juce::RangedAudioParameter& tone);
 

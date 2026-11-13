@@ -5,8 +5,8 @@
 namespace potlab::gui {
 
 namespace {
-constexpr float kSlideX0 = 8.0f, kSlideX1 = 46.0f, kSlideY = 12.0f, kSlideH = 15.0f;   // the slot
-constexpr float kVolCx = 70.0f, kToneCx = 102.0f, kWheelCy = 21.0f, kWheelR = 13.0f;
+constexpr float kSlideX0 = 6.0f, kSlideX1 = 40.0f, kSlideY = 12.0f, kSlideH = 15.0f;   // the slot
+constexpr float kVolCx = 77.0f, kToneCx = 127.0f, kWheelCy = 19.0f;   // two rollers lying on their side, side by side
 constexpr float kUnitsPerPixel = 0.05f;
 
 float defaultOf(const juce::RangedAudioParameter& p) { return p.convertFrom0to1(p.getDefaultValue()); }
@@ -25,7 +25,7 @@ JazzmasterPlate::JazzmasterPlate(juce::RangedAudioParameter& circuit, juce::Rang
 
 JazzmasterPlate::Hit JazzmasterPlate::hitTest(juce::Point<float> p) const {
     const auto q = p / scale();
-    if (q.x < 52.0f) return Hit::slide;
+    if (q.x < 50.0f) return Hit::slide;
     return q.x < (kVolCx + kToneCx) * 0.5f ? Hit::volume : Hit::tone;
 }
 
@@ -79,31 +79,41 @@ void JazzmasterPlate::paint(juce::Graphics& g) {
     g.setColour(juce::Colour(0x55ffffff));
     for (int i = 0; i < 4; ++i) g.drawLine(slider.getX() + 3.0f + 2.7f * static_cast<float>(i), slider.getY() + 3.0f, slider.getX() + 3.0f + 2.7f * static_cast<float>(i), slider.getBottom() - 3.0f, 0.7f);
 
-    // Wheels: a chrome ring round a dark knurled disc; the value turns the ticks.
+    // Thumbwheels lying on their side: a dark roller seen edge-on through a slot, its ridges rolling left and right.
     auto wheel = [&](float cx, float value) {
-        const juce::Rectangle<float> r(cx - kWheelR, kWheelCy - kWheelR, kWheelR * 2.0f, kWheelR * 2.0f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff0f1f2), r.getX(), r.getY(), juce::Colour(0xff6d7176), r.getRight(), r.getBottom(), false));
-        g.fillEllipse(r);
-        g.setColour(juce::Colour(0xff17181a));
-        g.fillEllipse(r.reduced(2.2f));
-        g.setColour(juce::Colour(0xff55585c));
-        const float turn = value / 10.0f * juce::MathConstants<float>::pi * 1.5f;
-        for (int i = 0; i < 24; ++i) {
-            const float a = turn + static_cast<float>(i) * juce::MathConstants<float>::twoPi / 24.0f;
-            const auto c = r.getCentre();
-            g.drawLine(c.x + std::cos(a) * (kWheelR - 5.5f), c.y + std::sin(a) * (kWheelR - 5.5f),
-                       c.x + std::cos(a) * (kWheelR - 2.6f), c.y + std::sin(a) * (kWheelR - 2.6f), 1.0f);
+        const juce::Rectangle<float> slotR(cx - 15.0f, kWheelCy - 8.0f, 30.0f, 16.0f);
+        g.setColour(juce::Colour(0xff0c0c0d));
+        g.fillRoundedRectangle(slotR.expanded(1.5f), 5.0f);
+        const auto roller = slotR.reduced(0.0f, 1.5f);
+        juce::Graphics::ScopedSaveState state(g);
+        juce::Path clip;
+        clip.addRoundedRectangle(slotR, 4.0f);
+        g.reduceClipRegion(clip);
+        g.setColour(juce::Colour(0xff1d1e20));
+        g.fillRect(roller);
+        constexpr float spacing = 3.4f;
+        const float offset = std::fmod(value * 9.0f, spacing);
+        for (float x = roller.getX() - spacing + offset; x < roller.getRight(); x += spacing) {
+            const float t = std::abs((x - roller.getCentreX()) / (roller.getWidth() * 0.5f));   // 0 centre .. 1 edge
+            g.setColour(juce::Colour(0xffa4a7ac).withAlpha(juce::jlimit(0.0f, 1.0f, 0.85f - 0.8f * t * t)));
+            g.drawVerticalLine(static_cast<int>(x), roller.getY(), roller.getBottom());
+            g.setColour(juce::Colour(0xff000000).withAlpha(0.35f));
+            g.drawVerticalLine(static_cast<int>(x) + 1, roller.getY(), roller.getBottom());
         }
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xaa000000), roller.getX(), 0.0f, juce::Colour(0x00000000), roller.getX() + 10.0f, 0.0f, false));
+        g.fillRect(roller.withWidth(10.0f));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0x00000000), roller.getRight() - 10.0f, 0.0f, juce::Colour(0xaa000000), roller.getRight(), 0.0f, false));
+        g.fillRect(roller.withTrimmedLeft(roller.getWidth() - 10.0f));
     };
     wheel(kVolCx, volumeValue_);
     wheel(kToneCx, toneValue_);
 
     g.setColour(juce::Colour(0xff26282b));
     g.setFont(PotLabLookAndFeel::sansFont(6.6f, juce::Font::bold).withExtraKerningFactor(0.04f));
-    g.drawText("LEAD", juce::Rectangle<int>(5, 33, 24, 11), juce::Justification::centred, false);
-    g.drawText("RHYTHM", juce::Rectangle<int>(27, 33, 28, 11), juce::Justification::centred, false);
-    g.drawText("VOL", juce::Rectangle<int>(static_cast<int>(kVolCx) - 14, 40, 28, 11), juce::Justification::centred, false);
-    g.drawText("TONE", juce::Rectangle<int>(static_cast<int>(kToneCx) - 14, 40, 28, 11), juce::Justification::centred, false);
+    g.drawText("LEAD", juce::Rectangle<int>(2, 33, 22, 11), juce::Justification::centred, false);
+    g.drawText("RHYTHM", juce::Rectangle<int>(22, 33, 30, 11), juce::Justification::centred, false);
+    g.drawText("VOL", juce::Rectangle<int>(static_cast<int>(kVolCx) - 10, 33, 20, 11), juce::Justification::centred, false);
+    g.drawText("TONE", juce::Rectangle<int>(static_cast<int>(kToneCx) - 12, 33, 24, 11), juce::Justification::centred, false);
     juce::ignoreUnused(skin);
 }
 

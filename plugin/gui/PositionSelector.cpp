@@ -48,7 +48,7 @@ std::vector<juce::Point<float>> roundedRectOutline(float hw, float hd, float r) 
 // a nut in the hole, and a chrome lever with a tip that leans left, upright or right with the stop. The plate
 // is black with gold lettering and a glossy black tip, or (vintage) cream with orange lettering, a knurled
 // nickel ring in the hole and an amber tip.
-void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vintage) {
+void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vintage, bool lettering = true) {
     constexpr float pi = juce::MathConstants<float>::pi;
     constexpr float kSize = 1.2f;   // the toggle is drawn this much larger than its design size, about its hole
     juce::Graphics::ScopedSaveState scaled(g);
@@ -56,6 +56,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
     const Oblique v(66.0f, pivot);
     constexpr float kRadius = 28.0f, kHole = 10.0f, kThickness = 2.6f;
 
+    if (lettering) {   // the round plate with its hole and lettering; without it the lever stands on the guard
     juce::Path foot = v.circleAt(kRadius, 0.0f);
     juce::DropShadow(juce::Colour(0x99000000), 6, { 0, 3 }).drawForPath(g, foot);
     g.setColour(vintage ? juce::Colour(0xffcbbd98) : juce::Colour(0xff1b1b1c));
@@ -72,7 +73,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
     g.setColour(vintage ? juce::Colour(0xff3a352b) : juce::Colour(0xff030303));
     g.fillPath(v.circleAt(kHole, kThickness));
 
-    {   // Gold lettering, turned a quarter either way so it reads along the plate's sides.
+    if (lettering) {   // Gold lettering, turned a quarter either way so it reads along the plate's sides.
         juce::Graphics::ScopedSaveState state(g);
         g.addTransform(v.planeAt(kThickness));
         g.setFont(vintage ? PotLabLookAndFeel::sansFont(7.6f, juce::Font::bold).withExtraKerningFactor(0.06f)
@@ -89,6 +90,27 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
             g.drawText(w.text, area, juce::Justification::centred, false);
         }
     }
+
+    } else {   // no plate (the Jazzmaster): a nickel ring seated in the guard with a bushing, as on the Gretsch toggle
+        constexpr float kRing = 14.5f, kRingThickness = 2.4f;
+        juce::Path foot = v.circleAt(kRing, 0.0f);
+        juce::DropShadow(juce::Colour(0x99000000), 5, { 0, 2 }).drawForPath(g, foot);
+        g.setColour(juce::Colour(0xff6d6e72));
+        for (float z = 0.0f; z < kRingThickness; z += 0.5f) g.fillPath(v.circleAt(kRing, z));
+        const auto top = v.circleAt(kRing, kRingThickness);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff6f6f7), pivot.x - 0.6f * kRing,
+                                               pivot.y - 0.6f * kRing * v.sinE - kRingThickness * v.cosE, juce::Colour(0xff8d8e93),
+                                               pivot.x + kRing, pivot.y + 0.9f * kRing * v.sinE, true));
+        g.fillPath(top);
+        g.setColour(juce::Colour(0xff55565a));
+        g.strokePath(top, juce::PathStrokeType(0.7f));
+        g.setColour(juce::Colour(0xff222326));   // the hole the bushing stands in
+        g.fillPath(v.circleAt(8.4f, kRingThickness));
+        const auto bushing = v.circleAt(5.8f, kRingThickness + 1.6f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff0f0f1), pivot.x - 3.8f, pivot.y - 3.8f * v.sinE,
+                                               juce::Colour(0xff7c7d82), pivot.x + 5.0f, pivot.y + 3.8f * v.sinE, false));
+        g.fillPath(bushing);
+    }   // plate or ring
 
     if (vintage) {   // a dished nickel ring with a knurled edge, seated in the hole
         const float zRing = kThickness + 0.8f;
@@ -107,7 +129,7 @@ void paintToggle(juce::Graphics& g, juce::Point<float> pivot, int stop, bool vin
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2e3034), pivot.x - 6.0f, pivot.y - 6.0f * v.sinE - zRing * v.cosE,
                                                juce::Colour(0xffb1b3b8), pivot.x + 7.0f, pivot.y + 6.0f * v.sinE - zRing * v.cosE, false));
         g.fillPath(dish);
-    } else {
+    } else if (lettering) {
         const auto nut = juce::Rectangle<float>(17.0f, 10.5f).withCentre({ pivot.x, pivot.y - kThickness * v.cosE });
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff4f4f4), nut.getX(), nut.getY(), juce::Colour(0xff8d8d90),
                                                nut.getRight(), nut.getBottom(), false));
@@ -333,7 +355,7 @@ void PositionSelector::paint(juce::Graphics& g) {
             g.setColour(i == active ? (skin.vintageToggle ? juce::Colour(0xffffb347) : skin.markOn) : labelInk);
             g.setFont(PotLabLookAndFeel::sansFont(10.0f, i == active ? juce::Font::bold : juce::Font::plain)
                           .withExtraKerningFactor(0.12f));
-            g.drawText(toggle ? kToggleLabels[i] : (mini ? kMiniLabels[i] : kLeverLabels[i]),
+            g.drawText(toggle && skin.toggleLettering ? kToggleLabels[i] : (toggle ? kMiniLabels[i] : (mini ? kMiniLabels[i] : kLeverLabels[i])),
                        juce::Rectangle<float>(leverX(i) - 24.0f, slot.getBottom() + 9.0f + labelDy, 48.0f, 13.0f).toNearestInt(),
                        juce::Justification::centred, false);
         }
@@ -363,7 +385,7 @@ void PositionSelector::paint(juce::Graphics& g) {
         return;
     }
     if (toggle) {
-        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_), skin.vintageToggle);
+        paintToggle(g, { leverX(1), slot.getCentreY() + 4.0f }, leverStopFor(position_), skin.vintageToggle, skin.toggleLettering);
         return;
     }
     if (lever) {

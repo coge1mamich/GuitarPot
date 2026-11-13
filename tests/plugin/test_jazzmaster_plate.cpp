@@ -35,12 +35,12 @@ TEST_CASE("clicking the slide switch toggles the circuit", "[plate]") {
 
 TEST_CASE("a wheel drag moves its parameter, Cmd-click resets it", "[plate]") {
     Fixture f;
-    f.plate.press({ 70.0f, 21.0f }, false);   // the volume wheel
-    f.plate.dragTo(50.0f);                    // 20 px left
+    f.plate.press({ 70.0f, 19.0f }, false);   // the volume wheel (the left roller)
+    f.plate.dragTo(50.0f);                    // rolled 20 px to the left
     f.plate.release();
     CHECK(f.plain(ids::volume) == Approx(9.0f).margin(0.05));
     CHECK(f.plain(ids::tone) == Approx(10.0f));   // the tone wheel was not touched
-    f.plate.press({ 70.0f, 21.0f }, true);
+    f.plate.press({ 70.0f, 19.0f }, true);
     f.plate.release();
     CHECK(f.plain(ids::volume) == Approx(10.0f));
 }

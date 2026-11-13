@@ -65,6 +65,7 @@ struct Skin {
     juce::Colour binding;  // cream binding round the body's edge (transparent = none)
     const char* shortName = nullptr;   // the guitar alone, without the finish: what the skin switcher shows
     bool tortoiseGuard = false;        // the pickguard is red tortoiseshell instead of the plain gradient
+    bool toggleLettering = true;       // toggle: the round lettered plate (RHYTHM / TREBLE); off: no plate, labels NECK / BOTH / BRIDGE
 
     // The brand / skin-name row. On a control plate it sits on the body above the plate, in cream, so it stays
     // where it is on the other skins (and clear of the pickup selector, which reaches up into the plate's header).
@@ -139,7 +140,7 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xff7a2214), juce::Colour(0xff4a130a), juce::Colour(0xffe9dcb4),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffefe2bd), juce::Colour(0xffffcf6a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
-          KnobStyle::stratHat, SelectorStyle::toggle, false, juce::Colours::transparentBlack, "Jazzmaster", true },
+          KnobStyle::stratHat, SelectorStyle::toggle, false, juce::Colours::transparentBlack, "Jazzmaster", true, false },
     };
     return skins[static_cast<int>(id)];
 }
