@@ -13,7 +13,7 @@ Add a sixth guitar and skin, a Fender Jazzmaster, with its own two-circuit wirin
 | Rhythm controls | The volume and tone wheels are the same parameters as the Volume / Tone knobs (option A): turning one moves the other. No new automatable parameters except the circuit switch. |
 | Rhythm UI position | Where the Gretsch tone switch is (under the tone knob). The Jazzmaster's upper-horn plate (slide switch, volume wheel, tone wheel) turned 90° counter-clockwise: left to right = switch, volume wheel, tone wheel. |
 | Main panel | A "Circuit: Lead / Rhythm" row at the Gretsch "Preset switch" row's place (row 4, shown only on the Jazzmaster). |
-| Rhythm parts | Editable in the gear screen, as a separate block (rhythm volume pot, tone pot, tone cap) shown only for the Jazzmaster. |
+| Rhythm parts | Editable in the gear screen: a "Circuit" selector (Lead / Rhythm) at the top of the Wiring column, Jazzmaster only; the cells below edit the active circuit's values (the live parameters). |
 | Skin look | 3-tone sunburst body, red tortoiseshell pickguard with a cream rim, Strat-style knobs (`KnobStyle::stratHat`). Reference photo: a 1960s Jazzmaster in 3-tone sunburst. |
 | Selector in rhythm | The pickup selector is fixed to the neck and drawn dimmed. The Volume / Tone knobs are not dimmed (they are the same controls as the wheels). |
 
@@ -51,7 +51,7 @@ The treble bleed is off in both. The rhythm circuit's real wiring has details th
 - **Rhythm plate** (Jazzmaster only; the Gretsch tone switch is hidden there): a small plate under the tone knob holding the slide switch and two knurled wheels. Clicking the slide switch or dragging it sets `circuit`; a wheel is dragged to change Volume or Tone; Cmd-click on a wheel returns it to the default value, as the knobs.
 - **Selector:** dimmed and not clickable while Rhythm is on.
 - **Main panel:** a "Circuit" row with two radio buttons, Lead and Rhythm, at the Gretsch "Preset switch" row; the pot value and cap read-outs on the Volume and Tone rows show the active circuit's values.
-- **Gear screen:** pickups in two rows (front, rear) as the Telecaster; the Wiring block shows the lead values, and for the Jazzmaster a "Rhythm circuit" block below with its three entries (values differing from the factory in amber, Cmd-click to reset one).
+- **Gear screen:** pickups in two rows (front, rear) as the Telecaster; for the Jazzmaster the Wiring column starts with a "Circuit" selector (Lead / Rhythm, the same `circuit` parameter as the main panel and the plate). The cells below always edit the active circuit's values, so the rhythm pot, tone pot and cap are edited by switching to Rhythm (values differing from the factory in amber, Cmd-click to reset one).
 - The skin switcher gets a sixth stop (short name "Jazzmaster").
 
 ## 6. Testing
