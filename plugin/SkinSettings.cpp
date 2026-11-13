@@ -20,13 +20,16 @@ namespace {
 // Factory wiring per guitar, in kSkinParamIds order after the pickups: vol pot, vol taper, tone pot, tone taper,
 // tone cap value, tone cap type, treble bleed on / method / cap / resistor. Pot choices 250k/500k/1M, cap choices
 // 0.1/0.068/0.047/0.033/0.022/... uF; no guitar ships with a treble bleed.
-constexpr std::array<float, 10> wiring(float pot, float cap) { return { pot, 0, pot, 0, cap, 0, 0, 0, 1e-9f, 150000.0f }; }
+constexpr std::array<float, 10> wiring(float volPot, float tonePot, float cap) { return { volPot, 0, tonePot, 0, cap, 0, 0, 0, 1e-9f, 150000.0f }; }
 constexpr std::array<std::array<float, 10>, circuit::kNumGuitars> kFactoryWiring {{
-    wiring(1, 4),    // LP Special (P-90): 500k, 0.022 uF
-    wiring(0, 2),    // Stratocaster: 250k, 0.047 uF
-    wiring(0, 2),    // Telecaster: 250k, 0.047 uF
-    wiring(1, 4),    // Les Paul (PAF): 500k, 0.022 uF
-    wiring(1, 4) }}; // Gretsch Tennessean: 500k, 0.022 uF
+    wiring(1, 1, 4),   // LP Special (P-90): 500k, 0.022 uF
+    wiring(0, 0, 2),   // Stratocaster: 250k, 0.047 uF
+    wiring(0, 0, 2),   // Telecaster: 250k, 0.047 uF
+    wiring(1, 1, 4),   // Les Paul (PAF): 500k, 0.022 uF
+    wiring(1, 1, 4),   // Gretsch Tennessean: 500k, 0.022 uF
+    wiring(2, 2, 3) }};  // Jazzmaster lead circuit: 1M, 1M, 0.033 uF
+// The Jazzmaster's rhythm circuit (provisional): 1M volume, 50k tone, 0.022 uF.
+constexpr std::array<float, 10> kRhythmWiring = wiring(2, 3, 4);
 
 int indexOf(const char* id) {
     for (std::size_t i = 0; i < kNumSkinParams; ++i)
@@ -34,10 +37,13 @@ int indexOf(const char* id) {
     return -1;
 }
 
-float factoryAt(int skin, std::size_t i) {
-    const int g = guitarIndex(skin);
+int setIndex(int v) { return v < 0 ? 0 : (v >= kNumSkinSets ? kNumSkinSets - 1 : v); }
+
+float factoryAt(int set, std::size_t i) {
+    const int s = setIndex(set);
+    const int g = s == kRhythmSet ? circuit::kJazzmasterGuitar : s;
     if (i < 9) return pickupPresetValue(g, i / 3, i % 3);
-    return kFactoryWiring[static_cast<std::size_t>(g)][i - 9];
+    return s == kRhythmSet ? kRhythmWiring[i - 9] : kFactoryWiring[static_cast<std::size_t>(g)][i - 9];
 }
 
 bool sameValue(float a, float b) { return std::abs(a - b) <= 2e-3f * std::abs(b); }
@@ -52,18 +58,26 @@ float skinFactoryValue(int skin, const char* id) {
 }
 
 SkinSettings::SkinSettings(juce::AudioProcessorValueTreeState& apvts) : apvts_(apvts) {
-    for (int s = 0; s < circuit::kNumGuitars; ++s)
+    for (int s = 0; s < kNumSkinSets; ++s)
         for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(s)][i] = factoryAt(s, i);
-    active_ = guitarIndex(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())));
+    active_ = wantedSet();
     capture(active_);
     for (auto* id : kSkinParamIds) apvts_.addParameterListener(id, this);
     apvts_.addParameterListener(ids::guitar, this);
+    apvts_.addParameterListener(ids::circuit, this);
 }
 
 SkinSettings::~SkinSettings() {
     cancelPendingUpdate();
     for (auto* id : kSkinParamIds) apvts_.removeParameterListener(id, this);
     apvts_.removeParameterListener(ids::guitar, this);
+    apvts_.removeParameterListener(ids::circuit, this);
+}
+
+int SkinSettings::wantedSet() const {
+    const int g = guitarIndex(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())));
+    const bool rhythm = g == circuit::kJazzmasterGuitar && apvts_.getRawParameterValue(ids::circuit)->load() > 0.5f;
+    return rhythm ? kRhythmSet : g;
 }
 
 void SkinSettings::capture(int skin) {
@@ -80,8 +94,9 @@ void SkinSettings::sync() {
     bool changed = false;
     {
         const juce::ScopedLock guard(lock_);
-        const int g = guitarIndex(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())));
+        const int g = wantedSet();
         capture(active_);
+        shareJazzmasterPickups();   // the two circuits' coils are one set of values, whichever circuit is live
         if (g != active_) {
             active_ = g;
             apply(active_);
@@ -94,7 +109,7 @@ void SkinSettings::sync() {
 float SkinSettings::stored(int skin, const char* id) const {
     const juce::ScopedLock guard(lock_);
     const int i = indexOf(id);
-    return i < 0 ? 0.0f : sets_[static_cast<std::size_t>(guitarIndex(skin))][static_cast<std::size_t>(i)];
+    return i < 0 ? 0.0f : sets_[static_cast<std::size_t>(setIndex(skin))][static_cast<std::size_t>(i)];
 }
 
 bool SkinSettings::isEdited(int skin, const char* id) const {
@@ -104,27 +119,31 @@ bool SkinSettings::isEdited(int skin, const char* id) const {
 
 bool SkinSettings::anyEdited(int skin) const {
     const juce::ScopedLock guard(lock_);
-    for (auto* id : kSkinParamIds)
+    for (auto* id : kSkinParamIds) {
         if (isEdited(skin, id)) return true;
+        if (setIndex(skin) == circuit::kJazzmasterGuitar && isEdited(kRhythmSet, id)) return true;
+    }
     return false;
 }
 
 void SkinSettings::resetSkin(int skin) {
     const juce::ScopedLock guard(lock_);
-    const int s = guitarIndex(skin);
-    for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(s)][i] = factoryAt(s, i);
-    if (s == active_) apply(s);
+    const int s = setIndex(skin);
+    for (int set : { s, s == circuit::kJazzmasterGuitar ? kRhythmSet : s }) {   // the Jazzmaster resets both circuits
+        for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(set)][i] = factoryAt(set, i);
+        if (set == active_) apply(set);
+    }
 }
 
 void SkinSettings::resetAll() {
     const juce::ScopedLock guard(lock_);
-    for (int s = 0; s < circuit::kNumGuitars; ++s) resetSkin(s);
+    for (int s = 0; s < circuit::kNumGuitars; ++s) resetSkin(s);   // the Jazzmaster's covers its rhythm set
 }
 
 juce::ValueTree SkinSettings::toValueTree() const {
     const juce::ScopedLock guard(lock_);
     juce::ValueTree tree("skinSettings");
-    for (int s = 0; s < circuit::kNumGuitars; ++s) {
+    for (int s = 0; s < kNumSkinSets; ++s) {
         juce::ValueTree skin("skin");
         skin.setProperty("id", s, nullptr);
         for (std::size_t i = 0; i < kNumSkinParams; ++i)
@@ -136,12 +155,12 @@ juce::ValueTree SkinSettings::toValueTree() const {
 
 void SkinSettings::fromValueTree(const juce::ValueTree& tree) {
     const juce::ScopedLock guard(lock_);
-    for (int s = 0; s < circuit::kNumGuitars; ++s)
+    for (int s = 0; s < kNumSkinSets; ++s)
         for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(s)][i] = factoryAt(s, i);
     for (const auto& skin : tree) {
         if (!skin.hasType("skin")) continue;
         const int id = skin.getProperty("id", -1);
-        if (id < 0 || id >= circuit::kNumGuitars) continue;
+        if (id < 0 || id >= kNumSkinSets) continue;
         for (std::size_t i = 0; i < kNumSkinParams; ++i) {
             const juce::String text = skin.getProperty(kSkinParamIds[i]).toString().trim();
             if (text.isEmpty() || !text.containsOnly("0123456789+-.eE")) continue;
@@ -150,8 +169,15 @@ void SkinSettings::fromValueTree(const juce::ValueTree& tree) {
             sets_[static_cast<std::size_t>(id)][i] = param->getNormalisableRange().snapToLegalValue(static_cast<float>(text.getDoubleValue()));
         }
     }
-    active_ = guitarIndex(static_cast<int>(std::lround(apvts_.getRawParameterValue(ids::guitar)->load())));
+    active_ = wantedSet();
     capture(active_);
+    shareJazzmasterPickups();   // the active circuit's coils win
+}
+
+void SkinSettings::shareJazzmasterPickups() {
+    if (active_ != kRhythmSet && active_ != circuit::kJazzmasterGuitar) return;
+    const auto other = static_cast<std::size_t>(active_ == kRhythmSet ? circuit::kJazzmasterGuitar : kRhythmSet);
+    for (std::size_t i = 0; i < 9; ++i) sets_[other][i] = sets_[static_cast<std::size_t>(active_)][i];
 }
 
 }  // namespace potlab

@@ -1,4 +1,5 @@
 #include "plugin/PluginEditor.h"
+#include "plugin/gui/Tortoise.h"
 
 #include "circuit/Network.h"
 #include "plugin/PluginProcessor.h"
@@ -111,6 +112,7 @@ struct Backdrop : public juce::Component {
             g.setGradientFill(juce::ColourGradient(skin.guardTop, guard.getCentre() - gd * (gl * 0.5f), skin.guardBottom,
                                                    guard.getCentre() + gd * (gl * 0.5f), false));
             g.fillPath(gp);
+            if (skin.tortoiseGuard) paintTortoiseshell(g, gp, guard, 0x7a11u);
             // Bevel: 3px edge ring plus a 1px black line just inside it.
             {
                 juce::Graphics::ScopedSaveState s(g);
@@ -319,14 +321,12 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
       toneAttachment_(p.apvts, ids::tone, tone_),
       volumeUpWatch_(*p.apvts.getParameter(ids::volumeUp), [this](float v) { showPulledUp(volume_, volumeUp_, v > 0.5f); }),
       toneUpWatch_(*p.apvts.getParameter(ids::toneUp), [this](float v) { showPulledUp(tone_, toneUp_, v > 0.5f); }),
-      potOnlyWatch_(*p.apvts.getParameter(ids::pickupMode), [this](float v) {
-          const bool potOnly = v > 0.5f;
-          selector_.setAlpha(potOnly ? 0.25f : 1.0f);
-          selector_.setLocked(potOnly);   // faded means out of play: it cannot be moved
-      }),
+      potOnlyWatch_(*p.apvts.getParameter(ids::pickupMode), [this](float) { updateSelectorState(); }),
       guitarWatch_(*p.apvts.getParameter(ids::guitar), [this](float v) { applyGuitar(juce::roundToInt(v)); }),
       cableWatch_(*p.apvts.getParameter(ids::cableBypass), [this](float v) { canvas_->cable.setBypassed(v > 0.5f); }),
+      circuitWatch_(*p.apvts.getParameter(ids::circuit), [this](float) { updateSelectorState(); }),
       toneSwitch_(*p.apvts.getParameter(ids::toneSwitch)),
+      plate_(*p.apvts.getParameter(ids::circuit), *p.apvts.getParameter(ids::volume), *p.apvts.getParameter(ids::tone)),
       graph_(p),
       tabs_(p.apvts),
       inStrip_("IN", *p.apvts.getParameter(ids::inGain), p.inMeter),
@@ -337,10 +337,11 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     canvas_->updateHeader();
     canvas_->skinSwitcher.onStep = [this](int delta) { stepSkin(delta); };
     canvas_->addChildComponent(toneSwitch_);
+    canvas_->addChildComponent(plate_);
     for (juce::Component* c : { static_cast<juce::Component*>(&selector_), static_cast<juce::Component*>(&volume_),
                                 static_cast<juce::Component*>(&tone_) })
         canvas_->addAndMakeVisible(c);
-    selector_.onDoubleClick = [this] { potOnlyWatch_.setValueAsCompleteGesture(selector_.isLocked() ? 0.0f : 1.0f); };
+    selector_.onDoubleClick = [this] { potOnlyWatch_.setValueAsCompleteGesture(apvts_.getRawParameterValue(ids::pickupMode)->load() > 0.5f ? 0.0f : 1.0f); };
     volumeUpWatch_.sendInitialUpdate();
     toneUpWatch_.sendInitialUpdate();
     volume_.onDoubleClick = [this] { volumeUpWatch_.setValueAsCompleteGesture(volumeUp_ ? 0.0f : 1.0f); };
@@ -376,6 +377,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     layoutTone();
     guitarWatch_.sendInitialUpdate();
     potOnlyWatch_.sendInitialUpdate();
+    circuitWatch_.sendInitialUpdate();
 
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
     setResizeLimits(675, 330, 1800, 880);
@@ -411,10 +413,20 @@ void PotLabEditor::applyGuitar(int guitar) {
     const auto id = static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, guitar));
     const bool changed = id != lookAndFeel_.skinId();
     toneSwitch_.setVisible(guitar == circuit::kGretschGuitar);
+    plate_.setVisible(guitar == circuit::kJazzmasterGuitar);
+    updateSelectorState();
     layoutTone();
     if (!changed) return;
     lookAndFeel_.setSkin(id);
     sendLookAndFeelChange();
+}
+
+void PotLabEditor::updateSelectorState() {
+    const bool potOnly = apvts_.getRawParameterValue(ids::pickupMode)->load() > 0.5f;
+    const bool rhythm = juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) == circuit::kJazzmasterGuitar
+                        && apvts_.getRawParameterValue(ids::circuit)->load() > 0.5f;   // rhythm is the neck pickup only
+    selector_.setAlpha(potOnly ? 0.25f : (rhythm ? 0.45f : 1.0f));
+    selector_.setLocked(potOnly || rhythm);   // faded means out of play: it cannot be moved
 }
 
 // The Gretsch's tone switch sits under the tone knob; the knobs move up to make room, all on the guard's centre line.
@@ -427,6 +439,7 @@ void PotLabEditor::layoutTone() {
     tone_.setBounds(cx - kKnobBlockW / 2, top + kKnobBlockH + 8, kKnobBlockW, kKnobBlockH);
     constexpr int sw = 104, sh = 70;
     toneSwitch_.setBounds(cx - sw / 2, tone_.getBottom() - 4, sw, sh);
+    plate_.setBounds(cx - gui::JazzmasterPlate::kWidth / 2, tone_.getBottom() + 6, gui::JazzmasterPlate::kWidth, gui::JazzmasterPlate::kHeight);
 }
 
 void PotLabEditor::resized() {

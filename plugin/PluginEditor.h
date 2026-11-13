@@ -7,6 +7,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "plugin/gui/IoStrip.h"
+#include "plugin/gui/JazzmasterPlate.h"
 #include "plugin/gui/PositionSelector.h"
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
@@ -49,6 +50,7 @@ private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
     void applyGuitar(int guitar);
+    void updateSelectorState();   // faded and locked in "Pot only" and in the Jazzmaster's rhythm circuit
     void stepSkin(int delta);       // the skin arrows (main screen and gear screen)   // skin, layout of the controls
 
     PotLabProcessor& processor_;
@@ -64,7 +66,9 @@ private:
     juce::ParameterAttachment potOnlyWatch_;   // "Pot only": the pickups are damped, so the selector is drawn faded
     juce::ParameterAttachment guitarWatch_;   // the guitar is the skin: stepping the skin sets the parameter
     juce::ParameterAttachment cableWatch_;    // the cable bypass: the cable drawing under the selector fades with it
+    juce::ParameterAttachment circuitWatch_;  // the Jazzmaster in rhythm: the selector is fixed to the neck and faded
     gui::ToneSwitch toneSwitch_;              // Gretsch only
+    gui::JazzmasterPlate plate_;              // Jazzmaster only: circuit switch and the volume / tone wheels
     gui::ResponseGraph graph_;
     gui::SettingsTabs tabs_;
     gui::GearButton gearButton_;

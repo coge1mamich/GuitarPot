@@ -1,6 +1,6 @@
 #pragma once
 
-// Per-skin (per-guitar) settings: the pickups' L / R / Cp and the wiring parts. The 33 plugin parameters stay the
+// Per-skin (per-guitar) settings: the pickups' L / R / Cp and the wiring parts. The plugin parameters stay the
 // working copy of the selected skin; this object keeps one stored set per skin and the invariant "the stored set of
 // the active skin == the live parameters". The stored sets are guarded by a lock (a host may save or restore the state
 // off the message thread); parameterChanged just schedules a sync.
@@ -15,9 +15,12 @@
 namespace potlab {
 
 inline constexpr std::size_t kNumSkinParams = 19;
+// One stored set per guitar, plus the Jazzmaster's rhythm circuit (its pickups are shared with its lead set).
+inline constexpr int kNumSkinSets = circuit::kNumGuitars + 1;
+inline constexpr int kRhythmSet = circuit::kNumGuitars;
 extern const std::array<const char*, kNumSkinParams> kSkinParamIds;   // 9 pickup ids, then 10 wiring ids
 
-// The factory (plain) value of a per-skin parameter for a skin; `skin` is clamped.
+// The factory (plain) value of a per-skin parameter for a set (0..kNumGuitars-1 = a skin, kRhythmSet); clamped.
 float skinFactoryValue(int skin, const char* id);
 bool isSkinParamId(const char* id);   // one of kSkinParamIds
 
@@ -33,7 +36,9 @@ public:
     // Runs (outside the lock) after a skin change has loaded the new skin's set into the live parameters.
     std::function<void()> onSkinChanged;
 
-    int activeSkin() const { return active_; }
+    // The guitar of the active set (the rhythm set belongs to the Jazzmaster), and the active set itself.
+    int activeSkin() const { return active_ == kRhythmSet ? circuit::kJazzmasterGuitar : active_; }
+    int activeSet() const { return active_; }
     float stored(int skin, const char* id) const;
     bool isEdited(int skin, const char* id) const;   // differs from the factory value
     bool anyEdited(int skin) const;
@@ -52,12 +57,14 @@ private:
 
     void parameterChanged(const juce::String&, float) override { triggerAsyncUpdate(); }   // may be the audio thread
     void handleAsyncUpdate() override { sync(); }
+    void shareJazzmasterPickups();   // copy the active Jazzmaster set's pickups into the other one
+    int wantedSet() const;    // from the live guitar and circuit
     void capture(int skin);   // live parameters -> stored set
     void apply(int skin);     // stored set -> live parameters
 
     juce::AudioProcessorValueTreeState& apvts_;
     mutable juce::CriticalSection lock_;
-    std::array<Set, circuit::kNumGuitars> sets_ {};
+    std::array<Set, kNumSkinSets> sets_ {};
     int active_ = 0;
 };
 

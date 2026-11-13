@@ -194,7 +194,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 33);
+    CHECK(p.getParameters().size() == 34);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
@@ -208,8 +208,8 @@ TEST_CASE("one master tone") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 33);
-    CHECK(potlab::kAllParamIds.size() == 33);
+    CHECK(p.getParameters().size() == 34);
+    CHECK(potlab::kAllParamIds.size() == 34);
     CHECK(potlab::kAbParamIds.size() == 18);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.

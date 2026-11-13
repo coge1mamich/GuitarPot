@@ -36,7 +36,7 @@ enum class SelectorStyle { slideTip, lever, toggle, miniToggle };
 // header row sits lower), or nothing: the controls are mounted straight into the body.
 enum class Surface { pickguard, controlPlate, bare };
 
-enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, lpHoneyBurst, tennesseanDarkCherry, count };   // appended: saved ids stay valid
+enum class SkinId { lpSpecialTvYellow = 0, stratSunburst, teleRed, lpHoneyBurst, tennesseanDarkCherry, jazzmasterSunburst, count };   // appended: saved ids stay valid
 constexpr int kNumSkins = static_cast<int>(SkinId::count);
 
 struct Skin {
@@ -64,6 +64,7 @@ struct Skin {
     bool vintageToggle;    // toggle switch: cream plate with orange lettering and an amber tip, instead of black
     juce::Colour binding;  // cream binding round the body's edge (transparent = none)
     const char* shortName = nullptr;   // the guitar alone, without the finish: what the skin switcher shows
+    bool tortoiseGuard = false;        // the pickguard is red tortoiseshell instead of the plain gradient
 
     // The brand / skin-name row. On a control plate it sits on the body above the plate, in cream, so it stays
     // where it is on the other skins (and clear of the pickup selector, which reaches up into the plate's header).
@@ -128,6 +129,17 @@ inline const Skin& skinFor(SkinId id) {
           juce::Colour(0xffe6d6ac), juce::Colour(0xffefe2bd), juce::Colour(0xffffcf6a),
           juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
           KnobStyle::gretschG, SelectorStyle::miniToggle, false, juce::Colour(0xffefe6c8), "Tennessean" },
+        { "Jazzmaster Sunburst",
+          true, 4,
+          { juce::Colour(0xfff0c63f), juce::Colour(0xffdd9526), juce::Colour(0xffa8431a), juce::Colour(0xff2a0d06) },
+          { 0.0f, 0.28f, 0.6f, 1.0f },
+          0.35f,
+          0.0f,
+          Surface::pickguard, 26,
+          juce::Colour(0xff7a2214), juce::Colour(0xff4a130a), juce::Colour(0xffe9dcb4),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffefe2bd), juce::Colour(0xffffcf6a),
+          juce::Colour(0xfff3e8cc), juce::Colour(0xffcdb98a),
+          KnobStyle::stratHat, SelectorStyle::toggle, false, juce::Colours::transparentBlack, "Jazzmaster", true },
     };
     return skins[static_cast<int>(id)];
 }

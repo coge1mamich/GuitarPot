@@ -44,6 +44,11 @@ double typedValue(Format f, const juce::String& text) {
 float liveValue(juce::AudioProcessorValueTreeState& apvts, const char* id) { return apvts.getRawParameterValue(id)->load(); }
 
 int activeGuitar(juce::AudioProcessorValueTreeState& apvts) { return guitarIndex(juce::roundToInt(liveValue(apvts, ids::guitar))); }
+// The set the live values belong to: the Jazzmaster's rhythm circuit has its own factory values.
+int activeSet(juce::AudioProcessorValueTreeState& apvts) {
+    const int g = activeGuitar(apvts);
+    return g == circuit::kJazzmasterGuitar && liveValue(apvts, ids::circuit) > 0.5f ? kRhythmSet : g;
+}
 
 bool isSkinParam(const char* id) {
     for (auto* k : kSkinParamIds)
@@ -53,7 +58,7 @@ bool isSkinParam(const char* id) {
 
 // Per-skin items compare with the skin's factory value, global ones with the parameter's default.
 bool differsFromFactory(juce::AudioProcessorValueTreeState& apvts, const char* id) {
-    const float f = isSkinParam(id) ? skinFactoryValue(activeGuitar(apvts), id) : defaultPlainValue(apvts, id);
+    const float f = isSkinParam(id) ? skinFactoryValue(activeSet(apvts), id) : defaultPlainValue(apvts, id);
     return std::abs(liveValue(apvts, id) - f) > 2e-3f * std::abs(f);
 }
 }  // namespace
@@ -97,7 +102,7 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override {
         if (!isEnabled()) return;
-        if (e.mods.isCommandDown()) { setPlain(isSkinParam(id_) ? skinFactoryValue(activeGuitar(processor_.apvts), id_) : defaultPlainValue(processor_.apvts, id_)); dragging_ = false; return; }
+        if (e.mods.isCommandDown()) { setPlain(isSkinParam(id_) ? skinFactoryValue(activeSet(processor_.apvts), id_) : defaultPlainValue(processor_.apvts, id_)); dragging_ = false; return; }
         dragging_ = true;
         startNorm_ = param_->getValue();
         param_->beginChangeGesture();
@@ -145,6 +150,7 @@ GearSettingsPage::GearSettingsPage(PotLabProcessor& p) : processor_(p) {
     addCell(ids::tone1CapDev, paramText);
     addCell(ids::tbCap, nanoFarad);
     addCell(ids::tbRes, kiloOhm);
+    addCombo(ids::circuit);   // Jazzmaster only: which circuit the wiring cells below edit
     for (auto* id : { ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper, ids::tone1CapValue, ids::tone1CapType, ids::tbType })
         addCombo(id);
 
@@ -203,10 +209,11 @@ constexpr int kMargin = 18, kRow = 26, kGap = 24;
 void GearSettingsPage::refresh() {
     auto& apvts = processor_.apvts;
     const int skin = activeGuitar(apvts);
-    if (skin != shownSkin_) { shownSkin_ = skin; resized(); repaint(); }
+    const int set = activeSet(apvts);
+    if (skin != shownSkin_ || set != shownSet_) { shownSkin_ = skin; shownSet_ = set; resized(); repaint(); }
     for (auto& c : cells_) c->setEdited(differsFromFactory(apvts, c->id()));
     for (std::size_t i = 0; i < combos_.size(); ++i)
-        combos_[i]->setColour(juce::ComboBox::textColourId, differsFromFactory(apvts, comboIds_[i]) ? theme::accent : theme::text);
+        combos_[i]->setColour(juce::ComboBox::textColourId, differsFromFactory(apvts, comboIds_[i]) && std::string_view(comboIds_[i]) != ids::circuit ? theme::accent : theme::text);   // the circuit is a choice, not a part value
     const bool bleed = liveValue(apvts, ids::tbOn) > 0.5f;
     for (auto& c : cells_)
         if (std::string_view(c->id()) == ids::tbCap || std::string_view(c->id()) == ids::tbRes) c->setEnabled(bleed);
@@ -246,6 +253,11 @@ void GearSettingsPage::resized() {
 
     // Right column: wiring rows, value controls right-aligned.
     int ry = area.getY() + 24;
+    combo(ids::circuit)->setVisible(shownSkin_ == circuit::kJazzmasterGuitar);
+    if (shownSkin_ == circuit::kJazzmasterGuitar) {   // the Jazzmaster's circuit selector heads the wiring column
+        combo(ids::circuit)->setBounds(rx + colW - 100, ry, 100, kRow - 4);
+        ry += kRow;
+    }
     auto pair = [&](const char* a, const char* b) {
         combo(a)->setBounds(rx + colW - 150, ry, 78, kRow - 4);
         combo(b)->setBounds(rx + colW - 66, ry, 66, kRow - 4);
@@ -301,6 +313,7 @@ void GearSettingsPage::paint(juce::Graphics& g) {
 
     header("Wiring", rx, area.getY());
     int ry = area.getY() + 24;
+    if (shownSkin_ == circuit::kJazzmasterGuitar) { label("Circuit", rx, ry); ry += kRow; }
     label("Volume pot", rx, ry, ids::volPotValue); ry += kRow;
     label("Tone pot", rx, ry, ids::tonePotValue); ry += kRow;
     label("Tone cap", rx, ry, ids::tone1CapValue); ry += kRow;

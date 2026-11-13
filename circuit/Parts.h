@@ -36,7 +36,7 @@ struct GuitarModel {
 
 // In gui::SkinId order. Vintage / original pickups, from typical published figures (not measurements): L in
 // henries, R in ohms, Cp in farads. Bridge pickups are wound a little hotter than neck ones, so they ring lower.
-constexpr std::array<GuitarModel, 5> kGuitars {{
+constexpr std::array<GuitarModel, 6> kGuitars {{
     { "LP Special (P-90)", Layout::twoPickupTones,
       {{ {7.0, 8000, 120e-12}, {7.0, 8000, 120e-12}, {7.0, 8200, 120e-12} }} },
     { "Stratocaster", Layout::fiveWay,   // 1950s-60s: neck, middle, bridge
@@ -47,8 +47,11 @@ constexpr std::array<GuitarModel, 5> kGuitars {{
       {{ {3.9, 7600, 150e-12}, {3.9, 7600, 150e-12}, {4.4, 8200, 150e-12} }} },   // 1950s PAF
     { "Gretsch Tennessean", Layout::twoPickupOneTone,
       {{ {1.4, 3800, 120e-12}, {1.4, 3800, 120e-12}, {1.7, 4200, 120e-12} }} },   // Filter'Tron: ~4k, low L (repro figures)
+    { "Jazzmaster", Layout::twoPickupOneTone,   // reissue figures: wide, flat coils, low L for their size
+      {{ {3.2, 6800, 120e-12}, {3.2, 6800, 120e-12}, {3.2, 6800, 120e-12} }} },
 }};
 constexpr int kGretschGuitar = 4;
+constexpr int kJazzmasterGuitar = 5;
 // Gretsch tone switch: 0 = slight roll-off, 1 = off, 2 = medium roll-off. A stop other than "off" adds a second tone
 // branch in parallel with the master tone, set like a tone knob at this value (Gretsch: about 9 and about 6).
 constexpr double kPresetToneKnob[3] { 9.0, -1.0, 6.0 };
@@ -79,7 +82,7 @@ struct CircuitSettings {                // physical values
     std::array<PickupParams, 3> pickups = kDefaultPickups;
 };
 
-constexpr std::array<double, 3> kPotValues { 250e3, 500e3, 1e6 };
+constexpr std::array<double, 4> kPotValues { 250e3, 500e3, 1e6, 50e3 };   // 50k appended: saved indices stay valid
 constexpr std::array<double, 7> kCapValues { 0.1e-6, 0.068e-6, 0.047e-6, 0.033e-6, 0.022e-6, 0.015e-6, 0.01e-6 };
 // What the virtual guitar plugs into: a typical 1 Mohm instrument input.
 constexpr double kInputZOhms = 1e6;

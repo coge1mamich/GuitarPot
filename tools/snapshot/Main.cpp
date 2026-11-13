@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
         if (p == nullptr) { std::fprintf(stderr, "unknown parameter: %s\n", id.toRawUTF8()); return 2; }
         p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
     }
+    processor.skinSettings.sync();   // a --set circuit=1 loads the rhythm set
 
     if (!setsB.empty()) {   // build slot B: switch to B, apply, switch back to A
         processor.ab.switchTo(potlab::ABState::Slot::B);

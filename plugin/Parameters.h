@@ -39,6 +39,7 @@ inline constexpr char tbCap[] = "tbCap";
 inline constexpr char tbRes[] = "tbRes";
 inline constexpr char cableLen[] = "cableLen";
 inline constexpr char guitar[] = "guitar";   // which guitar (gui::SkinId order): pickups, switch and tone wiring
+inline constexpr char circuit[] = "circuit";   // Jazzmaster only: 0 lead, 1 rhythm (rhythm = neck pickup, its own parts)
 inline constexpr char toneSwitch[] = "toneSwitch";   // Gretsch tone switch: 0 slight roll-off, 1 off, 2 medium
 inline constexpr char pickupMode[] = "pickupMode";   // 0 = natural pickup resonance, 1 = pot only (resonance damped away)
 // 5.5 Advanced (pickups)
@@ -54,7 +55,7 @@ inline constexpr char puRearCp[] = "puRearCp";
 inline constexpr char inputZ[] = "inputZ";   // interface input impedance, Ohm
 }  // namespace ids
 
-extern const std::array<const char*, 33> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 34> kAllParamIds;   // every parameter, spec 5.1 - 5.5
 extern const std::array<const char*, 18> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
@@ -83,7 +84,8 @@ circuit::UserParams makeUserParams(Get&& getPlain) {
     u.tbCap = getPlain(ids::tbCap);
     u.tbRes = getPlain(ids::tbRes);
     u.cableLen = getPlain(ids::cableLen);
-    u.position = i(ids::position);
+    const bool rhythm = i(ids::guitar) == circuit::kJazzmasterGuitar && i(ids::circuit) == 1;
+    u.position = rhythm ? 5 : i(ids::position);
     u.layout = static_cast<int>(circuit::kGuitars[static_cast<std::size_t>(guitarIndex(i(ids::guitar)))].layout);
     u.toneSwitch = i(ids::guitar) == circuit::kGretschGuitar ? i(ids::toneSwitch) : 1;   // only the Gretsch has the switch
     u.volPot = i(ids::volPotValue);

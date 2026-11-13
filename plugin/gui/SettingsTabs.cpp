@@ -612,6 +612,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     for (int row : { 1, 2 }) main.rowAt(row).makeReadOnly();
     // The Gretsch's preset tone switch: shown only on that skin; any other guitar has it off (see makeUserParams).
     main.radios("Preset switch", toneSwitch, 230);   // row 4
+    main.radios("Circuit", ids::circuit, 230);            // row 5: the Jazzmaster's lead / rhythm circuit, shown only there
 
     auto vp = std::make_unique<juce::Viewport>();
     vp->setViewedComponent(pages_[kMainTab].get(), false);
@@ -620,7 +621,7 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     addAndMakeVisible(*vp);
     viewports_[kMainTab] = std::move(vp);
 
-    for (const char* id : { tbOn, tone1CapType, tone1CapValue, guitar, position, volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch }) {
+    for (const char* id : { tbOn, tone1CapType, tone1CapValue, guitar, position, volPotValue, volPotTaper, tonePotValue, tonePotTaper, toneSwitch, ids::circuit }) {
         apvts_.addParameterListener(id, this);
         listened_.emplace_back(id);
     }
@@ -635,7 +636,9 @@ SettingsTabs::~SettingsTabs() {
 
 void SettingsTabs::refreshAll() {
     for (auto& p : pages_) p->refresh();
-    pages_[kMainTab]->setRowHidden(4, juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) != circuit::kGretschGuitar);
+    const int guitar = juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load());
+    pages_[kMainTab]->setRowHidden(4, guitar != circuit::kGretschGuitar);
+    pages_[kMainTab]->setRowHidden(5, guitar != circuit::kJazzmasterGuitar);
 }
 
 void SettingsTabs::timerCallback() {

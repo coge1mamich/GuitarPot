@@ -7,13 +7,13 @@
 
 namespace potlab {
 
-const std::array<const char*, 33> kAllParamIds {
+const std::array<const char*, 34> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
     ids::tone1CapValue, ids::tone1CapType,
     ids::tone1CapDev, ids::tbType, ids::tbCap, ids::tbRes, ids::cableLen,
-    ids::pickupMode, ids::guitar, ids::toneSwitch,
+    ids::pickupMode, ids::guitar, ids::toneSwitch, ids::circuit,
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
@@ -32,7 +32,7 @@ namespace {
 
 constexpr int kVersionHint = 1;
 
-const juce::StringArray kPotChoices { "250k", "500k", "1M" };
+const juce::StringArray kPotChoices { "250k", "500k", "1M", "50k" };
 const juce::StringArray kTaperChoices { "A", "B" };
 const juce::StringArray kCapChoices { "0.1uF", "0.068uF", "0.047uF", "0.033uF", "0.022uF", "0.015uF", "0.01uF" };
 const juce::StringArray kCapTypeChoices { "Ceramic", "Polyester", "Polypropylene", "Paper in Oil" };
@@ -43,6 +43,7 @@ juce::StringArray kGuitarChoices() {
     for (const auto& g : circuit::kGuitars) names.add(g.name);
     return names;
 }
+const juce::StringArray kCircuitChoices { "Lead", "Rhythm" };
 const juce::StringArray kToneSwitchChoices { "Slight", "Off", "Medium" };
 
 juce::ParameterID pid(const char* id) { return { id, kVersionHint }; }
@@ -170,7 +171,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     // The guitar and its switches (not automatable except the tone switch)
     layout.add(choice(ids::pickupMode, "Pickup Resonance", kPickupModeChoices, 0, false),
                choice(ids::guitar, "Guitar", kGuitarChoices(), 0, false),
-               choice(ids::toneSwitch, "Tone Switch", kToneSwitchChoices, 1));
+               choice(ids::toneSwitch, "Tone Switch", kToneSwitchChoices, 1),
+               choice(ids::circuit, "Circuit", kCircuitChoices, 0));
 
     // 5.5 Advanced: pickups (not automatable), defaults from spec 3.5
     static constexpr const char* kPickupNames[] { "Front", "Middle", "Rear" };

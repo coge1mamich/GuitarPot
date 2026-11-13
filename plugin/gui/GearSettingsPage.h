@@ -44,7 +44,7 @@ private:
     juce::TextButton bleedButton_ { "Off" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bleedAttachment_;
     juce::TextButton resetThis_ { "Reset this guitar" }, resetAll_ { "Reset all guitars" };
-    int shownSkin_ = -1;
+    int shownSkin_ = -1, shownSet_ = -1;
 };
 
 }  // namespace potlab::gui

@@ -207,10 +207,10 @@ TEST_CASE("garbage in the saved state is clamped or ignored") {
 
     // An out-of-range guitar value is clamped to a real skin.
     for (auto* e : xml->getChildIterator())
-        if (e->getStringAttribute("id") == ids::guitar) e->setAttribute("value", 7.0);
+        if (e->getStringAttribute("id") == ids::guitar) e->setAttribute("value", 17.0);
     potlab::PotLabProcessor r;
     load(r, binaryOf(*xml));
-    CHECK(r.skinSettings.activeSkin() == 4);
+    CHECK(r.skinSettings.activeSkin() == potlab::circuit::kNumGuitars - 1);   // the last skin
 }
 
 TEST_CASE("saving while a guitar change is still pending keeps the new skin's edits") {
@@ -248,13 +248,144 @@ TEST_CASE("an A/B slot never brings another guitar's wiring across a skin change
 }
 
 TEST_CASE("each guitar's factory wiring is its own: pot value and tone cap") {
-    // skin order: LP Special, Strat, Tele, Les Paul, Gretsch. Pot choices 250k/500k/1M, cap choices ... 0.047uF(2), 0.022uF(4).
-    const float pot[5] = { 1, 0, 0, 1, 1 };
-    const float cap[5] = { 4, 2, 2, 4, 4 };
-    for (int k = 0; k < 5; ++k) {
+    // skin order: LP Special, Strat, Tele, Les Paul, Gretsch, Jazzmaster. Pot choices 250k/500k/1M/50k, cap choices ... 0.047uF(2), 0.033uF(3), 0.022uF(4).
+    const float pot[6] = { 1, 0, 0, 1, 1, 2 };
+    const float cap[6] = { 4, 2, 2, 4, 4, 3 };
+    for (int k = 0; k < 6; ++k) {
         CHECK(potlab::skinFactoryValue(k, ids::volPotValue) == pot[k]);
         CHECK(potlab::skinFactoryValue(k, ids::tonePotValue) == pot[k]);
         CHECK(potlab::skinFactoryValue(k, ids::tone1CapValue) == cap[k]);
         CHECK(potlab::skinFactoryValue(k, ids::tbOn) == 0.0f);
     }
+}
+
+namespace {
+void selectCircuit(potlab::PotLabProcessor& p, int c) {
+    potlab::setPlainValue(p.apvts, ids::circuit, static_cast<float>(c));
+    p.skinSettings.sync();
+}
+void edit(potlab::PotLabProcessor& p, const char* id, float v) {
+    potlab::setPlainValue(p.apvts, id, v);
+    p.skinSettings.sync();
+}
+}  // namespace
+
+TEST_CASE("lead and rhythm wiring do not mix") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    CHECK(live(p, ids::tonePotValue) == 2.0f);
+    selectCircuit(p, 1);
+    CHECK(p.skinSettings.activeSet() == potlab::kRhythmSet);
+    CHECK(live(p, ids::tonePotValue) == 3.0f);
+    CHECK(live(p, ids::tone1CapValue) == 4.0f);
+    edit(p, ids::tonePotValue, 1.0f);
+    selectCircuit(p, 0);
+    CHECK(live(p, ids::tonePotValue) == 2.0f);
+    CHECK(p.skinSettings.stored(5, ids::tonePotValue) == 2.0f);
+    CHECK(p.skinSettings.stored(potlab::kRhythmSet, ids::tonePotValue) == 1.0f);
+}
+
+TEST_CASE("a pickup edit is shared by both circuits") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    selectCircuit(p, 1);
+    edit(p, ids::puFrontL, 4.0f);
+    selectCircuit(p, 0);
+    CHECK(live(p, ids::puFrontL) == Approx(4.0f));
+    edit(p, ids::puRearR, 9000.0f);
+    selectCircuit(p, 1);
+    CHECK(live(p, ids::puRearR) == Approx(9000.0f));
+}
+
+TEST_CASE("circuit is ignored away from the Jazzmaster") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 2);
+    selectCircuit(p, 1);
+    CHECK(p.skinSettings.activeSet() == 2);
+    CHECK(live(p, ids::volPotValue) == potlab::skinFactoryValue(2, ids::volPotValue));
+    CHECK(live(p, ids::tone1CapValue) == potlab::skinFactoryValue(2, ids::tone1CapValue));
+}
+
+TEST_CASE("switching skin and circuit quickly keeps every set") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    edit(p, ids::volPotValue, 1.0f);
+    selectCircuit(p, 1);
+    edit(p, ids::volPotValue, 0.0f);
+    select(p, 1);
+    select(p, 5);   // circuit is still Rhythm
+    CHECK(live(p, ids::volPotValue) == 0.0f);
+    selectCircuit(p, 0);
+    CHECK(live(p, ids::volPotValue) == 1.0f);
+}
+
+TEST_CASE("reset this guitar resets both Jazzmaster sets") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    edit(p, ids::tonePotValue, 0.0f);
+    selectCircuit(p, 1);
+    edit(p, ids::tonePotValue, 0.0f);
+    CHECK(p.skinSettings.anyEdited(5));
+    p.skinSettings.resetSkin(5);
+    CHECK(p.skinSettings.stored(5, ids::tonePotValue) == potlab::skinFactoryValue(5, ids::tonePotValue));
+    CHECK(p.skinSettings.stored(potlab::kRhythmSet, ids::tonePotValue) == potlab::skinFactoryValue(potlab::kRhythmSet, ids::tonePotValue));
+    CHECK(live(p, ids::tonePotValue) == 3.0f);   // rhythm is active
+    CHECK_FALSE(p.skinSettings.anyEdited(5));
+}
+
+TEST_CASE("state round trip keeps the rhythm set; an old session opens in Lead") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    selectCircuit(p, 1);
+    edit(p, ids::tonePotValue, 1.0f);
+    selectCircuit(p, 0);
+    edit(p, ids::tonePotValue, 0.0f);
+    const auto saved = saveOf(p);
+
+    potlab::PotLabProcessor q;
+    load(q, saved);
+    CHECK(q.skinSettings.stored(potlab::kRhythmSet, ids::tonePotValue) == 1.0f);
+    CHECK(q.skinSettings.stored(5, ids::tonePotValue) == 0.0f);
+
+    // An old session: no circuit parameter, no rhythm child.
+    auto xml = xmlOf(saved);
+    REQUIRE(xml != nullptr);
+    for (auto* e : xml->getChildIterator()) {
+        if (e->getStringAttribute("id") == ids::circuit) { xml->removeChildElement(e, true); break; }
+    }
+    if (auto* settings = xml->getChildByName("skinSettings"))
+        for (auto* e : settings->getChildIterator())
+            if (e->getIntAttribute("id", -1) == potlab::kRhythmSet) { settings->removeChildElement(e, true); break; }
+    potlab::PotLabProcessor r;
+    load(r, binaryOf(*xml));
+    CHECK(r.skinSettings.activeSet() == 5);
+    CHECK(r.skinSettings.stored(potlab::kRhythmSet, ids::tonePotValue) == potlab::skinFactoryValue(potlab::kRhythmSet, ids::tonePotValue));
+
+    // Out-of-range rhythm value is clamped.
+    auto xml2 = xmlOf(saved);
+    if (auto* settings = xml2->getChildByName("skinSettings"))
+        for (auto* e : settings->getChildIterator())
+            if (e->getIntAttribute("id", -1) == potlab::kRhythmSet) e->setAttribute(ids::volPotValue, 99.0);
+    potlab::PotLabProcessor s;
+    load(s, binaryOf(*xml2));
+    CHECK(s.skinSettings.stored(potlab::kRhythmSet, ids::volPotValue) == 3.0f);
+}
+
+TEST_CASE("a rhythm pickup edit reaches Lead even if the circuit flips while away") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    select(p, 5);
+    selectCircuit(p, 1);
+    edit(p, ids::puFrontL, 4.0f);
+    select(p, 1);
+    selectCircuit(p, 0);   // automation flips the circuit while another guitar is shown
+    select(p, 5);
+    CHECK(live(p, ids::puFrontL) == Approx(4.0f));
+    CHECK(p.skinSettings.stored(potlab::kRhythmSet, ids::puFrontL) == Approx(4.0f));
 }
