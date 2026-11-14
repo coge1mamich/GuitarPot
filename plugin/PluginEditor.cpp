@@ -422,9 +422,15 @@ void PotLabEditor::applyGuitar(int guitar) {
 }
 
 void PotLabEditor::updateSelectorState() {
-    const bool potOnly = apvts_.getRawParameterValue(ids::pickupMode)->load() > 0.5f;
-    const bool rhythm = juce::roundToInt(apvts_.getRawParameterValue(ids::guitar)->load()) == circuit::kJazzmasterGuitar
-                        && apvts_.getRawParameterValue(ids::circuit)->load() > 0.5f;   // rhythm is the neck pickup only
+    // Read the parameters themselves, not apvts' cached raw values: this runs from a parameter listener, and the cache can
+    // still hold the value from before the change (the selector would then show the previous state).
+    auto plain = [this](const char* id) {
+        auto* param = apvts_.getParameter(id);
+        return param->convertFrom0to1(param->getValue());
+    };
+    const bool potOnly = plain(ids::pickupMode) > 0.5f;
+    const bool rhythm = juce::roundToInt(plain(ids::guitar)) == circuit::kJazzmasterGuitar
+                        && plain(ids::circuit) > 0.5f;   // rhythm is the neck pickup only
     selector_.setAlpha(potOnly ? 0.25f : (rhythm ? 0.45f : 1.0f));
     selector_.setLocked(potOnly || rhythm);   // faded means out of play: it cannot be moved
 }

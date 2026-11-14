@@ -1,3 +1,4 @@
+#include <functional>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -6,6 +7,7 @@
 #include "plugin/ABState.h"
 #include "plugin/PluginProcessor.h"
 #include "plugin/SkinSettings.h"
+#include "plugin/gui/PositionSelector.h"
 #include "plugin/gui/ResponseData.h"
 
 using Catch::Approx;
@@ -92,4 +94,25 @@ TEST_CASE("the gear page edits the active circuit's values", "[jazzmaster]") {
     p.skinSettings.sync();
     CHECK(p.skinSettings.stored(potlab::kRhythmSet, ids::tone1CapValue) == 5.0f);
     CHECK(p.skinSettings.stored(5, ids::tone1CapValue) == potlab::skinFactoryValue(5, ids::tone1CapValue));
+}
+
+TEST_CASE("the selector fades with the pickup mode as soon as it changes, not one change late") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
+    editor->setSize(900, 440);
+    potlab::gui::PositionSelector* selector = nullptr;
+    std::function<void(juce::Component*)> find = [&](juce::Component* c) {
+        for (auto* child : c->getChildren()) {
+            if (auto* s = dynamic_cast<potlab::gui::PositionSelector*>(child)) selector = s;
+            find(child);
+        }
+    };
+    find(editor.get());
+    REQUIRE(selector != nullptr);
+    CHECK(selector->getAlpha() == Approx(1.0f).margin(0.01));
+    potlab::setPlainValue(p.apvts, potlab::ids::pickupMode, 1.0f);   // Pot only
+    CHECK(selector->getAlpha() == Approx(0.25f).margin(0.01));
+    potlab::setPlainValue(p.apvts, potlab::ids::pickupMode, 0.0f);   // Natural
+    CHECK(selector->getAlpha() == Approx(1.0f).margin(0.01));
 }
