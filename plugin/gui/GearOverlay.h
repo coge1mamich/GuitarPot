@@ -1,13 +1,14 @@
 #pragma once
 
 // The gear screen: an overlay over the whole editor (base coordinates), with a tab column (Settings / Release notes /
-// Updates / About), the skin arrows and a close button. Only Settings has content so far.
+// Updates / About), the skin arrows and a close button.
 
 #include <functional>
 #include <memory>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/gui/GearInfoPages.h"
 #include "plugin/gui/GearSettingsPage.h"
 
 namespace potlab {
@@ -41,7 +42,9 @@ private:
     std::array<juce::TextButton, kTabCount> tabButtons_;
     juce::TextButton prev_ { "<" }, next_ { ">" }, close_ { "x" };
     GearSettingsPage settings_;
-    juce::Label comingSoon_;
+    ReleaseNotesPage releaseNotes_;
+    UpdatesPage updates_;
+    AboutPage about_;
     int active_ = 0;
     juce::Rectangle<int> panel_;
 };

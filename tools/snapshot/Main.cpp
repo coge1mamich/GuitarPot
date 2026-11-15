@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--skin N] [--signal] [--set id=plainValue]...
+// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--gear-tab N] [--skin N] [--signal] [--set id=plainValue]...
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -6,6 +6,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "plugin/PluginEditor.h"
+#include "plugin/gui/GearOverlay.h"
+#include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/PluginProcessor.h"
 
 int main(int argc, char** argv) {
@@ -15,6 +17,7 @@ int main(int argc, char** argv) {
     double scale = 1.0;
     int skin = 0;         // gui::SkinId: 0 = LP Special TV Yellow, 1 = Strat Sunburst
     bool gear = false;    // open the gear screen over the editor
+    int gearTab = 0;      // which gear tab to show (0 Settings, 1 Release notes, 2 Updates, 3 About)
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
 
@@ -26,6 +29,9 @@ int main(int argc, char** argv) {
             skin = juce::String(argv[++i]).getIntValue();
         } else if (a == "--gear") {
             gear = true;
+        } else if (a == "--gear-tab" && i + 1 < argc) {
+            gear = true;
+            gearTab = juce::String(argv[++i]).getIntValue();
         } else if (a == "--signal") {
             signal = true;
         } else if (a == "--set" && i + 1 < argc) {
@@ -87,6 +93,18 @@ int main(int argc, char** argv) {
     editor->setSize(juce::roundToInt(potlab::gui::kBaseWidth * scale), juce::roundToInt(potlab::gui::kBaseHeight * scale));
 
     if (auto* e = dynamic_cast<potlab::PotLabEditor*>(editor.get())) { if (gear) e->setGearVisible(true); e->refreshGraphNow(); }
+    if (gear && gearTab > 0) {   // click the wanted tab button of the gear overlay
+        std::function<void(juce::Component&)> visit = [&](juce::Component& c) {
+            if (auto* o = dynamic_cast<potlab::gui::GearOverlay*>(&c)) {
+                int n = 0;
+                for (auto* child : o->getChildren())
+                    if (auto* b = dynamic_cast<juce::TextButton*>(child); b != nullptr && b->getProperties().contains(potlab::gui::PotLabLookAndFeel::kTabProperty) && n++ == gearTab) b->onClick();
+                return;
+            }
+            for (auto* child : c.getChildren()) visit(*child);
+        };
+        visit(*editor);
+    }
     const juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
     const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile(outPath);
     file.deleteFile();

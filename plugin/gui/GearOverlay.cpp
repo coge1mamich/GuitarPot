@@ -47,11 +47,9 @@ GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, st
     close_.setButtonText(juce::String::fromUTF8("\xe2\x9c\x95"));
     for (auto* b : { &prev_, &next_, &close_ }) addAndMakeVisible(*b);
     addAndMakeVisible(settings_);
-    comingSoon_.setText("Coming soon", juce::dontSendNotification);
-    comingSoon_.setJustificationType(juce::Justification::centred);
-    comingSoon_.setColour(juce::Label::textColourId, theme::dim);
-    comingSoon_.setFont(PotLabLookAndFeel::sansFont(12.0f));
-    addChildComponent(comingSoon_);
+    addChildComponent(releaseNotes_);
+    addChildComponent(updates_);
+    addChildComponent(about_);
     showTab(0);
 }
 
@@ -59,7 +57,9 @@ void GearOverlay::showTab(int index) {
     active_ = index;
     for (int i = 0; i < kTabCount; ++i) tabButtons_[static_cast<std::size_t>(i)].setToggleState(i == index, juce::dontSendNotification);
     settings_.setVisible(index == 0);
-    comingSoon_.setVisible(index != 0);
+    releaseNotes_.setVisible(index == 1);
+    updates_.setVisible(index == 2);
+    about_.setVisible(index == 3);
     repaint();
 }
 
@@ -74,7 +74,9 @@ void GearOverlay::resized() {
     next_.setBounds(content.getX() + 14 + 26 + 150, content.getY() + 8, 26, 24);
     const auto body = content.withTrimmedTop(40);
     settings_.setBounds(body);
-    comingSoon_.setBounds(body);
+    releaseNotes_.setBounds(body);
+    updates_.setBounds(body);
+    about_.setBounds(body);
 }
 
 void GearOverlay::paint(juce::Graphics& g) {
