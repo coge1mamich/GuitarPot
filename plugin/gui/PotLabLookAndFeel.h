@@ -39,6 +39,10 @@ public:
                        int thumbStart, int thumbSize, bool isMouseOver, bool isMouseDown) override;
     int getDefaultScrollbarWidth() override { return 6; }
 
+    // Hover help: a dark bubble with wrapped text (the help is Japanese, so lines break between characters).
+    juce::Rectangle<int> getTooltipBounds(const juce::String&, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;
+    void drawTooltip(juce::Graphics&, const juce::String&, int width, int height) override;
+
     // A TextButton carrying this property is drawn as a tab (accent underline when toggled on).
     static constexpr const char* kTabProperty = "potlabTab";
     static constexpr const char* kFillWhenOnProperty = "potlabFillWhenOn";   // a toggle button filled with the accent while on

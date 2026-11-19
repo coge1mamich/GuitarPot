@@ -6,6 +6,7 @@
 #include "circuit/Parts.h"
 #include "plugin/PluginProcessor.h"
 #include "plugin/SkinSettings.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/SiParse.h"
 #include "plugin/gui/Theme.h"
@@ -158,6 +159,9 @@ GearSettingsPage::GearSettingsPage(PotLabProcessor& p) : processor_(p) {
     bleedButton_.getProperties().set(PotLabLookAndFeel::kFillWhenOnProperty, true);
     bleedButton_.onStateChange = [this] { bleedButton_.setButtonText(bleedButton_.getToggleState() ? "On" : "Off"); };
     bleedAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.apvts, ids::tbOn, bleedButton_);
+    help::set(bleedButton_, help::forParam(ids::tbOn));
+    help::set(resetThis_, "gear.resetThis");
+    help::set(resetAll_, "gear.resetAll");
     addAndMakeVisible(bleedButton_);
     resetThis_.onClick = [this] { confirmReset(false); };
     resetAll_.onClick = [this] { confirmReset(true); };
@@ -171,6 +175,7 @@ GearSettingsPage::~GearSettingsPage() { stopTimer(); }
 
 GearSettingsPage::Cell& GearSettingsPage::addCell(const char* id, int format) {
     cells_.push_back(std::make_unique<Cell>(processor_, id, format));
+    if (const char* h = help::forParam(id)) help::set(*cells_.back(), h);
     addAndMakeVisible(*cells_.back());
     return *cells_.back();
 }
@@ -180,6 +185,7 @@ juce::ComboBox& GearSettingsPage::addCombo(const char* id) {
     auto box = std::make_unique<juce::ComboBox>();
     for (int i = 0; i < choice->choices.size(); ++i)
         box->addItem(choice->choices[i].replace("uF", juce::String::fromUTF8("\xc2\xb5" "F")), i + 1);
+    if (const char* h = help::forParam(id)) help::set(*box, h);
     addAndMakeVisible(*box);
     comboAttachments_.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(processor_.apvts, id, *box));
     comboIds_.push_back(id);

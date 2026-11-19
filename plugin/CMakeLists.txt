@@ -19,6 +19,13 @@ juce_add_plugin(GuitarPot
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD ${POTLAB_COPY_AFTER_BUILD})
 
+# The hover-help texts (a spreadsheet: key, place, ja, en, zh) are embedded into the plugin.
+juce_add_binary_data(GuitarPotHelpData
+    HEADER_NAME PotLabHelpData.h
+    NAMESPACE BinaryData
+    SOURCES help/help.csv)
+set_target_properties(GuitarPotHelpData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_sources(GuitarPot PRIVATE
     ABState.cpp
     SkinSettings.cpp
@@ -42,6 +49,7 @@ target_sources(GuitarPot PRIVATE
     gui/GearOverlay.cpp
     gui/GearInfoPages.cpp
     gui/GearHistoryPage.cpp
+    gui/Help.cpp
     gui/ResponseData.cpp
     gui/ResponseGraph.cpp
     gui/WoodGrain.cpp
@@ -56,12 +64,13 @@ target_compile_definitions(GuitarPot PUBLIC
 
 # Project warning level on our own sources only (the JUCE module sources compile into this target too).
 set_source_files_properties(ABState.cpp SkinSettings.cpp UpdateCheck.cpp ParamHistory.cpp Presets.cpp Parameters.cpp PluginProcessor.cpp PluginEditor.cpp
-    gui/PotLabLookAndFeel.cpp gui/PotKnob.cpp gui/StratKnob.cpp gui/TeleKnob.cpp gui/SpeedKnob.cpp gui/TopHatKnob.cpp gui/GretschKnob.cpp gui/PositionSelector.cpp gui/ToneSwitch.cpp gui/SettingsTabs.cpp gui/GearSettingsPage.cpp gui/GearOverlay.cpp gui/GearInfoPages.cpp gui/GearHistoryPage.cpp gui/WoodGrain.cpp gui/Tortoise.cpp gui/JazzmasterPlate.cpp gui/ResponseData.cpp gui/ResponseGraph.cpp gui/IoStrip.cpp
+    gui/PotLabLookAndFeel.cpp gui/PotKnob.cpp gui/StratKnob.cpp gui/TeleKnob.cpp gui/SpeedKnob.cpp gui/TopHatKnob.cpp gui/GretschKnob.cpp gui/PositionSelector.cpp gui/ToneSwitch.cpp gui/SettingsTabs.cpp gui/GearSettingsPage.cpp gui/GearOverlay.cpp gui/GearInfoPages.cpp gui/GearHistoryPage.cpp gui/Help.cpp gui/WoodGrain.cpp gui/Tortoise.cpp gui/JazzmasterPlate.cpp gui/ResponseData.cpp gui/ResponseGraph.cpp gui/IoStrip.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 target_link_libraries(GuitarPot
     PRIVATE
         potlab_dsp
+        GuitarPotHelpData
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags)

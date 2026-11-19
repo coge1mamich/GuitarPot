@@ -1,5 +1,7 @@
 #include "plugin/gui/PotLabLookAndFeel.h"
 
+#include <cmath>
+
 #include "plugin/gui/GretschKnob.h"
 #include "plugin/gui/PotKnob.h"
 #include "plugin/gui/SpeedKnob.h"
@@ -304,6 +306,39 @@ void PotLabLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& 
     g.setFont(sansFont(11.0f));
     g.drawFittedText(b.getButtonText(), b.getLocalBounds().withTrimmedLeft(static_cast<int>(box.getRight()) + 6),
                      juce::Justification::centredLeft, 1);
+}
+
+namespace {
+constexpr float kTipMaxWidth = 320.0f;
+constexpr int kTipPadX = 9, kTipPadY = 6;
+
+juce::TextLayout tipLayout(const juce::String& text) {
+    juce::AttributedString s;
+    s.setJustification(juce::Justification::centredLeft);
+    s.setWordWrap(juce::AttributedString::byWord);
+    s.append(text, juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), 13.0f, juce::Font::plain)), theme::text);
+    juce::TextLayout layout;
+    layout.createLayout(s, kTipMaxWidth);
+    return layout;
+}
+}  // namespace
+
+juce::Rectangle<int> PotLabLookAndFeel::getTooltipBounds(const juce::String& text, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) {
+    const auto layout = tipLayout(text);
+    const int w = static_cast<int>(std::ceil(layout.getWidth())) + 2 * kTipPadX;
+    const int h = static_cast<int>(std::ceil(layout.getHeight())) + 2 * kTipPadY;
+    return juce::Rectangle<int>(screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 24,
+                                screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 6) : screenPos.y + 6, w, h)
+        .constrainedWithin(parentArea);
+}
+
+void PotLabLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text, int width, int height) {
+    const auto r = juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height));
+    g.setColour(juce::Colour(0xff1c1610));
+    g.fillRoundedRectangle(r, 5.0f);
+    g.setColour(theme::accent.withAlpha(0.7f));
+    g.drawRoundedRectangle(r.reduced(0.5f), 5.0f, 1.0f);
+    tipLayout(text).draw(g, r.reduced(static_cast<float>(kTipPadX), static_cast<float>(kTipPadY)));
 }
 
 }  // namespace potlab::gui

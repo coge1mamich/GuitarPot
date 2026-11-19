@@ -7,6 +7,7 @@
 #include "plugin/ABState.h"
 #include "plugin/Parameters.h"
 #include "plugin/PluginProcessor.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -31,14 +32,18 @@ ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCou
     for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
 
     rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 3)));
-    rangeButton_.setTooltip("Vertical scale (click to change)");
+    help::set(rangeButton_, "graph.range");
+    help::set(aButton_, "graph.a");
+    help::set(bButton_, "graph.b");
+    help::set(copyButton_, "graph.copy");
+    help::set(*this, "graph.main");
     rangeButton_.onClick = [this] { cycleRange(); };
     applyRange();
-    undoButton_.setTooltip("Undo the last change (Cmd/Ctrl+Z)");
-    redoButton_.setTooltip("Redo (Cmd/Ctrl+Shift+Z)");
+    help::set(undoButton_, "history.undo");
+    help::set(redoButton_, "history.redo");
     undoButton_.onClick = [this] { processor_.history.undo(); dirty_ = true; };
     redoButton_.onClick = [this] { processor_.history.redo(); dirty_ = true; };
-    for (auto* b : { &aButton_, &bButton_, &copyButton_, &rangeButton_, &undoButton_, &redoButton_ }) {
+    for (juce::Button* b : std::initializer_list<juce::Button*>{ &aButton_, &bButton_, &copyButton_, &rangeButton_, &undoButton_, &redoButton_ }) {
         b->setConnectedEdges(0);
         addAndMakeVisible(*b);
     }
@@ -128,8 +133,8 @@ void ResponseGraph::resized() {
     bButton_.setBounds(x0 + 24, 6, 20, 17);
     copyButton_.setBounds(x0 + 48, 6, 34, 17);
     rangeButton_.setBounds(x0 + 90, 6, 46, 17);
-    redoButton_.setBounds(getWidth() - 12 - 38, 6, 38, 17);   // at the right end of the same row
-    undoButton_.setBounds(getWidth() - 12 - 38 - 4 - 38, 6, 38, 17);
+    redoButton_.setBounds(getWidth() - 12 - 28, 6, 28, 17);   // at the right end of the same row
+    undoButton_.setBounds(getWidth() - 12 - 28 - 4 - 28, 6, 28, 17);
 }
 
 void ResponseGraph::paint(juce::Graphics& g) {

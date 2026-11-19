@@ -1,6 +1,7 @@
 #include "plugin/gui/GearHistoryPage.h"
 
 #include "plugin/PluginProcessor.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -9,6 +10,9 @@ namespace potlab::gui {
 GearHistoryPage::GearHistoryPage(PotLabProcessor& p) : processor_(p), list_("history", this) {
     undo_.onClick = [this] { processor_.history.undo(); refresh(); };
     redo_.onClick = [this] { processor_.history.redo(); refresh(); };
+    help::set(undo_, "history.undo");
+    help::set(redo_, "history.redo");
+    help::set(list_, "history.list");
     addAndMakeVisible(undo_);
     addAndMakeVisible(redo_);
     list_.setRowHeight(22);
@@ -45,9 +49,9 @@ void GearHistoryPage::refresh() {
 void GearHistoryPage::resized() {
     auto area = getLocalBounds().reduced(14, 4);
     auto row = area.removeFromTop(28);
-    undo_.setBounds(row.removeFromLeft(80));
+    undo_.setBounds(row.removeFromLeft(40));
     row.removeFromLeft(8);
-    redo_.setBounds(row.removeFromLeft(80));
+    redo_.setBounds(row.removeFromLeft(40));
     area.removeFromTop(6);
     list_.setBounds(area);
 }

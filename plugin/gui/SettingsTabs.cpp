@@ -5,6 +5,7 @@
 
 #include "circuit/Parts.h"
 #include "plugin/Parameters.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/SiParse.h"
 #include "plugin/gui/Theme.h"
@@ -68,6 +69,7 @@ public:
     void addExtraButton(const char* id, const juce::String& text) {
         extraButton_.setButtonText(text);
         extraButton_.setClickingTogglesState(true);
+        help::set(extraButton_, "row.trebleBleed");
         extraButton_.getProperties().set(PotLabLookAndFeel::kFillWhenOnProperty, true);
         addAndMakeVisible(extraButton_);
         extraButtonAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts_, id, extraButton_);
@@ -170,7 +172,7 @@ public:
         auto* param = apvts_.getParameter(id);
         jassert(param != nullptr);
         lead_.setColour(juce::ToggleButton::tickColourId, theme::accent);
-        lead_.setTooltip("Tick = on, untick = bypass");
+        help::set(lead_, "row.bypassCheck");
         addAndMakeVisible(lead_);
         leadAttachment_ = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             const bool bypassed = v > 0.5f;
@@ -273,6 +275,8 @@ public:
         setEnabled(e);
         setAlpha(e ? 1.0f : 0.38f);
     }
+
+    void setHelp(const char* utf8) { help::set(*this, utf8); }
 
     // Marks the row when its value differs from `preset()` (a pickup value of the chosen guitar): a dot before the
     // label and a brighter label. Double-clicking the slider returns it to the preset.
@@ -613,6 +617,13 @@ SettingsTabs::SettingsTabs(juce::AudioProcessorValueTreeState& apvts) : apvts_(a
     // The Gretsch's preset tone switch: shown only on that skin; any other guitar has it off (see makeUserParams).
     main.radios("Preset switch", toneSwitch, 230);   // row 4
     main.radios("Circuit", ids::circuit, 230);            // row 5: the Jazzmaster's lead / rhythm circuit, shown only there
+
+    main.rowAt(0).setHelp("row.recordedWith");
+    main.rowAt(1).setHelp("row.volume");
+    main.rowAt(2).setHelp("row.tone");
+    main.rowAt(3).setHelp("row.cable");
+    main.rowAt(4).setHelp("main.toneSwitch");
+    main.rowAt(5).setHelp("row.circuit");
 
     auto vp = std::make_unique<juce::Viewport>();
     vp->setViewedComponent(pages_[kMainTab].get(), false);

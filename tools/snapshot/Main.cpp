@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--gear-tab N] [--skin N] [--signal] [--set id=plainValue]... [--edit id=plainValue]...
+// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--gear-tab N] [--skin N] [--signal] [--set id=plainValue]... [--edit id=plainValue]... [--hover x,y]
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -7,6 +7,7 @@
 
 #include "plugin/PluginEditor.h"
 #include "plugin/gui/GearOverlay.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/PluginProcessor.h"
 
@@ -18,6 +19,7 @@ int main(int argc, char** argv) {
     int skin = 0;         // gui::SkinId: 0 = LP Special TV Yellow, 1 = Strat Sunburst
     bool gear = false;    // open the gear screen over the editor
     int gearTab = 0;      // which gear tab to show (0 Settings, 1 History, 2 Release notes, 3 Updates, 4 About)
+    juce::Point<int> hover { -1, -1 };   // --hover x,y: draw the hover help of the component there (editor pixels)
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
     std::vector<std::pair<juce::String, double>> sets, setsB, edits;   // edits: like sets, but as a UI gesture (they appear in the history)   // setsB: --ab-b, applied to slot B only
 
@@ -39,6 +41,9 @@ int main(int argc, char** argv) {
             const int eq = kv.indexOfChar('=');
             if (eq <= 0) { std::fprintf(stderr, "bad --set (want id=value): %s\n", kv.toRawUTF8()); return 2; }
             sets.emplace_back(kv.substring(0, eq), kv.substring(eq + 1).getDoubleValue());
+        } else if (a == "--hover" && i + 1 < argc) {
+            const juce::String v(argv[++i]);
+            hover = { v.upToFirstOccurrenceOf(",", false, false).getIntValue(), v.fromFirstOccurrenceOf(",", false, false).getIntValue() };
         } else if (a == "--edit" && i + 1 < argc) {
             const juce::String kv(argv[++i]);
             const int eq = kv.indexOfChar('=');
@@ -118,7 +123,22 @@ int main(int argc, char** argv) {
         };
         visit(*editor);
     }
-    const juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
+    juce::Image image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.0f);
+    if (hover.x >= 0) {
+        editor->setVisible(true);
+        auto* target = editor->getComponentAt(hover);
+        std::printf("target: %s\n", target ? target->getName().toRawUTF8() : "null");
+        const auto text = potlab::gui::help::find(target);
+        std::printf("hover (%d,%d): %s\n", hover.x, hover.y, text.isEmpty() ? "(no help)" : text.toRawUTF8());
+        if (text.isNotEmpty()) {
+            auto& laf = editor->getLookAndFeel();
+            const auto area = editor->getLocalBounds();
+            const auto bounds = laf.getTooltipBounds(text, hover, area);
+            juce::Graphics g(image);
+            g.setOrigin(bounds.getPosition());
+            laf.drawTooltip(g, text, bounds.getWidth(), bounds.getHeight());
+        }
+    }
     const juce::File file = juce::File::getCurrentWorkingDirectory().getChildFile(outPath);
     file.deleteFile();
     juce::FileOutputStream out(file);

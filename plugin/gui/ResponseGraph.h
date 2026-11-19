@@ -10,6 +10,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "plugin/ABState.h"
+#include "plugin/gui/HistoryArrowButton.h"
 #include "plugin/gui/ResponseData.h"
 
 namespace potlab {
@@ -42,7 +43,7 @@ private:
 
     PotLabProcessor& processor_;
     juce::TextButton aButton_ { "A" }, bButton_ { "B" }, copyButton_ { juce::CharPointer_UTF8("A\xe2\x86\x92" "B") };
-    juce::TextButton undoButton_ { "Undo" }, redoButton_ { "Redo" };   // the history's steps (also Cmd/Ctrl+Z, +Shift+Z)
+    HistoryArrowButton undoButton_ { HistoryArrowButton::Kind::Undo }, redoButton_ { HistoryArrowButton::Kind::Redo };   // the history's steps (also Cmd/Ctrl+Z, +Shift+Z)
     juce::TextButton rangeButton_;   // vertical scale: click to cycle -6 ... -48 dB (+6 dB headroom above 0 dB)
     int rangeIndex_ = 3;           // into kDbRanges; kept in the plugin state
     std::array<float, kGraphPoints> active_ {}, inactive_ {};

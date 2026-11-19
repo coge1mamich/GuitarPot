@@ -6,6 +6,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/gui/Help.h"
 #include "plugin/gui/IoStrip.h"
 #include "plugin/gui/JazzmasterPlate.h"
 #include "plugin/gui/PositionSelector.h"
@@ -46,6 +47,7 @@ public:
 
 private:
     void layoutTone();
+    void setHelpTexts();
     int gretschKnobShift_ = 0;
     struct Canvas;   // base-size drawing surface, scaled by a transform
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -75,6 +77,7 @@ private:
     gui::GearButton gearButton_;
     std::unique_ptr<gui::GearOverlay> gearOverlay_;
     gui::IoStrip inStrip_, outStrip_;
+    std::unique_ptr<gui::help::TooltipWindow> tooltip_;   // the hover help; declared last so it goes first
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PotLabEditor)
 };

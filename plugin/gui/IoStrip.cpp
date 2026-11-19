@@ -1,5 +1,6 @@
 #include "plugin/gui/IoStrip.h"
 
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -30,6 +31,9 @@ juce::String formatPeakText(float dbfs) {
 
 IoStrip::IoStrip(const juce::String& label, juce::RangedAudioParameter& gain, dsp::LevelMeter& meter)
     : label_(label), gain_(gain), meter_(meter), knob_(label + " Gain"), attachment_(gain, knob_) {
+    help::set(*this, label == "IN"
+        ? "io.in"
+        : "io.out");
     knob_.getProperties().set(PotLabLookAndFeel::kCompactProperty, true);
     addAndMakeVisible(knob_);
     // Typing a gain: double-click the readout.

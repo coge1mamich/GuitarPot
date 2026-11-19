@@ -1,5 +1,6 @@
 #include "plugin/gui/GearInfoPages.h"
 
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -40,6 +41,7 @@ const ReleaseEntry kReleases[] {
       "- Cable length and capacitance, A/B comparison, response graph and factory presets.\n"
       "- Pull-up (full-up / bypass) on the Volume and Tone knobs.\n"
       "- Undo / Redo (buttons on the graph, Cmd/Ctrl+Z) with an operation log on the History tab.\n"
+      "- Hover help in Japanese on every control.\n"
       "- Gear screen with Settings, History, Release notes, Updates and About." }
 };
 }  // namespace
@@ -83,6 +85,7 @@ AboutPage::AboutPage() : github_("github.com/coge1mamich/GuitarPot", juce::URL(k
     extraHeight_ = 28;
     github_.setFont(PotLabLookAndFeel::sansFont(12.0f), false);
     github_.setColour(juce::HyperlinkButton::textColourId, theme::accent);
+    help::set(github_, "about.github");
     addAndMakeVisible(github_);
 
     const juce::String version(JucePlugin_VersionString);
@@ -111,6 +114,7 @@ UpdatesPage::UpdatesPage() : juce::Thread("GuitarPot update check") {
         if (url.isWellFormed()) url.launchInDefaultBrowser();
     };
     open_.setVisible(false);
+    help::set(again_, "updates.again");
     addAndMakeVisible(again_);
     addChildComponent(open_);
 }

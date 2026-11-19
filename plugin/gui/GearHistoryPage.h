@@ -5,6 +5,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "plugin/gui/HistoryArrowButton.h"
+
 namespace potlab {
 class PotLabProcessor;
 }
@@ -29,7 +31,7 @@ private:
     void refresh();
 
     PotLabProcessor& processor_;
-    juce::TextButton undo_ { "Undo" }, redo_ { "Redo" };
+    HistoryArrowButton undo_ { HistoryArrowButton::Kind::Undo }, redo_ { HistoryArrowButton::Kind::Redo };
     juce::ListBox list_;
     int seenVersion_ = -1;
 };

@@ -21,7 +21,7 @@ namespace potlab::gui {
 // The gear icon that opens the overlay.
 class GearButton : public juce::Button {
 public:
-    GearButton() : juce::Button("Settings") { setTooltip("Settings"); }
+    GearButton() : juce::Button("Settings") {}
     void paintButton(juce::Graphics&, bool isOver, bool isDown) override;
 };
 

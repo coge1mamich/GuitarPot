@@ -334,6 +334,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     lookAndFeel_.setSkin(static_cast<SkinId>(juce::jlimit(0, kNumSkins - 1, juce::roundToInt(p.apvts.getRawParameterValue(ids::guitar)->load()))));
     setLookAndFeel(&lookAndFeel_);
     addAndMakeVisible(*canvas_);
+    tooltip_ = std::make_unique<gui::help::TooltipWindow>(this);
+    setHelpTexts();
     canvas_->updateHeader();
     canvas_->skinSwitcher.onStep = [this](int delta) { stepSkin(delta); };
     canvas_->addChildComponent(toneSwitch_);
@@ -386,6 +388,19 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setSize(kBaseWidth, kBaseHeight);
 }
 
+// Hover help (Japanese) for the controls on the main screen; the rows, the graph, the strips and the gear screen set their own.
+void PotLabEditor::setHelpTexts() {
+    using gui::help::set;
+    set(canvas_->skinSwitcher, "main.skin");
+    set(selector_, "main.selector");
+    set(volume_, "main.volume");
+    set(tone_, "main.tone");
+    set(toneSwitch_, "main.toneSwitch");
+    set(plate_, "main.plate");
+    set(canvas_->cable, "main.cable");
+    set(gearButton_, "main.gear");
+}
+
 bool PotLabEditor::keyPressed(const juce::KeyPress& key) {
     const auto mods = key.getModifiers();
     if (!mods.isCommandDown() || (key.getKeyCode() != 'Z' && key.getKeyCode() != 'z')) return false;
@@ -394,6 +409,7 @@ bool PotLabEditor::keyPressed(const juce::KeyPress& key) {
 }
 
 PotLabEditor::~PotLabEditor() {
+    tooltip_.reset();
     gearOverlay_.reset();
     setLookAndFeel(nullptr);
 }

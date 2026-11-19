@@ -2,6 +2,7 @@
 
 #include "circuit/Parts.h"
 #include "plugin/PluginProcessor.h"
+#include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
 
@@ -37,6 +38,13 @@ GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, st
     for (int i = 0; i < kTabCount; ++i) {
         auto& b = tabButtons_[static_cast<std::size_t>(i)];
         b.setButtonText(kTitles[i]);
+        static constexpr const char* kTabHelp[kTabCount] {
+            "gear.tab.settings",
+            "gear.tab.history",
+            "gear.tab.notes",
+            "gear.tab.updates",
+            "gear.tab.about" };
+        help::set(b, kTabHelp[i]);
         b.getProperties().set(PotLabLookAndFeel::kTabProperty, true);
         b.onClick = [this, i] { showTab(i); };
         addAndMakeVisible(b);
@@ -45,6 +53,9 @@ GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, st
     next_.onClick = [onStep] { onStep(+1); };
     close_.onClick = std::move(onClose);
     close_.setButtonText(juce::String::fromUTF8("\xe2\x9c\x95"));
+    help::set(prev_, "gear.prev");
+    help::set(next_, "gear.next");
+    help::set(close_, "gear.close");
     for (auto* b : { &prev_, &next_, &close_ }) addAndMakeVisible(*b);
     addAndMakeVisible(settings_);
     addChildComponent(history_);
