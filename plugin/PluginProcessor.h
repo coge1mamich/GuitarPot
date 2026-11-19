@@ -11,6 +11,7 @@
 #include "dsp/LevelMeter.h"
 #include "dsp/ToneStackProcessor.h"
 #include "plugin/ABState.h"
+#include "plugin/ParamHistory.h"
 #include "plugin/Parameters.h"
 #include "plugin/SkinSettings.h"
 
@@ -25,6 +26,7 @@ public:
     dsp::LevelMeter inMeter, outMeter;
     ABState ab { apvts };
     SkinSettings skinSettings { apvts };   // per-skin pickups and wiring (the live parameters hold the selected skin's)
+    ParamHistory history { apvts, ab, skinSettings };   // undo / redo and the operation log
 
     // The next processBlock applies the current parameters via a crossfade (A/B switch).
     void requestCrossfade();

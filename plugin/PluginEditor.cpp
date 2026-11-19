@@ -382,7 +382,15 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     setResizable(true, false);   // host/window border resizes; no JUCE corner hatch over the OUT strip
     setResizeLimits(675, 330, 1800, 880);
     getConstrainer()->setFixedAspectRatio(static_cast<double>(kBaseWidth) / kBaseHeight);
+    setWantsKeyboardFocus(true);   // Cmd/Ctrl+Z (a host may still keep the key for itself)
     setSize(kBaseWidth, kBaseHeight);
+}
+
+bool PotLabEditor::keyPressed(const juce::KeyPress& key) {
+    const auto mods = key.getModifiers();
+    if (!mods.isCommandDown() || (key.getKeyCode() != 'Z' && key.getKeyCode() != 'z')) return false;
+    if (mods.isShiftDown()) processor_.history.redo(); else processor_.history.undo();
+    return true;
 }
 
 PotLabEditor::~PotLabEditor() {

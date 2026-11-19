@@ -1,5 +1,7 @@
 #include "plugin/SkinSettings.h"
 
+#include "plugin/ParamHistory.h"
+
 #include <cmath>
 #include <cstring>
 
@@ -87,6 +89,7 @@ void SkinSettings::capture(int skin) {
 
 void SkinSettings::apply(int skin) {
     const auto& set = sets_[static_cast<std::size_t>(skin)];
+    const HistorySuppress quiet;   // loading a set is not an edit
     for (std::size_t i = 0; i < kNumSkinParams; ++i) setPlainValue(apvts_, kSkinParamIds[i], set[i]);
 }
 
@@ -124,6 +127,18 @@ bool SkinSettings::anyEdited(int skin) const {
         if (setIndex(skin) == circuit::kJazzmasterGuitar && isEdited(kRhythmSet, id)) return true;
     }
     return false;
+}
+
+SkinSettings::Snapshot SkinSettings::snapshotSets() {
+    const juce::ScopedLock guard(lock_);
+    capture(active_);
+    return sets_;
+}
+
+void SkinSettings::restoreSets(const Snapshot& snapshot) {
+    const juce::ScopedLock guard(lock_);
+    sets_ = snapshot;
+    apply(active_);
 }
 
 void SkinSettings::resetSkin(int skin) {

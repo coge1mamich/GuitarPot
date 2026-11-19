@@ -1,4 +1,4 @@
-// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--gear-tab N] [--skin N] [--signal] [--set id=plainValue]...
+// potlab_snapshot <out.png> [--scale 0.75..2.0] [--gear] [--gear-tab N] [--skin N] [--signal] [--set id=plainValue]... [--edit id=plainValue]...
 // Creates the processor, applies the --set values, builds the editor at base size x scale and writes a PNG.
 
 #include <cstdio>
@@ -17,9 +17,9 @@ int main(int argc, char** argv) {
     double scale = 1.0;
     int skin = 0;         // gui::SkinId: 0 = LP Special TV Yellow, 1 = Strat Sunburst
     bool gear = false;    // open the gear screen over the editor
-    int gearTab = 0;      // which gear tab to show (0 Settings, 1 Release notes, 2 Updates, 3 About)
+    int gearTab = 0;      // which gear tab to show (0 Settings, 1 History, 2 Release notes, 3 Updates, 4 About)
     bool signal = false;   // feed one block of a -18 dBFS-RMS sine so the meters show something
-    std::vector<std::pair<juce::String, double>> sets, setsB;   // setsB: --ab-b, applied to slot B only
+    std::vector<std::pair<juce::String, double>> sets, setsB, edits;   // edits: like sets, but as a UI gesture (they appear in the history)   // setsB: --ab-b, applied to slot B only
 
     for (int i = 1; i < argc; ++i) {
         const juce::String a(argv[i]);
@@ -39,6 +39,11 @@ int main(int argc, char** argv) {
             const int eq = kv.indexOfChar('=');
             if (eq <= 0) { std::fprintf(stderr, "bad --set (want id=value): %s\n", kv.toRawUTF8()); return 2; }
             sets.emplace_back(kv.substring(0, eq), kv.substring(eq + 1).getDoubleValue());
+        } else if (a == "--edit" && i + 1 < argc) {
+            const juce::String kv(argv[++i]);
+            const int eq = kv.indexOfChar('=');
+            if (eq <= 0) { std::fprintf(stderr, "bad --edit (want id=value): %s\n", kv.toRawUTF8()); return 2; }
+            edits.emplace_back(kv.substring(0, eq), kv.substring(eq + 1).getDoubleValue());
         } else if (a == "--ab-b" && i + 1 < argc) {
             const juce::String kv(argv[++i]);
             const int eq = kv.indexOfChar('=');
@@ -65,6 +70,14 @@ int main(int argc, char** argv) {
         p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
     }
     processor.skinSettings.sync();   // a --set circuit=1 loads the rhythm set
+
+    for (const auto& [id, value] : edits) {
+        if (auto* p = processor.apvts.getParameter(id)) {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(value)));
+            p->endChangeGesture();
+        }
+    }
 
     if (!setsB.empty()) {   // build slot B: switch to B, apply, switch back to A
         processor.ab.switchTo(potlab::ABState::Slot::B);

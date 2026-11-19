@@ -30,6 +30,7 @@ public:
     static inline const juce::Identifier kSkinProperty { "skin" };
 
     void resized() override;
+    bool keyPressed(const juce::KeyPress&) override;   // Cmd/Ctrl+Z = undo, +Shift = redo
     void setGearVisible(bool);   // the gear screen (also used by the snapshot tool)
     bool isGearVisible() const { return gearOverlay_ != nullptr; }
     void refreshGraphNow() { graph_.refreshIfDirty(); }

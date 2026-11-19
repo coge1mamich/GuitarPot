@@ -97,9 +97,11 @@ void PotLabProcessor::setCurrentProgram(int index) {
     if (index < 0 || index >= static_cast<int>(presets.size())) return;
     const auto& preset = presets[static_cast<std::size_t>(index)];
     requestCrossfade();   // before the writes, as in A/B switching
+    const HistorySuppress quiet;
     for (const char* id : kAbParamIds) setPlainValue(apvts, id, defaultPlainValue(apvts, id));
     for (const auto& [id, value] : preset.values) setPlainValue(apvts, id, value);
     currentProgram_ = index;
+    history.wall(juce::String("Preset: ") + preset.name);
 }
 
 void PotLabProcessor::getStateInformation(juce::MemoryBlock& destData) {
@@ -116,6 +118,7 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (data == nullptr || sizeInBytes <= 0) return;
     auto xml = getXmlFromBinary(data, sizeInBytes);
     if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
+    const HistorySuppress quiet;
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     ab.fromValueTree(apvts.state.getChildWithName("AB"));
     if (apvts.state.hasProperty(PotLabEditor::kSkinProperty)) {   // older state: the skin was a property, now it is the guitar
@@ -125,6 +128,7 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
     skinSettings.fromValueTree(apvts.state.getChildWithName("skinSettings"));
     apvts.state.removeChild(apvts.state.getChildWithName("skinSettings"), nullptr);
     currentProgram_ = -1;
+    history.wall("Session state restored");
     stateRestored_.fetch_add(1, std::memory_order_relaxed);
 }
 

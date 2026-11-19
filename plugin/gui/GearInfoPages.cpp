@@ -39,7 +39,8 @@ const ReleaseEntry kReleases[] {
       "- Pot only mode takes the pickup out of the picture; Natural keeps the real pickup.\n"
       "- Cable length and capacitance, A/B comparison, response graph and factory presets.\n"
       "- Pull-up (full-up / bypass) on the Volume and Tone knobs.\n"
-      "- Gear screen with Settings, Release notes, Updates and About." }
+      "- Undo / Redo (buttons on the graph, Cmd/Ctrl+Z) with an operation log on the History tab.\n"
+      "- Gear screen with Settings, History, Release notes, Updates and About." }
 };
 }  // namespace
 

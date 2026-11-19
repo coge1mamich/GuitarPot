@@ -31,9 +31,9 @@ void GearButton::paintButton(juce::Graphics& g, bool isOver, bool isDown) {
 }
 
 GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, std::function<void()> onClose)
-    : processor_(p), skinWatch_(*p.apvts.getParameter(ids::guitar), [this](float) { repaint(); }), settings_(p) {
+    : processor_(p), skinWatch_(*p.apvts.getParameter(ids::guitar), [this](float) { repaint(); }), settings_(p), history_(p) {
     skinWatch_.sendInitialUpdate();
-    static constexpr const char* kTitles[kTabCount] { "Settings", "Release notes", "Updates", "About" };
+    static constexpr const char* kTitles[kTabCount] { "Settings", "History", "Release notes", "Updates", "About" };
     for (int i = 0; i < kTabCount; ++i) {
         auto& b = tabButtons_[static_cast<std::size_t>(i)];
         b.setButtonText(kTitles[i]);
@@ -47,6 +47,7 @@ GearOverlay::GearOverlay(PotLabProcessor& p, std::function<void(int)> onStep, st
     close_.setButtonText(juce::String::fromUTF8("\xe2\x9c\x95"));
     for (auto* b : { &prev_, &next_, &close_ }) addAndMakeVisible(*b);
     addAndMakeVisible(settings_);
+    addChildComponent(history_);
     addChildComponent(releaseNotes_);
     addChildComponent(updates_);
     addChildComponent(about_);
@@ -57,9 +58,10 @@ void GearOverlay::showTab(int index) {
     active_ = index;
     for (int i = 0; i < kTabCount; ++i) tabButtons_[static_cast<std::size_t>(i)].setToggleState(i == index, juce::dontSendNotification);
     settings_.setVisible(index == 0);
-    releaseNotes_.setVisible(index == 1);
-    updates_.setVisible(index == 2);
-    about_.setVisible(index == 3);
+    history_.setVisible(index == 1);
+    releaseNotes_.setVisible(index == 2);
+    updates_.setVisible(index == 3);
+    about_.setVisible(index == 4);
     repaint();
 }
 
@@ -74,6 +76,7 @@ void GearOverlay::resized() {
     next_.setBounds(content.getX() + 14 + 26 + 150, content.getY() + 8, 26, 24);
     const auto body = content.withTrimmedTop(40);
     settings_.setBounds(body);
+    history_.setBounds(body);
     releaseNotes_.setBounds(body);
     updates_.setBounds(body);
     about_.setBounds(body);

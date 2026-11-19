@@ -1,5 +1,7 @@
 #include "plugin/ABState.h"
 
+#include "plugin/ParamHistory.h"
+
 #include <string_view>
 
 namespace potlab {
@@ -50,6 +52,7 @@ void ABState::switchTo(Slot target) {
     const Values incoming = snapshot(target);
     active_ = target;
     if (onSwitched) onSwitched();
+    const HistorySuppress quiet;   // loading the other slot is not an edit
     for (std::size_t i = 0; i < kCount; ++i) setPlainValue(apvts_, kAbParamIds[i], incoming[i]);
 }
 

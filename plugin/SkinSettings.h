@@ -43,6 +43,11 @@ public:
     bool isEdited(int skin, const char* id) const;   // differs from the factory value
     bool anyEdited(int skin) const;
 
+    // Every stored set at once (the active one is brought up to date first): for undoing the resets.
+    using Snapshot = std::array<std::array<float, kNumSkinParams>, kNumSkinSets>;
+    Snapshot snapshotSets();
+    void restoreSets(const Snapshot&);   // puts the sets back and loads the active one into the live parameters
+
     void resetSkin(int skin);   // factory values for one skin (live too if it is the active one)
     void resetAll();            // ... for every skin; global parameters are never touched
 

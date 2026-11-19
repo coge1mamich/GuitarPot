@@ -197,7 +197,9 @@ void GearSettingsPage::confirmReset(bool all) {
         [self, all](int result) {
             if (self == nullptr || result != 1) return;
             self->processor_.skinSettings.sync();
+            const auto before = self->processor_.skinSettings.snapshotSets();
             if (all) self->processor_.skinSettings.resetAll(); else self->processor_.skinSettings.resetSkin(self->processor_.skinSettings.activeSkin());
+            self->processor_.history.recordSkinReset(before, self->processor_.skinSettings.snapshotSets(), all ? "Reset all guitars" : "Reset this guitar");
             self->refresh();
         });
 }

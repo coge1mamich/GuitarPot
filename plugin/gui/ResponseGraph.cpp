@@ -34,14 +34,25 @@ ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCou
     rangeButton_.setTooltip("Vertical scale (click to change)");
     rangeButton_.onClick = [this] { cycleRange(); };
     applyRange();
-    for (auto* b : { &aButton_, &bButton_, &copyButton_, &rangeButton_ }) {
+    undoButton_.setTooltip("Undo the last change (Cmd/Ctrl+Z)");
+    redoButton_.setTooltip("Redo (Cmd/Ctrl+Shift+Z)");
+    undoButton_.onClick = [this] { processor_.history.undo(); dirty_ = true; };
+    redoButton_.onClick = [this] { processor_.history.redo(); dirty_ = true; };
+    for (auto* b : { &aButton_, &bButton_, &copyButton_, &rangeButton_, &undoButton_, &redoButton_ }) {
         b->setConnectedEdges(0);
         addAndMakeVisible(*b);
     }
-    aButton_.onClick = [this] { processor_.ab.switchTo(ABState::Slot::A); dirty_ = true; };
-    bButton_.onClick = [this] { processor_.ab.switchTo(ABState::Slot::B); dirty_ = true; };
+    aButton_.onClick = [this] { switchSlot(ABState::Slot::A); };
+    bButton_.onClick = [this] { switchSlot(ABState::Slot::B); };
     copyButton_.onClick = [this] { processor_.ab.copyActiveToOther(); dirty_ = true; };
     startTimerHz(30);
+}
+
+void ResponseGraph::switchSlot(ABState::Slot target) {
+    const auto from = processor_.ab.active();
+    processor_.ab.switchTo(target);
+    processor_.history.recordAB(from, processor_.ab.active());
+    dirty_ = true;
 }
 
 ResponseGraph::~ResponseGraph() {
@@ -69,6 +80,8 @@ void ResponseGraph::timerCallback() {
         seenRestoreCount_ = restored;
         dirty_.store(true, std::memory_order_relaxed);
     }
+    undoButton_.setEnabled(processor_.history.canUndo());
+    redoButton_.setEnabled(processor_.history.canRedo());
     refreshIfDirty();
 }
 
@@ -115,6 +128,8 @@ void ResponseGraph::resized() {
     bButton_.setBounds(x0 + 24, 6, 20, 17);
     copyButton_.setBounds(x0 + 48, 6, 34, 17);
     rangeButton_.setBounds(x0 + 90, 6, 46, 17);
+    redoButton_.setBounds(getWidth() - 12 - 38, 6, 38, 17);   // at the right end of the same row
+    undoButton_.setBounds(getWidth() - 12 - 38 - 4 - 38, 6, 38, 17);
 }
 
 void ResponseGraph::paint(juce::Graphics& g) {

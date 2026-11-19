@@ -1,13 +1,14 @@
 #pragma once
 
 // The gear screen: an overlay over the whole editor (base coordinates), with a tab column (Settings / Release notes /
-// Updates / About), the skin arrows and a close button.
+// Updates / About; History is the second tab), the skin arrows and a close button.
 
 #include <functional>
 #include <memory>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "plugin/gui/GearHistoryPage.h"
 #include "plugin/gui/GearInfoPages.h"
 #include "plugin/gui/GearSettingsPage.h"
 
@@ -32,7 +33,7 @@ public:
     void resized() override;
     void paint(juce::Graphics&) override;
 
-    static constexpr int kTabCount = 4;
+    static constexpr int kTabCount = 5;
 
 private:
     void showTab(int index);
@@ -42,6 +43,7 @@ private:
     std::array<juce::TextButton, kTabCount> tabButtons_;
     juce::TextButton prev_ { "<" }, next_ { ">" }, close_ { "x" };
     GearSettingsPage settings_;
+    GearHistoryPage history_;
     ReleaseNotesPage releaseNotes_;
     UpdatesPage updates_;
     AboutPage about_;
