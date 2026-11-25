@@ -22,6 +22,7 @@ public:
 
     void resized() override;
     void paint(juce::Graphics&) override;
+    void visibilityChanged() override;
     void refresh();   // re-targets the double-click values and the edited colouring (also runs on a timer)
 
 private:
@@ -44,7 +45,8 @@ private:
     juce::TextButton bleedButton_ { "Off" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bleedAttachment_;
     juce::TextButton resetThis_ { "Reset this guitar" }, resetAll_ { "Reset all guitars" };
-    int shownSkin_ = -1, shownSet_ = -1;
+    int shownSkin_ = -1, shownSet_ = -1, shownCapType_ = -1;
+    uint32_t labelMask_ = 0;
 };
 
 }  // namespace potlab::gui

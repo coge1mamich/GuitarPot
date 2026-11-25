@@ -34,6 +34,7 @@ IoStrip::IoStrip(const juce::String& label, juce::RangedAudioParameter& gain, ds
     help::set(*this, label == "IN"
         ? "io.in"
         : "io.out");
+    knob_.setParameter(&gain_);
     knob_.getProperties().set(PotLabLookAndFeel::kCompactProperty, true);
     addAndMakeVisible(knob_);
     // Typing a gain: double-click the readout.
@@ -51,7 +52,7 @@ IoStrip::IoStrip(const juce::String& label, juce::RangedAudioParameter& gain, ds
     startTimerHz(30);
 }
 
-IoStrip::~IoStrip() = default;
+IoStrip::~IoStrip() { stopTimer(); }
 
 IoStrip::Shown IoStrip::currentState() const {
     return { meterFraction(meter_.getRmsDbfs()), gain_.getValue(), label_ == "IN" ? juce::String() : formatPeakText(meter_.getPeakDbfs()),

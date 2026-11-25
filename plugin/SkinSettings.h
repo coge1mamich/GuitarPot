@@ -37,8 +37,8 @@ public:
     std::function<void()> onSkinChanged;
 
     // The guitar of the active set (the rhythm set belongs to the Jazzmaster), and the active set itself.
-    int activeSkin() const { return active_ == kRhythmSet ? circuit::kJazzmasterGuitar : active_; }
-    int activeSet() const { return active_; }
+    int activeSkin() const;
+    int activeSet() const;
     float stored(int skin, const char* id) const;
     bool isEdited(int skin, const char* id) const;   // differs from the factory value
     bool anyEdited(int skin) const;
@@ -53,6 +53,9 @@ public:
 
     // State: type "skinSettings", one "skin" child per skin (property id, then one property per parameter id).
     juce::ValueTree toValueTree() const;
+    // Read-only serialization helper for getStateInformation: captures live values into a local snapshot and,
+    // if a guitar/circuit switch is still pending, updates the copied APVTS ValueTree without mutating live params.
+    void exportToState(juce::ValueTree& apvtsState) const;
     // Unreadable or out-of-range entries are ignored or clamped; missing skins keep factory values. The active skin's
     // set is then taken from the live (restored) parameters, so a state without skinSettings keeps what the user had.
     void fromValueTree(const juce::ValueTree&);
@@ -65,7 +68,7 @@ private:
     void shareJazzmasterPickups();   // copy the active Jazzmaster set's pickups into the other one
     int wantedSet() const;    // from the live guitar and circuit
     void capture(int skin);   // live parameters -> stored set
-    void apply(int skin);     // stored set -> live parameters
+    void applySet(const Set& set);   // stored set -> live parameters (must be called outside lock_)
 
     juce::AudioProcessorValueTreeState& apvts_;
     mutable juce::CriticalSection lock_;

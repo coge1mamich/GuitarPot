@@ -43,6 +43,7 @@ void PotLabProcessor::prepareToPlay(double sampleRate, int maximumExpectedSample
     inMeter.prepare(sampleRate);
     outMeter.prepare(sampleRate);
     toneStack_.prepare(sampleRate, maximumExpectedSamplesPerBlock, numChannels);
+    circuitColor_.prepare(sampleRate);
 }
 
 void PotLabProcessor::reset() {
@@ -51,6 +52,7 @@ void PotLabProcessor::reset() {
     inMeter.prepare(sampleRate_);
     outMeter.prepare(sampleRate_);
     toneStack_.reset();
+    circuitColor_.reset();
 }
 
 bool PotLabProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
@@ -73,11 +75,15 @@ void PotLabProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     inGainStage_.setGainDb(inGain_->load(std::memory_order_relaxed));
     outGainStage_.setGainDb(outGain_->load(std::memory_order_relaxed));
     if (crossfadeRequested_.exchange(false)) toneStack_.requestCrossfade();
-    toneStack_.setParams(makeUserParams(get), makeSourceParams(get));
+    const auto userParams = makeUserParams(get);
+    const auto sourceParams = makeSourceParams(get);
+    toneStack_.setParams(userParams, sourceParams);
+    circuitColor_.setFromCircuit(static_cast<int>(std::lround(get(ids::circuitColor))), userParams, sourceParams);
 
     inGainStage_.process(ch, numCh, n);
     inMeter.process(ch, numCh, n);
     toneStack_.process(ch, numCh, n);
+    circuitColor_.process(ch, numCh, n);
     outGainStage_.process(ch, numCh, n);
     outMeter.process(ch, numCh, n);
 }
@@ -96,21 +102,29 @@ void PotLabProcessor::setCurrentProgram(int index) {
     const auto& presets = factoryPresets();
     if (index < 0 || index >= static_cast<int>(presets.size())) return;
     const auto& preset = presets[static_cast<std::size_t>(index)];
-    requestCrossfade();   // before the writes, as in A/B switching
     const HistorySuppress quiet;
-    for (const char* id : kAbParamIds) setPlainValue(apvts, id, defaultPlainValue(apvts, id));
-    for (const auto& [id, value] : preset.values) setPlainValue(apvts, id, value);
-    currentProgram_ = index;
+    for (const char* id : kAbParamIds) {
+        float target = defaultPlainValue(apvts, id);
+        for (const auto& [pid, value] : preset.values)
+            if (std::string_view(pid) == std::string_view(id)) target = value;
+        setPlainValue(apvts, id, target);
+    }
+    for (const auto& [pid, value] : preset.values) {
+        bool inAb = false;
+        for (const char* id : kAbParamIds)
+            if (std::string_view(pid) == std::string_view(id)) { inAb = true; break; }
+        if (!inAb) setPlainValue(apvts, pid, value);
+    }
+    requestCrossfade();   // after all writes so audio thread crossfades to the complete preset
+    currentProgram_.store(index, std::memory_order_relaxed);
     history.wall(juce::String("Preset: ") + preset.name);
 }
 
 void PotLabProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    skinSettings.sync();   // before the copy: a pending guitar change must reach the parameters first
     auto state = apvts.copyState();
     state.removeChild(state.getChildWithName("AB"), nullptr);
     state.appendChild(ab.toValueTree(), nullptr);
-    state.removeChild(state.getChildWithName("skinSettings"), nullptr);
-    state.appendChild(skinSettings.toValueTree(), nullptr);
+    skinSettings.exportToState(state);
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
 }
 
@@ -118,16 +132,27 @@ void PotLabProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (data == nullptr || sizeInBytes <= 0) return;
     auto xml = getXmlFromBinary(data, sizeInBytes);
     if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
-    const HistorySuppress quiet;
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
-    ab.fromValueTree(apvts.state.getChildWithName("AB"));
-    if (apvts.state.hasProperty(PotLabEditor::kSkinProperty)) {   // older state: the skin was a property, now it is the guitar
-        setPlainValue(apvts, ids::guitar, static_cast<float>(static_cast<int>(apvts.state.getProperty(PotLabEditor::kSkinProperty))));
-        apvts.state.removeProperty(PotLabEditor::kSkinProperty, nullptr);
+    auto tree = juce::ValueTree::fromXml(*xml);
+    if (tree.hasProperty(PotLabEditor::kSkinProperty)) {   // older state: the skin was a property, now it is the guitar
+        const auto guitarVal = static_cast<float>(static_cast<int>(tree.getProperty(PotLabEditor::kSkinProperty)));
+        tree.removeProperty(PotLabEditor::kSkinProperty, nullptr);
+        auto paramNode = tree.getChildWithProperty("id", ids::guitar);
+        if (paramNode.isValid()) {
+            paramNode.setProperty("value", guitarVal, nullptr);
+        } else {
+            juce::ValueTree p("PARAM");
+            p.setProperty("id", ids::guitar, nullptr);
+            p.setProperty("value", guitarVal, nullptr);
+            tree.appendChild(p, nullptr);
+        }
     }
+    const HistorySuppress quiet;
+    apvts.replaceState(tree);
+    ab.fromValueTree(apvts.state.getChildWithName("AB"));
+    apvts.state.removeChild(apvts.state.getChildWithName("AB"), nullptr);
     skinSettings.fromValueTree(apvts.state.getChildWithName("skinSettings"));
     apvts.state.removeChild(apvts.state.getChildWithName("skinSettings"), nullptr);
-    currentProgram_ = -1;
+    currentProgram_.store(-1, std::memory_order_relaxed);
     history.wall("Session state restored");
     stateRestored_.fetch_add(1, std::memory_order_relaxed);
 }

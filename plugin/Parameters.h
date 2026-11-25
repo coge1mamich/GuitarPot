@@ -21,9 +21,9 @@ inline constexpr char outGain[] = "outGain";
 // 5.2 Main
 inline constexpr char volume[] = "volume";
 inline constexpr char tone[] = "tone";   // Master Tone: the one tone circuit
-inline constexpr char volumeUp[] = "volumeUp";   // pulled up (full up): the volume pot is bypassed, as if at 10
+inline constexpr char volumeUp[] = "volumeUp";   // pulled up: the volume pot is disconnected from the circuit (no-load bypass)
 inline constexpr char cableBypass[] = "cableBypass";   // the cable is out of the circuit
-inline constexpr char toneUp[] = "toneUp";       // pulled up (full up): the master tone is bypassed, as if at 10
+inline constexpr char toneUp[] = "toneUp";       // pulled up: the master tone branch is disconnected (no-load bypass)
 inline constexpr char position[] = "position";
 // 5.3 Wiring / Parts
 inline constexpr char volPotValue[] = "volPotValue";
@@ -53,9 +53,10 @@ inline constexpr char puRearL[] = "puRearL";
 inline constexpr char puRearR[] = "puRearR";
 inline constexpr char puRearCp[] = "puRearCp";
 inline constexpr char inputZ[] = "inputZ";   // interface input impedance, Ohm
+inline constexpr char circuitColor[] = "circuitColor";   // 0 = Off, 1 = Subtle, 2 = Vintage (1x ADAA1 nonlinearity)
 }  // namespace ids
 
-extern const std::array<const char*, 34> kAllParamIds;   // every parameter, spec 5.1 - 5.5
+extern const std::array<const char*, 35> kAllParamIds;   // every parameter, spec 5.1 - 5.5
 extern const std::array<const char*, 18> kAbParamIds;    // spec 5.2 (5) + 5.3 (11)
 
 // [pickup][0 = L, 1 = R, 2 = Cp]; pickup 0 = front, 1 = middle, 2 = rear.
@@ -73,7 +74,7 @@ template <typename Get>
 circuit::UserParams makeUserParams(Get&& getPlain) {
     auto i = [&](const char* id) { return static_cast<int>(std::lround(getPlain(id))); };
     circuit::UserParams u;
-    // Pulled up, a pot is bypassed: the circuit sees it full up (10) wherever its knob is.
+    // Pulled up, a pot is disconnected from the circuit (no-load bypass) while the knob keeps its position.
     u.volume = getPlain(ids::volume);
     u.volBypass = getPlain(ids::volumeUp) > 0.5f;
     u.toneBypass = getPlain(ids::toneUp) > 0.5f;

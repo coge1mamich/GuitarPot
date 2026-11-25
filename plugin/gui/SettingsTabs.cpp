@@ -126,9 +126,11 @@ public:
         value_.setJustificationType(juce::Justification::centredRight);
         value_.setBorderSize(juce::BorderSize<int>(0));
         slider_.onReset = [this] {   // the guitar's own value for a pickup row, else the parameter's default
-            const double d = preset_ ? static_cast<double>(preset_())
-                                     : static_cast<double>(param_->convertFrom0to1(param_->getDefaultValue()));
-            slider_.setValue(d, juce::sendNotificationSync);
+            if (param_ == nullptr) return;
+            const float d = preset_ ? preset_() : param_->convertFrom0to1(param_->getDefaultValue());
+            param_->beginChangeGesture();
+            param_->setValueNotifyingHost(param_->convertTo0to1(d));
+            param_->endChangeGesture();
         };
         value_.setEditable(false, true, false);   // double-click the number to type a value
         value_.setColour(juce::Label::textWhenEditingColourId, theme::text);
@@ -323,7 +325,11 @@ public:
         double plain = std::nan("");
         if (parser_) plain = parser_(text);
         else plain = static_cast<double>(param_->convertFrom0to1(param_->getValueForText(text)));
-        if (!std::isnan(plain)) slider_.setValue(plain, juce::sendNotificationSync);   // clamped to the slider's range
+        if (std::isfinite(plain)) {
+            param_->beginChangeGesture();
+            param_->setValueNotifyingHost(param_->convertTo0to1(static_cast<float>(plain)));
+            param_->endChangeGesture();
+        }
         refresh();   // shows the value actually taken (or restores the old one)
     }
 
@@ -347,7 +353,8 @@ public:
         if (param_ == nullptr) return;
         if (preset_) {
             const float p = preset_(), v = param_->convertFrom0to1(param_->getValue());
-            const bool edited = std::abs(v - p) > 2e-3f * std::abs(p);
+            const float tol = (p == 0.0f) ? 1e-4f : 2e-3f * std::abs(p);
+            const bool edited = std::abs(v - p) > tol;
             slider_.setDoubleClickReturnValue(true, static_cast<double>(p));
             if (edited != edited_) {
                 edited_ = edited;

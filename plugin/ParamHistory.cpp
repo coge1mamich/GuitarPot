@@ -44,14 +44,52 @@ void ParamHistory::parameterGestureChanged(int index, bool starting) {
     push(std::move(e));
 }
 
+int ParamHistory::size() const {
+    const juce::ScopedLock guard(lock_);
+    return static_cast<int>(entries_.size());
+}
+
+int ParamHistory::version() const {
+    const juce::ScopedLock guard(lock_);
+    return version_;
+}
+
+int ParamHistory::cursor() const {
+    const juce::ScopedLock guard(lock_);
+    return cursor_;
+}
+
+bool ParamHistory::canUndo() const {
+    const juce::ScopedLock guard(lock_);
+    return cursor_ > 0 && entries_[static_cast<std::size_t>(cursor_ - 1)].kind != Entry::Kind::wall;
+}
+
+bool ParamHistory::canRedo() const {
+    const juce::ScopedLock guard(lock_);
+    return cursor_ < static_cast<int>(entries_.size());
+}
+
+bool ParamHistory::copyRow(int index, RowSnapshot& out) const {
+    const juce::ScopedLock guard(lock_);
+    if (index < 0 || index >= static_cast<int>(entries_.size())) return false;
+    out.entry = entries_[static_cast<std::size_t>(index)];
+    out.cursor = cursor_;
+    return true;
+}
+
 void ParamHistory::push(Entry e) {
     e.timeMs = juce::Time::currentTimeMillis();
-    entries_.resize(static_cast<std::size_t>(cursor_));   // a new step drops whatever could have been redone
-    entries_.push_back(std::move(e));
-    if (size() > kMaxEntries) entries_.erase(entries_.begin());
-    cursor_ = size();
-    ++version_;
-    if (onChanged) onChanged();
+    std::function<void()> cb;
+    {
+        const juce::ScopedLock guard(lock_);
+        entries_.resize(static_cast<std::size_t>(cursor_));   // a new step drops whatever could have been redone
+        entries_.push_back(std::move(e));
+        if (static_cast<int>(entries_.size()) > kMaxEntries) entries_.erase(entries_.begin());
+        cursor_ = static_cast<int>(entries_.size());
+        ++version_;
+        cb = onChanged;
+    }
+    if (cb) cb();
 }
 
 void ParamHistory::setNormalised(int paramIndex, float value) {
@@ -64,31 +102,53 @@ void ParamHistory::setNormalised(int paramIndex, float value) {
 void ParamHistory::apply(const Entry& e, bool forward) {
     const HistorySuppress quiet;
     switch (e.kind) {
-        case Entry::Kind::param: setNormalised(e.paramIndex, forward ? e.after : e.before); break;
-        case Entry::Kind::skinReset: skin_.restoreSets(forward ? e.skinAfter : e.skinBefore); break;
+        case Entry::Kind::param: {
+            auto* p = apvts_.processor.getParameters()[e.paramIndex];
+            setNormalised(e.paramIndex, forward ? e.after : e.before);
+            if (p == apvts_.getParameter(ids::guitar) || p == apvts_.getParameter(ids::circuit)) skin_.sync();
+            break;
+        }
+        case Entry::Kind::skinReset:
+            skin_.sync();
+            skin_.restoreSets(forward ? e.skinAfter : e.skinBefore);
+            break;
         case Entry::Kind::abSwitch: ab_.switchTo(forward ? e.abTo : e.abFrom); break;
         case Entry::Kind::wall: break;
     }
 }
 
 void ParamHistory::undo() {
-    if (!canUndo()) return;
-    apply(entries_[static_cast<std::size_t>(--cursor_)], false);
-    ++version_;
-    if (onChanged) onChanged();
+    Entry e;
+    std::function<void()> cb;
+    {
+        const juce::ScopedLock guard(lock_);
+        if (cursor_ <= 0 || entries_[static_cast<std::size_t>(cursor_ - 1)].kind == Entry::Kind::wall) return;
+        e = entries_[static_cast<std::size_t>(--cursor_)];
+        ++version_;
+        cb = onChanged;
+    }
+    apply(e, false);
+    if (cb) cb();
 }
 
 void ParamHistory::redo() {
-    if (!canRedo()) return;
-    apply(entries_[static_cast<std::size_t>(cursor_++)], true);
-    ++version_;
-    if (onChanged) onChanged();
+    Entry e;
+    std::function<void()> cb;
+    {
+        const juce::ScopedLock guard(lock_);
+        if (cursor_ >= static_cast<int>(entries_.size())) return;
+        e = entries_[static_cast<std::size_t>(cursor_++)];
+        ++version_;
+        cb = onChanged;
+    }
+    apply(e, true);
+    if (cb) cb();
 }
 
 void ParamHistory::goTo(int newCursor) {
     newCursor = juce::jlimit(0, size(), newCursor);
-    while (cursor_ > newCursor && canUndo()) undo();
-    while (cursor_ < newCursor && canRedo()) redo();
+    while (cursor() > newCursor && canUndo()) undo();
+    while (cursor() < newCursor && canRedo()) redo();
 }
 
 void ParamHistory::recordAB(ABState::Slot from, ABState::Slot to) {
@@ -114,12 +174,20 @@ void ParamHistory::recordSkinReset(const SkinSettings::Snapshot& before, const S
 }
 
 void ParamHistory::wall(const juce::String& text) {
-    entries_.clear();
-    cursor_ = 0;
     Entry e;
     e.kind = Entry::Kind::wall;
     e.what = text;
-    push(std::move(e));
+    e.timeMs = juce::Time::currentTimeMillis();
+    std::function<void()> cb;
+    {
+        const juce::ScopedLock guard(lock_);
+        entries_.clear();
+        entries_.push_back(std::move(e));
+        cursor_ = 1;
+        ++version_;
+        cb = onChanged;
+    }
+    if (cb) cb();
 }
 
 }  // namespace potlab

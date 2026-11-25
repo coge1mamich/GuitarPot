@@ -20,7 +20,9 @@ public:
 
     // The first call after prepare() snaps; later calls ramp from the current gain.
     void setGainDb(float db) {
+        if (!std::isfinite(db)) return;
         const float lin = std::pow(10.0f, db / 20.0f);
+        if (!std::isfinite(lin)) return;
         if (first_) {
             smoother_.snap(lin);
             first_ = false;

@@ -7,7 +7,7 @@
 
 namespace potlab {
 
-const std::array<const char*, 34> kAllParamIds {
+const std::array<const char*, 35> kAllParamIds {
     ids::inGain, ids::outGain,
     ids::volume, ids::tone, ids::position, ids::volumeUp, ids::toneUp,
     ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper,
@@ -17,7 +17,7 @@ const std::array<const char*, 34> kAllParamIds {
     ids::puFrontL, ids::puFrontR, ids::puFrontCp,
     ids::puMiddleL, ids::puMiddleR, ids::puMiddleCp,
     ids::puRearL, ids::puRearR, ids::puRearCp,
-    ids::inputZ, ids::cableBypass, ids::tbOn,
+    ids::inputZ, ids::cableBypass, ids::tbOn, ids::circuitColor,
 };
 
 const std::array<const char*, 18> kAbParamIds {
@@ -38,6 +38,7 @@ const juce::StringArray kCapChoices { "0.1uF", "0.068uF", "0.047uF", "0.033uF", 
 const juce::StringArray kCapTypeChoices { "Ceramic", "Polyester", "Polypropylene", "Paper in Oil" };
 const juce::StringArray kTbTypeChoices { "Cap", "Cap || R", "Cap + R" };
 const juce::StringArray kPickupModeChoices { "Natural", "Pot only" };
+const juce::StringArray kCircuitColorChoices { "Off", "Subtle", "Vintage" };
 juce::StringArray kGuitarChoices() {
     juce::StringArray names;
     for (const auto& g : circuit::kGuitars) names.add(g.name);
@@ -148,14 +149,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
                std::make_unique<SwitchParameter>(pid(ids::toneUp), "Master Tone Pull-Up", false),
                std::make_unique<SwitchParameter>(pid(ids::cableBypass), "Cable Bypass", false));
 
-    // 5.3 Wiring / Parts
+    // 5.3 Wiring / Parts (factory defaults match the default guitar: LP Special, 500k / 0.022 uF)
     auto cap1Type = choice(ids::tone1CapType, "Tone Cap Type", kCapTypeChoices, 0);
     auto cap1Dev = capDeviation(ids::tone1CapDev, "Tone Cap Dev.", cap1Type.get());
-    layout.add(choice(ids::volPotValue, "Vol Pot", kPotChoices, 0),
+    layout.add(choice(ids::volPotValue, "Vol Pot", kPotChoices, 1),
                choice(ids::volPotTaper, "Vol Taper", kTaperChoices, 0),
-               choice(ids::tonePotValue, "Tone Pot", kPotChoices, 0),
+               choice(ids::tonePotValue, "Tone Pot", kPotChoices, 1),
                choice(ids::tonePotTaper, "Tone Taper", kTaperChoices, 0),
-               choice(ids::tone1CapValue, "Tone Cap", kCapChoices, 2),
+               choice(ids::tone1CapValue, "Tone Cap", kCapChoices, 4),
                std::move(cap1Type), std::move(cap1Dev),
                std::make_unique<SwitchParameter>(pid(ids::tbOn), "Treble Bleed On", false),
                choice(ids::tbType, "Treble Bleed", kTbTypeChoices, 0),
@@ -172,7 +173,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     layout.add(choice(ids::pickupMode, "Pickup Resonance", kPickupModeChoices, 0, false),
                choice(ids::guitar, "Guitar", kGuitarChoices(), 0, false),
                choice(ids::toneSwitch, "Tone Switch", kToneSwitchChoices, 1),
-               choice(ids::circuit, "Circuit", kCircuitChoices, 0));
+               choice(ids::circuit, "Circuit", kCircuitChoices, 0, false));
 
     // 5.5 Advanced: pickups (not automatable), defaults from spec 3.5
     static constexpr const char* kPickupNames[] { "Front", "Middle", "Rear" };
@@ -193,7 +194,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout() {
     }
     layout.add(std::make_unique<juce::AudioParameterFloat>(pid(ids::inputZ), "Input Z", logRange(50e3f, 10e6f),
                                                            static_cast<float>(circuit::kInputZOhms),
-                                                           withUnit("Ohm").withAutomatable(false)));
+                                                           withUnit("Ohm").withAutomatable(false)),
+               choice(ids::circuitColor, "Circuit Color", kCircuitColorChoices, 0));
     return layout;
 }
 
@@ -206,7 +208,10 @@ namespace {
 int currentGuitar(juce::AudioProcessorValueTreeState& apvts) {
     return static_cast<int>(std::lround(apvts.getRawParameterValue(ids::guitar)->load()));
 }
-bool sameValue(float a, float b) { return std::abs(a - b) <= 2e-3f * std::abs(b); }
+bool sameValue(float a, float b) {
+    const float tol = (b == 0.0f) ? 1e-4f : 2e-3f * std::abs(b);
+    return std::abs(a - b) <= tol;
+}
 }  // namespace
 
 bool pickupEdited(juce::AudioProcessorValueTreeState& apvts, std::size_t pickup, std::size_t field) {

@@ -7,6 +7,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "dsp/CircuitColor.h"
 #include "dsp/GainStage.h"
 #include "dsp/LevelMeter.h"
 #include "dsp/ToneStackProcessor.h"
@@ -49,7 +50,10 @@ public:
 
     int getNumPrograms() override;
     // JUCE needs a valid index: 0 while no factory preset is applied (default/custom state).
-    int getCurrentProgram() override { return currentProgram_ < 0 ? 0 : currentProgram_; }
+    int getCurrentProgram() override {
+        const int p = currentProgram_.load(std::memory_order_relaxed);
+        return p < 0 ? 0 : p;
+    }
     void setCurrentProgram(int) override;
     const juce::String getProgramName(int) override;
     void changeProgramName(int, const juce::String&) override {}
@@ -72,8 +76,9 @@ private:
 
     dsp::GainStage inGainStage_, outGainStage_;
     dsp::ToneStackProcessor toneStack_;
+    dsp::CircuitColor circuitColor_;
     std::atomic<bool> crossfadeRequested_ { false };
-    int currentProgram_ = -1;   // -1: no factory preset applied
+    std::atomic<int> currentProgram_ { -1 };   // -1: no factory preset applied
     double sampleRate_ = 44100.0;
     std::atomic<int> stateRestored_ { 0 };
 

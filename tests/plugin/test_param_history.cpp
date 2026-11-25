@@ -1,8 +1,12 @@
+#include <atomic>
+#include <thread>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "plugin/ParamHistory.h"
 #include "plugin/PluginProcessor.h"
+#include "plugin/gui/PotKnob.h"
 
 using Catch::Approx;
 namespace ids = potlab::ids;
@@ -158,4 +162,105 @@ TEST_CASE("a preset change or a restored state is a wall for undo", "[history]")
     CHECK(p.history.canUndo());
     p.history.undo();
     CHECK_FALSE(p.history.canUndo());   // not past the wall
+}
+
+TEST_CASE("PotKnob drag and Cmd-click emit gestures and record history", "[history]") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::gui::PotKnob knob("Volume");
+    knob.setBounds(0, 0, 60, 60);
+    juce::AudioProcessorValueTreeState::SliderAttachment attachment(p.apvts, ids::volume, knob);
+    knob.setParameter(p.apvts.getParameter(ids::volume));
+
+    auto src = juce::Desktop::getInstance().getMainMouseSource();
+    const auto now = juce::Time::getCurrentTime();
+    auto makeEvent = [&](juce::Point<float> pos, juce::ModifierKeys mods, juce::Point<float> downPos) {
+        return juce::MouseEvent(src, pos, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &knob, &knob, now, downPos, now, 1, false);
+    };
+
+    // Drag downwards: reduces volume and records one history step.
+    knob.mouseDown(makeEvent({ 30.0f, 30.0f }, juce::ModifierKeys::leftButtonModifier, { 30.0f, 30.0f }));
+    knob.mouseDrag(makeEvent({ 30.0f, 140.0f }, juce::ModifierKeys::leftButtonModifier, { 30.0f, 30.0f }));
+    knob.mouseUp(makeEvent({ 30.0f, 140.0f }, juce::ModifierKeys::leftButtonModifier, { 30.0f, 30.0f }));
+    REQUIRE(p.history.size() == 1);
+    CHECK(live(p, ids::volume) < 8.0f);
+
+    // Cmd-click: resets to default (10.0) and records a second history step.
+    knob.mouseDown(makeEvent({ 30.0f, 30.0f },
+                             juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier,
+                             { 30.0f, 30.0f }));
+    REQUIRE(p.history.size() == 2);
+    CHECK(live(p, ids::volume) == Approx(10.0f));
+
+    p.history.undo();
+    CHECK(live(p, ids::volume) < 8.0f);
+    p.history.undo();
+    CHECK(live(p, ids::volume) == Approx(10.0f));
+}
+
+TEST_CASE("getStateInformation is read-only and concurrent state/history access is safe", "[history]") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    potlab::setPlainValue(p.apvts, ids::guitar, 1.0f);
+    p.skinSettings.sync();
+    potlab::setPlainValue(p.apvts, ids::puFrontR, 9000.0f);
+    p.skinSettings.sync();
+    potlab::setPlainValue(p.apvts, ids::guitar, 0.0f);
+    p.skinSettings.sync();
+    const float liveBefore = live(p, ids::puFrontR);
+    potlab::setPlainValue(p.apvts, ids::guitar, 1.0f);   // pending switch: no sync() yet
+
+    juce::MemoryBlock saved;
+    p.getStateInformation(saved);
+    CHECK(live(p, ids::puFrontR) == Approx(liveBefore));   // getStateInformation must not mutate live params
+
+    potlab::PotLabProcessor restored;
+    restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    CHECK(restored.skinSettings.activeSkin() == 1);
+    CHECK(live(restored, ids::puFrontR) == Approx(9000.0f));
+
+    // Concurrent off-thread state/wall mutations alongside UI-style reads.
+    std::atomic<bool> done { false };
+    std::thread worker([&] {
+        for (int i = 0; i < 40; ++i) {
+            juce::MemoryBlock block;
+            p.getStateInformation(block);
+            p.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+        }
+        done.store(true, std::memory_order_release);
+    });
+    while (!done.load(std::memory_order_acquire)) {
+        const int n = p.history.size();
+        potlab::ParamHistory::RowSnapshot snap;
+        if (n > 0) (void) p.history.copyRow(n - 1, snap);
+        (void) p.history.canUndo();
+        (void) p.ab.active();
+        (void) p.ab.snapshotValue(potlab::ABState::Slot::A, ids::volume);
+        (void) p.skinSettings.activeSkin();
+    }
+    worker.join();
+    CHECK(p.history.size() >= 1);
+}
+
+TEST_CASE("goTo across a guitar switch syncs SkinSettings without corrupting either guitar", "[history]") {
+    juce::ScopedJuceInitialiser_GUI juce;
+    potlab::PotLabProcessor p;
+    p.skinSettings.sync();
+    const float lpFactoryVolPot = potlab::skinFactoryValue(0, ids::volPotValue);
+    const float stratFactoryVolPot = potlab::skinFactoryValue(1, ids::volPotValue);
+
+    // Step 1: edit LP Special's volPotValue; Step 2: switch to Strat.
+    drag(p, ids::volPotValue, { 2.0f });
+    p.skinSettings.sync();
+    drag(p, ids::guitar, { 1.0f });
+    p.skinSettings.sync();
+    REQUIRE(p.history.size() == 2);
+
+    // Jump straight back to cursor 0 (before Step 1) in one synchronous goTo().
+    p.history.goTo(0);
+    p.skinSettings.sync();
+    CHECK(live(p, ids::guitar) == Approx(0.0f));
+    CHECK(live(p, ids::volPotValue) == Approx(lpFactoryVolPot));
+    CHECK(p.skinSettings.stored(0, ids::volPotValue) == Approx(lpFactoryVolPot));
+    CHECK(p.skinSettings.stored(1, ids::volPotValue) == Approx(stratFactoryVolPot));
 }

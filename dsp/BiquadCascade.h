@@ -24,6 +24,9 @@ public:
 private:
     circuit::CascadeCoeffs coeffs_ {};
     std::array<std::array<std::array<double, 2>, circuit::kMaxSections>, kMaxChannels> state_ {};
+    double gainStart_ = 1.0, gainTarget_ = 1.0, gainCurrent_ = 1.0;
+    int gainRemaining_ = 0;
+    bool hasGain_ = false;
 };
 
 }  // namespace potlab::dsp

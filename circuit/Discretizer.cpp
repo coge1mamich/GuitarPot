@@ -73,32 +73,38 @@ Section realFactor(double R, bool pole, double fs) {
         s.b = { b0, b1, 0.0 };
         s.a = { 1.0, -p, 0.0 };
     } else {
-        s.b = { 1.0, -p, 0.0 };
-        s.a = { 1.0, b1 / b0, 0.0 };
+        const double inv = b0 > 0.0 ? 1.0 / b0 : 1.0;
+        s.b = { inv, -p * inv, 0.0 };
+        s.a = { 1.0, b1 * inv, 0.0 };
     }
     return s;
 }
 
-// Complex pair factor (s - R)(s - conj R) or its inverse, R in rad/s.
-Section pairFactor(cd R, bool pole, double fs) {
+Coeffs3 bltQuadratic(cd R, double fs) {
+    const double k = 2.0 * fs;
+    const cd zd = (k + R) / (k - R);
+    return { 1.0, -2.0 * zd.real(), std::norm(zd) };
+}
+
+void normalizeDc(Section& s) {
+    const double sumB = s.b[0] + s.b[1] + s.b[2];
+    const double sumA = s.a[0] + s.a[1] + s.a[2];
+    if (std::fabs(sumB) > 1e-12 && std::isfinite(sumA / sumB)) {
+        const double scale = sumA / sumB;
+        s.b[0] *= scale;
+        s.b[1] *= scale;
+        s.b[2] *= scale;
+    }
+}
+
+// Complex pair factor (s - R)(s - conj R) or its inverse, R in rad/s, for |R| < 0.45 * 2pi * fs.
+Section pairFactorMatched(cd R, bool pole, double fs) {
     Section s;
     const double w = std::abs(R);
-    if (!(w < kMatchedPairLimit * 2.0 * kPi * fs)) {   // BLT with k = 2 fs
-        const double k = 2.0 * fs;
-        const cd zd = (k + R) / (k - R);
-        const Coeffs3 roots { 1.0, -2.0 * zd.real(), std::norm(zd) };
-        if (pole) {
-            s.b = { 1.0, 2.0, 1.0 };
-            s.a = roots;
-        } else {
-            // Inverting the pole design would put a double pole at z = -1; keep
-            // denominator 1 instead (poles at z = 0).
-            s.b = roots;
-        }
-        return s;
-    }
     const double er = std::exp(R.real() / fs);
-    const double a1 = -2.0 * er * std::cos(R.imag() / fs);
+    const double om1 = -std::expm1(R.real() / fs);
+    const double theta = R.imag() / fs;
+    const double a1 = -2.0 * er * std::cos(theta);
     const double a2 = er * er;
 
     // DC-normalized analog magnitude^2 of 1 / ((s - R)(s - conj R)) at Omega.
@@ -107,12 +113,16 @@ Section pairFactor(cd R, bool pole, double fs) {
         const double d = w2 - omega * omega;
         return (w2 * w2) / (d * d + 4.0 * re2 * omega * omega);
     };
-    auto denom2 = [&](double om) {   // |1 + a1 e^-jw + a2 e^-2jw|^2
-        const cd z1 = std::polar(1.0, -om);
-        return std::norm(1.0 + a1 * z1 + a2 * z1 * z1);
+    auto denom2 = [&](double om) {   // |1 - p e^-jw|^2 |1 - conj(p) e^-jw|^2 without cancellation
+        const double sm = std::sin((om - theta) * 0.5);
+        const double sp = std::sin((om + theta) * 0.5);
+        return (om1 * om1 + 4.0 * er * sm * sm) * (om1 * om1 + 4.0 * er * sp * sp);
     };
 
-    const double sumA = 1.0 + a1 + a2, altA = 1.0 - a1 + a2;
+    const double sHalf = std::sin(theta * 0.5);
+    const double cHalf = std::cos(theta * 0.5);
+    const double sumA = om1 * om1 + 4.0 * er * sHalf * sHalf;
+    const double altA = om1 * om1 + 4.0 * er * cHalf * cHalf;
     const double B0 = sumA * sumA;
     const double B1 = target2(kPi * fs) * altA * altA;
     const double om = w / fs;
@@ -124,15 +134,22 @@ Section pairFactor(cd R, bool pole, double fs) {
     const double sq0 = std::sqrt(B0), sq1 = std::sqrt(B1);
     const double W = (sq0 + sq1) / 2.0;
     const double disc = W * W + B2;
-    const double b0 = (W + std::sqrt(disc > 0.0 ? disc : 0.0)) / 2.0;
+    double b0 = (W + std::sqrt(disc > 0.0 ? disc : 0.0)) / 2.0;
     const double b1 = (sq0 - sq1) / 2.0;
-    const double b2 = -B2 / (4.0 * b0);
+    double b2 = W - b0;   // preserves b0 + b2 == W (and equals -B2 / (4 b0) when disc >= 0)
+    if (!pole && b2 >= b0 * (1.0 - 1e-6)) {
+        // Keep the inverted numerator strictly minimum-phase inside the unit circle.
+        const double eps = 1e-6 * W;
+        b0 = (W + eps) * 0.5;
+        b2 = (W - eps) * 0.5;
+    }
     if (pole) {
         s.b = { b0, b1, b2 };
         s.a = { 1.0, a1, a2 };
     } else {
-        s.b = { 1.0, a1, a2 };
-        s.a = { 1.0, b1 / b0, b2 / b0 };
+        const double inv = b0 > 0.0 ? 1.0 / b0 : 1.0;
+        s.b = { inv, a1 * inv, a2 * inv };
+        s.a = { 1.0, b1 * inv, b2 * inv };
     }
     return s;
 }
@@ -163,8 +180,14 @@ bool emit(CascadeCoeffs& c, const Section& s, SectionKind kind) {
 
 // Packs factors in slot order: each complex pair (Im > 0 with its nearest
 // conjugate of the same kind) into its own biquad, real factors two per biquad.
+// High-frequency complex pairs falling back to BLT are paired (pole with zero)
+// so their (1 + z^-1)^2 Nyquist factors cancel instead of leaving a steep roll-off.
 bool pack(FactorList& list, double fs, CascadeCoeffs& out) {
     int pendingReal = -1;
+    std::array<cd, kMaxSections> bltPoles {}, bltZeros {};
+    int nBltPoles = 0, nBltZeros = 0;
+    const double pairLimit = kMatchedPairLimit * 2.0 * kPi * fs;
+
     for (int i = 0; i < list.n; ++i) {
         Factor& f = list.f[static_cast<std::size_t>(i)];
         if (f.used) continue;
@@ -197,12 +220,45 @@ bool pack(FactorList& list, double fs, CascadeCoeffs& out) {
             if (best < 0) return false;
             f.used = true;
             list.f[static_cast<std::size_t>(best)].used = true;
-            if (!emit(out, pairFactor(f.r * kOmega0, f.pole, fs), SectionKind::Pair)) return false;
+            const cd R = f.r * kOmega0;
+            if (std::abs(R) < pairLimit) {
+                if (!emit(out, pairFactorMatched(R, f.pole, fs), SectionKind::Pair)) return false;
+            } else if (f.pole) {
+                if (nBltPoles >= kMaxSections) return false;
+                bltPoles[static_cast<std::size_t>(nBltPoles++)] = R;
+            } else {
+                if (nBltZeros >= kMaxSections) return false;
+                bltZeros[static_cast<std::size_t>(nBltZeros++)] = R;
+            }
         }
         // Im < 0: consumed by its Im > 0 partner (possibly later in the list).
     }
     for (int i = 0; i < list.n; ++i)
         if (!list.f[static_cast<std::size_t>(i)].used) return false;   // unpaired Im < 0 (or NaN)
+
+    const int paired = nBltPoles < nBltZeros ? nBltPoles : nBltZeros;
+    for (int i = 0; i < paired; ++i) {
+        Section s;
+        s.b = bltQuadratic(bltZeros[static_cast<std::size_t>(i)], fs);
+        s.a = bltQuadratic(bltPoles[static_cast<std::size_t>(i)], fs);
+        normalizeDc(s);
+        if (!emit(out, s, SectionKind::PairBlt)) return false;
+    }
+    for (int i = paired; i < nBltPoles; ++i) {
+        Section s;
+        s.b = { 1.0, 2.0, 1.0 };
+        s.a = bltQuadratic(bltPoles[static_cast<std::size_t>(i)], fs);
+        normalizeDc(s);
+        if (!emit(out, s, SectionKind::PairBlt)) return false;
+    }
+    for (int i = paired; i < nBltZeros; ++i) {
+        Section s;
+        s.b = bltQuadratic(bltZeros[static_cast<std::size_t>(i)], fs);
+        s.a = { 1.0, 0.0, 0.0 };
+        normalizeDc(s);
+        if (!emit(out, s, SectionKind::PairBlt)) return false;
+    }
+
     if (pendingReal >= 0) {
         const Factor& g = list.f[static_cast<std::size_t>(pendingReal)];
         if (!emit(out, realFactor(g.r.real() * kOmega0, g.pole, fs), SectionKind::OneReal)) return false;
@@ -253,17 +309,58 @@ bool discretize(const AnalogRatio& ratio, double sampleRate, RootCache& cache, C
             list.f[static_cast<std::size_t>(list.n++)] = { roots[us][static_cast<std::size_t>(i)], pole, false };
     }
 
-    // 3. Cancel matching pole/zero pairs: each pole takes the first matching zero.
+    // 3. Cancel matching pole/zero pairs: real with nearest real, conjugate pairs with nearest conjugate pair.
+    auto findConjugate = [&](int idx) -> int {
+        const Factor& f = list.f[static_cast<std::size_t>(idx)];
+        int best = -1;
+        double bestDist = 0.0;
+        for (int k = 0; k < list.n; ++k) {
+            const Factor& g = list.f[static_cast<std::size_t>(k)];
+            if (g.used || g.pole != f.pole || !(g.r.imag() < 0.0)) continue;
+            const double d = std::abs(g.r - std::conj(f.r));
+            if (best < 0 || d < bestDist) { best = k; bestDist = d; }
+        }
+        return best;
+    };
     for (int i = 0; i < list.n; ++i) {
         Factor& p = list.f[static_cast<std::size_t>(i)];
-        if (!p.pole) continue;
+        if (!p.pole || p.used || p.r.imag() < 0.0) continue;
         const double tol = kCancelTol * std::fmax(1.0, std::abs(p.r));
-        for (int j = 0; j < list.n; ++j) {
-            Factor& z = list.f[static_cast<std::size_t>(j)];
-            if (z.pole || z.used || !(std::abs(p.r - z.r) <= tol)) continue;
-            z.used = true;
-            p.used = true;
-            break;
+        if (p.r.imag() == 0.0) {
+            int bestZ = -1;
+            double bestDist = tol;
+            for (int j = 0; j < list.n; ++j) {
+                const Factor& z = list.f[static_cast<std::size_t>(j)];
+                if (z.pole || z.used || z.r.imag() != 0.0) continue;
+                const double d = std::abs(p.r - z.r);
+                if (d <= bestDist) { bestZ = j; bestDist = d; }
+            }
+            if (bestZ >= 0) {
+                p.used = true;
+                list.f[static_cast<std::size_t>(bestZ)].used = true;
+            }
+        } else {
+            const int pConj = findConjugate(i);
+            if (pConj < 0) continue;
+            int bestZ = -1, bestZConj = -1;
+            double bestDist = tol;
+            for (int j = 0; j < list.n; ++j) {
+                const Factor& z = list.f[static_cast<std::size_t>(j)];
+                if (z.pole || z.used || !(z.r.imag() > 0.0)) continue;
+                const double d = std::abs(p.r - z.r);
+                if (d > bestDist) continue;
+                const int zConj = findConjugate(j);
+                if (zConj < 0) continue;
+                bestZ = j;
+                bestZConj = zConj;
+                bestDist = d;
+            }
+            if (bestZ >= 0) {
+                p.used = true;
+                list.f[static_cast<std::size_t>(pConj)].used = true;
+                list.f[static_cast<std::size_t>(bestZ)].used = true;
+                list.f[static_cast<std::size_t>(bestZConj)].used = true;
+            }
         }
     }
 

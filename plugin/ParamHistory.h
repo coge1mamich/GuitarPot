@@ -49,16 +49,22 @@ public:
         ABState::Slot abFrom = ABState::Slot::A, abTo = ABState::Slot::A;
     };
 
+    struct RowSnapshot {
+        Entry entry;
+        int cursor = 0;
+    };
+
     ParamHistory(juce::AudioProcessorValueTreeState&, ABState&, SkinSettings&);
     ~ParamHistory() override;
 
-    int size() const { return static_cast<int>(entries_.size()); }
-    const Entry& at(int i) const { return entries_[static_cast<std::size_t>(i)]; }
-    int version() const { return version_; }   // bumps on every change (for screens that poll)
-    int cursor() const { return cursor_; }   // entries before this are applied, the rest can be redone
+    int size() const;
+    const Entry& at(int i) const { return entries_[static_cast<std::size_t>(i)]; }   // single-threaded test helper
+    bool copyRow(int index, RowSnapshot& out) const;   // thread-safe snapshot of entry + cursor
+    int version() const;   // bumps on every change (for screens that poll)
+    int cursor() const;    // entries before this are applied, the rest can be redone
 
-    bool canUndo() const { return cursor_ > 0 && at(cursor_ - 1).kind != Entry::Kind::wall; }
-    bool canRedo() const { return cursor_ < size(); }
+    bool canUndo() const;
+    bool canRedo() const;
     void undo();
     void redo();
     void goTo(int newCursor);   // undo / redo until `newCursor` entries are applied (stops at a wall)
@@ -84,6 +90,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts_;
     ABState& ab_;
     SkinSettings& skin_;
+    mutable juce::CriticalSection lock_;
     std::vector<Entry> entries_;
     std::vector<Gesture> gestures_;
     int cursor_ = 0;

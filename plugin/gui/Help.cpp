@@ -67,7 +67,7 @@ constexpr ParamKey kParamKeys[] {
     { "puFrontL", "gear.puL" }, { "puMiddleL", "gear.puL" }, { "puRearL", "gear.puL" },
     { "puFrontR", "gear.puR" }, { "puMiddleR", "gear.puR" }, { "puRearR", "gear.puR" },
     { "puFrontCp", "gear.puCp" }, { "puMiddleCp", "gear.puCp" }, { "puRearCp", "gear.puCp" },
-    { "inputZ", "gear.inputZ" }, { "tone1CapDev", "gear.tone1CapDev" }, { "circuit", "gear.circuit" },
+    { "inputZ", "gear.inputZ" }, { "tone1CapDev", "gear.tone1CapDev" }, { "circuitColor", "gear.circuitColor" }, { "circuit", "gear.circuit" },
     { "volPotValue", "gear.volPotValue" }, { "volPotTaper", "gear.volPotTaper" },
     { "tonePotValue", "gear.tonePotValue" }, { "tonePotTaper", "gear.tonePotTaper" },
     { "tone1CapValue", "gear.tone1CapValue" }, { "tone1CapType", "gear.tone1CapType" },

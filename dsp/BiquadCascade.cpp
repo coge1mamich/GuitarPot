@@ -5,18 +5,42 @@
 
 namespace potlab::dsp {
 
-void BiquadCascade::setCoeffs(const circuit::CascadeCoeffs& c) { coeffs_ = c; }
+void BiquadCascade::setCoeffs(const circuit::CascadeCoeffs& c) {
+    coeffs_ = c;
+    if (!hasGain_) {
+        gainStart_ = gainTarget_ = gainCurrent_ = c.gain;
+        gainRemaining_ = 0;
+        hasGain_ = true;
+    } else if (c.gain != gainTarget_) {
+        gainStart_ = gainCurrent_;
+        gainTarget_ = c.gain;
+        gainRemaining_ = kUpdateInterval;
+    }
+}
 
-void BiquadCascade::reset() { state_ = {}; }
+void BiquadCascade::reset() {
+    state_ = {};
+    hasGain_ = false;
+    gainRemaining_ = 0;
+}
 
 void BiquadCascade::process(float* const* ch, int numCh, int start, int n) {
+    if (n <= 0 || numCh <= 0) return;
     const int channels = numCh < kMaxChannels ? numCh : kMaxChannels;
     const int sections = coeffs_.numSections;
-    const double gain = coeffs_.gain;
+    const int rem0 = gainRemaining_;
+    const double gStart = gainStart_;
+    const double gTarget = gainTarget_;
     for (int c = 0; c < channels; ++c) {
         auto& st = state_[static_cast<std::size_t>(c)];
         float* x = ch[c] + start;
+        int rem = rem0;
+        double gain = gainCurrent_;
         for (int i = 0; i < n; ++i) {
+            if (rem > 0) {
+                --rem;
+                gain = rem == 0 ? gTarget : gTarget + (gStart - gTarget) * rem / kUpdateInterval;
+            }
             double v = x[i];
             if (!std::isfinite(v)) {   // never let NaN/Inf latch the recursive state
                 for (auto& z : st) z = {};
@@ -38,6 +62,12 @@ void BiquadCascade::process(float* const* ch, int numCh, int start, int n) {
             }
             x[i] = static_cast<float>(v);
         }
+    }
+    if (rem0 > 0) {
+        gainRemaining_ = n < rem0 ? rem0 - n : 0;
+        gainCurrent_ = gainRemaining_ == 0
+                           ? gTarget
+                           : gTarget + (gStart - gTarget) * gainRemaining_ / kUpdateInterval;
     }
 }
 

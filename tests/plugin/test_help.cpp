@@ -46,7 +46,7 @@ TEST_CASE("the help table is complete and falls back to Japanese", "[help]") {
 
 TEST_CASE("every part value on the gear screen has a help text", "[help]") {
     for (const char* id : { "puFrontL", "puMiddleL", "puRearL", "puFrontR", "puMiddleR", "puRearR", "puFrontCp", "puMiddleCp", "puRearCp",
-                            "inputZ", "tone1CapDev", "circuit", "volPotValue", "volPotTaper", "tonePotValue", "tonePotTaper",
+                            "inputZ", "tone1CapDev", "circuitColor", "circuit", "volPotValue", "volPotTaper", "tonePotValue", "tonePotTaper",
                             "tone1CapValue", "tone1CapType", "tbOn", "tbType", "tbCap", "tbRes" }) {
         INFO(id);
         REQUIRE(gui::help::forParam(id) != nullptr);

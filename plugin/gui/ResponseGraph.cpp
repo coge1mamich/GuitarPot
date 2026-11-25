@@ -20,18 +20,14 @@ constexpr float kTopFraction = 0.25f;   // headroom above 0 dB, as a fraction of
 constexpr int kNumRanges = static_cast<int>(std::size(kDbRanges));
 constexpr const char* kRangeProperty = "graphDbRange";   // index into kDbRanges, stored in the APVTS state
 
-bool isAbParam(const char* id) {
-    return std::any_of(kAbParamIds.begin(), kAbParamIds.end(),
-                       [&](const char* a) { return std::string_view(a) == std::string_view(id); });
-}
-
 juce::Font monoFont(float h) { return juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), h, juce::Font::plain)); }
 }  // namespace
 
 ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCount_(p.stateRestoredCount()) {
-    for (auto* id : kAllParamIds) processor_.apvts.addParameterListener(id, this);
+    for (auto* id : kAllParamIds)
+        if (id != ids::inGain && id != ids::outGain) processor_.apvts.addParameterListener(id, this);
 
-    rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 3)));
+    rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 4)));
     help::set(rangeButton_, "graph.range");
     help::set(aButton_, "graph.a");
     help::set(bButton_, "graph.b");
@@ -43,6 +39,8 @@ ResponseGraph::ResponseGraph(PotLabProcessor& p) : processor_(p), seenRestoreCou
     help::set(redoButton_, "history.redo");
     undoButton_.onClick = [this] { processor_.history.undo(); dirty_ = true; };
     redoButton_.onClick = [this] { processor_.history.redo(); dirty_ = true; };
+    aButton_.getProperties().set(PotLabLookAndFeel::kFillWhenOnProperty, true);
+    bButton_.getProperties().set(PotLabLookAndFeel::kFillWhenOnProperty, true);
     for (juce::Button* b : std::initializer_list<juce::Button*>{ &aButton_, &bButton_, &copyButton_, &rangeButton_, &undoButton_, &redoButton_ }) {
         b->setConnectedEdges(0);
         addAndMakeVisible(*b);
@@ -62,7 +60,8 @@ void ResponseGraph::switchSlot(ABState::Slot target) {
 
 ResponseGraph::~ResponseGraph() {
     stopTimer();
-    for (auto* id : kAllParamIds) processor_.apvts.removeParameterListener(id, this);
+    for (auto* id : kAllParamIds)
+        if (id != ids::inGain && id != ids::outGain) processor_.apvts.removeParameterListener(id, this);
 }
 
 void ResponseGraph::applyRange() {
@@ -83,8 +82,12 @@ void ResponseGraph::timerCallback() {
     const int restored = processor_.stateRestoredCount();
     if (restored != seenRestoreCount_) {
         seenRestoreCount_ = restored;
+        rangeIndex_ = juce::jlimit(0, kNumRanges - 1, static_cast<int>(processor_.apvts.state.getProperty(kRangeProperty, 4)));
+        applyRange();
         dirty_.store(true, std::memory_order_relaxed);
     }
+    const int curSlot = processor_.ab.active() == ABState::Slot::A ? 0 : 1;
+    if (curSlot != shownSlot_) dirty_.store(true, std::memory_order_relaxed);
     undoButton_.setEnabled(processor_.history.canUndo());
     redoButton_.setEnabled(processor_.history.canRedo());
     refreshIfDirty();
@@ -104,21 +107,14 @@ void ResponseGraph::recompute() {
     active_ = computeResponseDb(makeUserParams(live), rec);
 
     const auto activeSlot = processor_.ab.active();
-    const auto other = activeSlot == ABState::Slot::A ? ABState::Slot::B : ABState::Slot::A;
-    auto snap = [&](const char* id) { return isAbParam(id) ? processor_.ab.snapshotValue(other, id) : live(id); };
-    inactive_ = computeResponseDb(makeUserParams(snap), rec);
     shownSlot_ = activeSlot == ABState::Slot::A ? 0 : 1;
 
-    // Active slot's button is filled with the accent colour.
+    // Active slot's button is filled with the accent colour via kFillWhenOnProperty.
     const bool aActive = shownSlot_ == 0;
-    auto style = [](juce::TextButton& b, bool on) {
-        b.setColour(juce::TextButton::buttonColourId, on ? theme::accent : juce::Colours::transparentBlack);
-        b.setColour(juce::TextButton::textColourOffId, on ? juce::Colour(0xff1a1208) : theme::dim);
-    };
-    style(aButton_, aActive);
-    style(bButton_, !aActive);
-    style(copyButton_, false);
-    style(rangeButton_, false);
+    aButton_.setToggleState(aActive, juce::dontSendNotification);
+    bButton_.setToggleState(!aActive, juce::dontSendNotification);
+    copyButton_.setButtonText(aActive ? juce::String(juce::CharPointer_UTF8("A\xe2\x86\x92" "B"))
+                                      : juce::String(juce::CharPointer_UTF8("B\xe2\x86\x92" "A")));
 }
 
 juce::Rectangle<float> ResponseGraph::plotArea() const {

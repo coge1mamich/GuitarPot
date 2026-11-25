@@ -65,11 +65,17 @@ NetworkPieces buildNetwork(const CircuitSettings& s) {
     // Tone branches are combined first so identical branches collapse to Z/2.
     Rational zL = zPath;
     // The plugin models a passive volume/tone box: one master tone, whatever pickup was recorded.
-    if (!s.toneBypass)   // a bypassed tone pot takes its cap out too
+    const bool hasTone1 = !s.toneBypass;   // a bypassed tone pot takes its cap out too
+    const bool hasPreset = s.presetTone >= 0.0;   // the Gretsch tone switch: a second, fixed tone branch
+    if (hasTone1 && hasPreset) {
+        const Rational tb = parallel(toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1),
+                                     toneBranch(s.tonePotR, s.toneTaperA, s.presetTone, s.cap1));
+        zL = parallel(zPath, tb);
+    } else if (hasTone1) {
         zL = parallel(zPath, toneBranch(s.tonePotR, s.toneTaperA, s.tone1, s.cap1));
-
-    if (s.presetTone >= 0.0)   // the Gretsch tone switch: a second, fixed tone branch beside the master tone
-        zL = parallel(zL, toneBranch(s.tonePotR, s.toneTaperA, s.presetTone, s.cap1));
+    } else if (hasPreset) {
+        zL = parallel(zPath, toneBranch(s.tonePotR, s.toneTaperA, s.presetTone, s.cap1));
+    }
 
     const Rational zSrc = sourceImpedance(s);
 

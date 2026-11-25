@@ -60,7 +60,8 @@ bool isSkinParam(const char* id) {
 // Per-skin items compare with the skin's factory value, global ones with the parameter's default.
 bool differsFromFactory(juce::AudioProcessorValueTreeState& apvts, const char* id) {
     const float f = isSkinParam(id) ? skinFactoryValue(activeSet(apvts), id) : defaultPlainValue(apvts, id);
-    return std::abs(liveValue(apvts, id) - f) > 2e-3f * std::abs(f);
+    const float tol = (f == 0.0f) ? 1e-4f : 2e-3f * std::abs(f);
+    return std::abs(liveValue(apvts, id) - f) > tol;
 }
 }  // namespace
 
@@ -151,6 +152,7 @@ GearSettingsPage::GearSettingsPage(PotLabProcessor& p) : processor_(p) {
     addCell(ids::tone1CapDev, paramText);
     addCell(ids::tbCap, nanoFarad);
     addCell(ids::tbRes, kiloOhm);
+    addCombo(ids::circuitColor);
     addCombo(ids::circuit);   // Jazzmaster only: which circuit the wiring cells below edit
     for (auto* id : { ids::volPotValue, ids::volPotTaper, ids::tonePotValue, ids::tonePotTaper, ids::tone1CapValue, ids::tone1CapType, ids::tbType })
         addCombo(id);
@@ -168,10 +170,19 @@ GearSettingsPage::GearSettingsPage(PotLabProcessor& p) : processor_(p) {
     addAndMakeVisible(resetThis_);
     addAndMakeVisible(resetAll_);
     refresh();
-    startTimerHz(15);
+    if (isVisible()) startTimerHz(15);
 }
 
 GearSettingsPage::~GearSettingsPage() { stopTimer(); }
+
+void GearSettingsPage::visibilityChanged() {
+    if (isVisible()) {
+        refresh();
+        startTimerHz(15);
+    } else {
+        stopTimer();
+    }
+}
 
 GearSettingsPage::Cell& GearSettingsPage::addCell(const char* id, int format) {
     cells_.push_back(std::make_unique<Cell>(processor_, id, format));
@@ -228,6 +239,29 @@ void GearSettingsPage::refresh() {
     for (std::size_t i = 0; i < combos_.size(); ++i)
         if (std::string_view(comboIds_[i]) == ids::tbType) combos_[i]->setEnabled(bleed);
     bleedButton_.setColour(juce::TextButton::textColourOffId, differsFromFactory(apvts, ids::tbOn) ? theme::accent : theme::text);
+
+    const int capType = static_cast<int>(std::lround(liveValue(apvts, ids::tone1CapType)));
+    if (capType != shownCapType_) {
+        shownCapType_ = capType;
+        for (auto& c : cells_)
+            if (std::string_view(c->id()) == ids::tone1CapDev) c->repaint();
+    }
+    uint32_t mask = 0;
+    auto bit = [&](int idx, bool v) { if (v) mask |= (1u << idx); };
+    bit(0, differsFromFactory(apvts, ids::inputZ));
+    bit(1, differsFromFactory(apvts, ids::tone1CapDev));
+    bit(2, differsFromFactory(apvts, ids::volPotValue) || differsFromFactory(apvts, ids::volPotTaper));
+    bit(3, differsFromFactory(apvts, ids::tonePotValue) || differsFromFactory(apvts, ids::tonePotTaper));
+    bit(4, differsFromFactory(apvts, ids::tone1CapValue) || differsFromFactory(apvts, ids::tone1CapType));
+    bit(5, differsFromFactory(apvts, ids::tbOn));
+    bit(6, differsFromFactory(apvts, ids::tbType));
+    bit(7, differsFromFactory(apvts, ids::tbCap));
+    bit(8, differsFromFactory(apvts, ids::tbRes));
+    bit(9, differsFromFactory(apvts, ids::circuitColor));
+    if (mask != labelMask_) {
+        labelMask_ = mask;
+        repaint();
+    }
 }
 
 void GearSettingsPage::resized() {
@@ -258,6 +292,8 @@ void GearSettingsPage::resized() {
     cell(ids::inputZ)->setBounds(lx + colW - 120, y, 120, kRow - 4);
     y += kRow;
     cell(ids::tone1CapDev)->setBounds(lx + colW - 120, y, 120, kRow - 4);
+    y += kRow;
+    combo(ids::circuitColor)->setBounds(lx + colW - 120, y, 120, kRow - 4);
 
     // Right column: wiring rows, value controls right-aligned.
     int ry = area.getY() + 24;
@@ -296,8 +332,9 @@ void GearSettingsPage::paint(juce::Graphics& g) {
         g.setFont(PotLabLookAndFeel::sansFont(10.5f));
         g.drawText(t.toUpperCase(), x, y, colW, 16, juce::Justification::centredLeft, false);
     };
-    auto label = [&](const juce::String& t, int x, int y, const char* id = nullptr) {
-        const bool edited = id != nullptr && differsFromFactory(processor_.apvts, id);
+    auto label = [&](const juce::String& t, int x, int y, const char* id = nullptr, const char* id2 = nullptr) {
+        const bool edited = (id != nullptr && differsFromFactory(processor_.apvts, id)) ||
+                            (id2 != nullptr && differsFromFactory(processor_.apvts, id2));
         g.setColour(edited ? theme::accent : theme::text.withAlpha(0.85f));
         g.setFont(PotLabLookAndFeel::sansFont(11.0f));
         g.drawText(t, x, y, 140, kRow - 4, juce::Justification::centredLeft, false);
@@ -318,13 +355,14 @@ void GearSettingsPage::paint(juce::Graphics& g) {
     header("Global", lx, y + 4);
     label("Input impedance", lx, y + 24, ids::inputZ);
     label("Tone cap deviation", lx, y + 24 + kRow, ids::tone1CapDev);
+    label("Circuit color", lx, y + 24 + 2 * kRow, ids::circuitColor);
 
     header("Wiring", rx, area.getY());
     int ry = area.getY() + 24;
     if (shownSkin_ == circuit::kJazzmasterGuitar) { label("Circuit", rx, ry); ry += kRow; }
-    label("Volume pot", rx, ry, ids::volPotValue); ry += kRow;
-    label("Tone pot", rx, ry, ids::tonePotValue); ry += kRow;
-    label("Tone cap", rx, ry, ids::tone1CapValue); ry += kRow;
+    label("Volume pot", rx, ry, ids::volPotValue, ids::volPotTaper); ry += kRow;
+    label("Tone pot", rx, ry, ids::tonePotValue, ids::tonePotTaper); ry += kRow;
+    label("Tone cap", rx, ry, ids::tone1CapValue, ids::tone1CapType); ry += kRow;
     label("Treble bleed", rx, ry, ids::tbOn); ry += kRow;
     label("   method", rx, ry, ids::tbType); ry += kRow;
     label("   cap", rx, ry, ids::tbCap); ry += kRow;

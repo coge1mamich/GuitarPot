@@ -69,9 +69,10 @@ int GearHistoryPage::entryOf(int row) const { return processor_.history.size() -
 
 void GearHistoryPage::paintListBoxItem(int row, juce::Graphics& g, int width, int height, bool) {
     const int i = entryOf(row);
-    if (i < 0 || i >= processor_.history.size()) return;
-    const auto& e = processor_.history.at(i);
-    const int cursor = processor_.history.cursor();
+    ParamHistory::RowSnapshot snap;
+    if (!processor_.history.copyRow(i, snap)) return;
+    const auto& e = snap.entry;
+    const int cursor = snap.cursor;
     const bool redoable = i >= cursor, current = i == cursor - 1;
     const bool wall = e.kind == ParamHistory::Entry::Kind::wall;
 

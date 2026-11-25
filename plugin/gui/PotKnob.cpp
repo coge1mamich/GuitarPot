@@ -12,6 +12,13 @@ PotKnob::PotKnob(juce::String caption) : caption_(std::move(caption)) {
     setTitle(caption_);
 }
 
+PotKnob::~PotKnob() {
+    if (dragging_) {
+        dragging_ = false;
+        if (param_ != nullptr) param_->endChangeGesture();
+    }
+}
+
 bool PotKnob::isPulledUp() const {
     return static_cast<bool>(getProperties().getWithDefault(kPulledUpProperty, false));
 }
@@ -24,12 +31,17 @@ void PotKnob::reanchor(const juce::MouseEvent& e) {
 void PotKnob::mouseDown(const juce::MouseEvent& e) {
     if (!isEnabled() || isPulledUp() || e.mods.isPopupMenu()) return;   // a pulled-up knob is out of the circuit: it stays put
     if (e.mods.isCommandDown()) {   // Cmd-click: back to the default value (no drag follows)
-        if (isDoubleClickReturnEnabled()) setValue(getDoubleClickReturnValue(), juce::sendNotificationSync);
+        if (isDoubleClickReturnEnabled()) {
+            if (param_ != nullptr) param_->beginChangeGesture();
+            setValue(getDoubleClickReturnValue(), juce::sendNotificationSync);
+            if (param_ != nullptr) param_->endChangeGesture();
+        }
         return;
     }
     dragging_ = true;
     fine_ = e.mods.isShiftDown();
     reanchor(e);
+    if (param_ != nullptr) param_->beginChangeGesture();
     if (onDragStart) onDragStart();
 }
 
@@ -56,6 +68,7 @@ void PotKnob::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDe
 void PotKnob::mouseUp(const juce::MouseEvent&) {
     if (!dragging_) return;
     dragging_ = false;
+    if (param_ != nullptr) param_->endChangeGesture();
     if (onDragEnd) onDragEnd();
 }
 

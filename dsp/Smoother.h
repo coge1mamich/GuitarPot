@@ -11,23 +11,27 @@ namespace potlab::dsp {
 class Smoother {
 public:
     void prepare(double fs, double seconds) {
-        const long len = std::lround(fs * seconds);
+        const double safeFs = (std::isfinite(fs) && fs > 0.0) ? fs : 48000.0;
+        const double safeSec = (std::isfinite(seconds) && seconds > 0.0) ? seconds : 0.0;
+        const long len = std::lround(safeFs * safeSec);
         len_ = len > 1 ? static_cast<int>(len) : 1;
         snap(target_);
     }
     void snap(float v) {
+        if (!std::isfinite(v)) return;
         start_ = target_ = current_ = v;
         remaining_ = 0;
     }
     // Starts a new ramp of the full length from the current value; no-op if v is the target.
     void setTarget(float v) {
-        if (v == target_) return;
+        if (!std::isfinite(v) || v == target_) return;
         start_ = current_;
         target_ = v;
         remaining_ = len_;
     }
     float next() { return advance(1); }
     float advance(int n) {
+        if (n <= 0) return current_;
         if (remaining_ > 0) {
             remaining_ = n < remaining_ ? remaining_ - n : 0;
             current_ = remaining_ == 0
@@ -37,6 +41,7 @@ public:
         return current_;
     }
     float current() const { return current_; }
+    float target() const { return target_; }
 
 private:
     float start_ = 0.0f, target_ = 0.0f, current_ = 0.0f;

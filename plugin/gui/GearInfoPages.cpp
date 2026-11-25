@@ -1,5 +1,7 @@
 #include "plugin/gui/GearInfoPages.h"
 
+#include <thread>
+
 #include "plugin/gui/Help.h"
 #include "plugin/gui/PotLabLookAndFeel.h"
 #include "plugin/gui/Theme.h"
@@ -17,9 +19,9 @@ const char* const kAbout =
 
 const char* const kHowTo =
     "Put it at the very start of the chain on a DI-recorded track, before the amp sim.\n"
-    "The default is transparent: the virtual circuit equals the recording circuit, so input and output match.\n"
-    "Double-click a Volume or Tone knob to pull it up (the pot counts as 10 and the knob keeps its position); "
-    "double-click again to go back. Option (Alt) + double-click resets a knob to its default.\n"
+    "Even at 10/10, the model applies the selected guitar's pickup resonance, pot and cable load (all bypasses on = flat).\n"
+    "Double-click a Volume or Tone knob to pull it up (disconnects the pot/tone circuit with no load while keeping the knob position); "
+    "double-click again to go back. Cmd (Ctrl) + click or Option (Alt) + double-click resets a knob to its default.\n"
     "The gear screen holds each guitar's pickups and wiring, and these notes.";
 
 const char* const kLicense =
@@ -107,7 +109,7 @@ ReleaseNotesPage::ReleaseNotesPage() {
     editor_.moveCaretToTop(false);
 }
 
-UpdatesPage::UpdatesPage() : juce::Thread("GuitarPot update check") {
+UpdatesPage::UpdatesPage() {
     again_.onClick = [this] { startCheck(); };
     open_.onClick = [this] {
         const auto url = juce::URL(result_.url);
@@ -119,28 +121,23 @@ UpdatesPage::UpdatesPage() : juce::Thread("GuitarPot update check") {
     addChildComponent(open_);
 }
 
-UpdatesPage::~UpdatesPage() { stopThread(6000); }
-
 void UpdatesPage::visibilityChanged() {
     if (isVisible() && !everChecked_) startCheck();   // once per opening of the gear screen, then only on request
 }
 
 void UpdatesPage::startCheck() {
-    if (isThreadRunning()) return;
+    if (checking_) return;
     everChecked_ = true;
     checking_ = true;
     open_.setVisible(false);
     again_.setEnabled(false);
     repaint();
-    startThread();
-}
-
-void UpdatesPage::run() {
-    const auto json = fetchLatestReleaseJson(4000);
-    if (threadShouldExit()) return;
-    juce::MessageManager::callAsync([safe = juce::Component::SafePointer<UpdatesPage>(this), json] {
-        if (safe != nullptr) safe->showResult(evaluateLatestRelease(JucePlugin_VersionString, json));
-    });
+    std::thread([safe = juce::Component::SafePointer<UpdatesPage>(this)] {
+        const auto json = fetchLatestReleaseJson(4000);
+        juce::MessageManager::callAsync([safe, json] {
+            if (safe != nullptr) safe->showResult(evaluateLatestRelease(JucePlugin_VersionString, json));
+        });
+    }).detach();
 }
 
 void UpdatesPage::showResult(const UpdateResult& r) {

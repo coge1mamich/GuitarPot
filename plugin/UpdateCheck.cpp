@@ -58,7 +58,16 @@ juce::String fetchLatestReleaseJson(int timeoutMs) {
                              .withStatusCode(&status);
     const auto stream = juce::URL(kLatestReleaseApiUrl).createInputStream(options);
     if (stream == nullptr || status != 200) return {};
-    return stream->readEntireStreamAsString();
+    constexpr int kMaxBytes = 65536;
+    juce::MemoryBlock buf;
+    char chunk[4096];
+    while (static_cast<int>(buf.getSize()) < kMaxBytes) {
+        const int want = juce::jmin(static_cast<int>(sizeof(chunk)), kMaxBytes - static_cast<int>(buf.getSize()));
+        const int got = stream->read(chunk, want);
+        if (got <= 0) break;
+        buf.append(chunk, static_cast<std::size_t>(got));
+    }
+    return juce::String::fromUTF8(static_cast<const char*>(buf.getData()), static_cast<int>(buf.getSize()));
 }
 
 }  // namespace potlab

@@ -65,7 +65,7 @@ TEST_CASE("I/O params are untouched by A/B") {
     CHECK(plainValue(p, ids::outGain) == Approx(-4.0f));
 }
 
-TEST_CASE("switch requests crossfade before writing values") {
+TEST_CASE("switch requests crossfade after writing values") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
     setPlain(p, ids::volume, 3.0f);
@@ -74,7 +74,7 @@ TEST_CASE("switch requests crossfade before writing values") {
     p.ab.onSwitched = [&] { ++calls; volumeAtCallback = plainValue(p, ids::volume); };
     p.ab.switchTo(ABState::Slot::B);
     CHECK(calls == 1);
-    CHECK(volumeAtCallback == Approx(3.0f));   // not yet overwritten
+    CHECK(volumeAtCallback == Approx(10.0f));   // slot B's values are already written before crossfade is requested
     p.ab.switchTo(ABState::Slot::B);            // already active: no-op
     CHECK(calls == 1);
     p.ab.switchTo(ABState::Slot::A);

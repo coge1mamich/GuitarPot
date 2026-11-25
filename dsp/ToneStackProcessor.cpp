@@ -17,8 +17,9 @@ constexpr double kFadeSeconds = 0.020;
 constexpr double kMaxInPlaceGain = 1.0e5;
 
 bool sameDiscrete(const circuit::UserParams& a, const circuit::UserParams& b) {
-    return a.position == b.position && a.volPot == b.volPot &&
-           a.tonePot == b.tonePot && a.volTaper == b.volTaper && a.toneTaper == b.toneTaper &&
+    return a.position == b.position && a.layout == b.layout && a.toneSwitch == b.toneSwitch &&
+           a.volPot == b.volPot && a.tonePot == b.tonePot &&
+           a.volTaper == b.volTaper && a.toneTaper == b.toneTaper &&
            a.cap1Value == b.cap1Value && a.cap1Type == b.cap1Type &&
            a.tbType == b.tbType && a.volBypass == b.volBypass &&
            a.toneBypass == b.toneBypass && a.cableBypass == b.cableBypass && a.potOnly == b.potOnly;
@@ -39,10 +40,11 @@ void ToneStackProcessor::prepare(double sampleRate, int /*maxBlockSize*/, int /*
     // State is sized for kMaxChannels and any block size (processing runs in
     // chunks of at most kUpdateInterval samples), so nothing depends on the
     // block size or channel count.
-    fs_ = sampleRate;
-    const long fade = std::lround(sampleRate * kFadeSeconds);
+    const double safeFs = (std::isfinite(sampleRate) && sampleRate > 0.0) ? sampleRate : 48000.0;
+    fs_ = safeFs;
+    const long fade = std::lround(safeFs * kFadeSeconds);
     fadeLen_ = fade > 1 ? static_cast<int>(fade) : 1;
-    for (auto& s : smoothers_) s.prepare(sampleRate, kSmoothSeconds);
+    for (auto& s : smoothers_) s.prepare(safeFs, kSmoothSeconds);
     pending_ = {};
     pendingRec_ = {};
     haveParams_ = false;
@@ -125,7 +127,9 @@ ToneStackProcessor::InPlace ToneStackProcessor::updateInPlace(Slot& s, const cir
     circuit::RootCache trial = s.cache;   // committed only if the update is applied
     circuit::CascadeCoeffs c;
     if (!circuit::discretize(ratioFor(u, rec), fs_, trial, c)) return InPlace::Failed;
-    if (c.coldRestart || !c.sameStructure(s.coeffs) || c.gain > kMaxInPlaceGain) return InPlace::NeedsFade;
+    if (c.coldRestart || !c.sameStructure(s.coeffs) || std::fabs(c.gain) > kMaxInPlaceGain ||
+        (c.gain < 0.0) != (s.coeffs.gain < 0.0))
+        return InPlace::NeedsFade;
     s.cache = trial;
     s.coeffs = c;
     s.cascade.setCoeffs(c);

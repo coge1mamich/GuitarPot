@@ -69,10 +69,32 @@ bool residualSmall(const double* a, int m, cd z) {
     return std::abs(p) <= kResidualFactor * bound;
 }
 
+// Vieta consistency check: rejects false convergence where two guesses collapse
+// onto the same simple root while dropping another root, while still accepting
+// true multiple roots.
+bool vietaConsistent(const double* a, int m, const cd* z) {
+    if (m <= 1) return true;
+    cd sum = 0.0;
+    double sumAbs = 0.0;
+    double logProd = 0.0;
+    for (int i = 0; i < m; ++i) {
+        const double az = std::abs(z[i]);
+        if (!std::isfinite(az) || az == 0.0) return false;
+        sum += z[i];
+        sumAbs += az;
+        logProd += std::log(az);
+    }
+    const double targetSum = -a[m - 1] / a[m];
+    if (std::abs(sum - targetSum) > 1e-5 * std::fmax(1.0, sumAbs + std::fabs(targetSum))) return false;
+    const double targetLogProd = std::log(std::fabs(a[0] / a[m]));
+    if (!std::isfinite(targetLogProd)) return false;
+    return std::fabs(logProd - targetLogProd) <= 1e-4 * std::fmax(1.0, static_cast<double>(m));
+}
+
 bool allResidualsSmall(const double* a, int m, const cd* z) {
     for (int i = 0; i < m; ++i)
         if (!residualSmall(a, m, z[i])) return false;
-    return true;
+    return vietaConsistent(a, m, z);
 }
 
 }  // namespace
@@ -114,7 +136,7 @@ int findRoots(const Poly& p, cd* roots, bool warmStart, int maxIter) {
                 bool shared = false;
                 for (int j = 0; j < m && !shared; ++j) shared = (j != i && z[j] == z[i]);
                 if (shared) {
-                    z[i] += 1e-3 * (1.0 + std::abs(z[i]));
+                    z[i] += cd(1e-3, 1e-3) * (1.0 + std::abs(z[i]));
                     converged = false;
                 }
                 continue;
@@ -127,9 +149,20 @@ int findRoots(const Poly& p, cd* roots, bool warmStart, int maxIter) {
                 sum += 1.0 / d;
             }
             const cd denom = pr - sum;
-            cd corr = (denom == cd(0.0)) ? cd(1e-3 * (1.0 + std::abs(z[i]))) : 1.0 / denom;
+            cd corr = (denom == cd(0.0)) ? cd(1e-3, 1e-3) * (1.0 + std::abs(z[i])) : 1.0 / denom;
             z[i] -= corr;
             if (!(std::abs(corr) < kTol * std::fmax(1.0, std::abs(z[i])))) converged = false;
+        }
+        if (converged && !vietaConsistent(a.data(), m, z)) {
+            converged = false;
+            for (int i = 0; i < m; ++i) {
+                for (int j = 0; j < i; ++j) {
+                    if (std::abs(z[i] - z[j]) <= 1e-10 * std::fmax(1.0, std::abs(z[i]))) {
+                        z[i] += cd(1e-3, 1e-3) * (1.0 + std::abs(z[i]));
+                        break;
+                    }
+                }
+            }
         }
         if (!converged) converged = allResidualsSmall(a.data(), m, z);
     }

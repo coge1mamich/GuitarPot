@@ -21,7 +21,7 @@ constexpr int kMaxSections = 24;
 
 struct Biquad { double b0, b1, b2, a1, a2; };   // a0 = 1
 
-enum class SectionKind : uint8_t { Pair, TwoReal, OneReal };
+enum class SectionKind : uint8_t { Pair, PairBlt, TwoReal, OneReal };
 
 struct CascadeCoeffs {
     std::array<Biquad, kMaxSections> s {};

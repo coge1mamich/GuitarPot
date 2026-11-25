@@ -48,7 +48,10 @@ float factoryAt(int set, std::size_t i) {
     return s == kRhythmSet ? kRhythmWiring[i - 9] : kFactoryWiring[static_cast<std::size_t>(g)][i - 9];
 }
 
-bool sameValue(float a, float b) { return std::abs(a - b) <= 2e-3f * std::abs(b); }
+bool sameValue(float a, float b) {
+    const float tol = (b == 0.0f) ? 1e-4f : 2e-3f * std::abs(b);
+    return std::abs(a - b) <= tol;
+}
 
 }  // namespace
 
@@ -87,14 +90,24 @@ void SkinSettings::capture(int skin) {
     for (std::size_t i = 0; i < kNumSkinParams; ++i) set[i] = apvts_.getRawParameterValue(kSkinParamIds[i])->load();
 }
 
-void SkinSettings::apply(int skin) {
-    const auto& set = sets_[static_cast<std::size_t>(skin)];
+int SkinSettings::activeSkin() const {
+    const juce::ScopedLock guard(lock_);
+    return active_ == kRhythmSet ? circuit::kJazzmasterGuitar : active_;
+}
+
+int SkinSettings::activeSet() const {
+    const juce::ScopedLock guard(lock_);
+    return active_;
+}
+
+void SkinSettings::applySet(const Set& set) {
     const HistorySuppress quiet;   // loading a set is not an edit
     for (std::size_t i = 0; i < kNumSkinParams; ++i) setPlainValue(apvts_, kSkinParamIds[i], set[i]);
 }
 
 void SkinSettings::sync() {
     bool changed = false;
+    Set toApply {};
     {
         const juce::ScopedLock guard(lock_);
         const int g = wantedSet();
@@ -102,11 +115,14 @@ void SkinSettings::sync() {
         shareJazzmasterPickups();   // the two circuits' coils are one set of values, whichever circuit is live
         if (g != active_) {
             active_ = g;
-            apply(active_);
+            toApply = sets_[static_cast<std::size_t>(active_)];
             changed = true;
         }
     }
-    if (changed && onSkinChanged) onSkinChanged();
+    if (changed) {
+        applySet(toApply);
+        if (onSkinChanged) onSkinChanged();
+    }
 }
 
 float SkinSettings::stored(int skin, const char* id) const {
@@ -136,36 +152,93 @@ SkinSettings::Snapshot SkinSettings::snapshotSets() {
 }
 
 void SkinSettings::restoreSets(const Snapshot& snapshot) {
-    const juce::ScopedLock guard(lock_);
-    sets_ = snapshot;
-    apply(active_);
+    Set toApply {};
+    {
+        const juce::ScopedLock guard(lock_);
+        sets_ = snapshot;
+        toApply = sets_[static_cast<std::size_t>(active_)];
+    }
+    applySet(toApply);
 }
 
 void SkinSettings::resetSkin(int skin) {
-    const juce::ScopedLock guard(lock_);
-    const int s = setIndex(skin);
-    for (int set : { s, s == circuit::kJazzmasterGuitar ? kRhythmSet : s }) {   // the Jazzmaster resets both circuits
-        for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(set)][i] = factoryAt(set, i);
-        if (set == active_) apply(set);
+    bool shouldApply = false;
+    Set toApply {};
+    {
+        const juce::ScopedLock guard(lock_);
+        const int s = setIndex(skin);
+        for (int set : { s, s == circuit::kJazzmasterGuitar ? kRhythmSet : s }) {   // the Jazzmaster resets both circuits
+            for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(set)][i] = factoryAt(set, i);
+            if (set == active_) {
+                toApply = sets_[static_cast<std::size_t>(set)];
+                shouldApply = true;
+            }
+        }
     }
+    if (shouldApply) applySet(toApply);
 }
 
 void SkinSettings::resetAll() {
-    const juce::ScopedLock guard(lock_);
-    for (int s = 0; s < circuit::kNumGuitars; ++s) resetSkin(s);   // the Jazzmaster's covers its rhythm set
+    Set toApply {};
+    {
+        const juce::ScopedLock guard(lock_);
+        for (int s = 0; s < kNumSkinSets; ++s)
+            for (std::size_t i = 0; i < kNumSkinParams; ++i) sets_[static_cast<std::size_t>(s)][i] = factoryAt(s, i);
+        toApply = sets_[static_cast<std::size_t>(active_)];
+    }
+    applySet(toApply);
 }
 
-juce::ValueTree SkinSettings::toValueTree() const {
-    const juce::ScopedLock guard(lock_);
+namespace {
+juce::ValueTree buildSkinTree(const SkinSettings::Snapshot& sets) {
     juce::ValueTree tree("skinSettings");
     for (int s = 0; s < kNumSkinSets; ++s) {
         juce::ValueTree skin("skin");
         skin.setProperty("id", s, nullptr);
         for (std::size_t i = 0; i < kNumSkinParams; ++i)
-            skin.setProperty(kSkinParamIds[i], static_cast<double>(sets_[static_cast<std::size_t>(s)][i]), nullptr);
+            skin.setProperty(kSkinParamIds[i], static_cast<double>(sets[static_cast<std::size_t>(s)][i]), nullptr);
         tree.appendChild(skin, nullptr);
     }
     return tree;
+}
+}  // namespace
+
+juce::ValueTree SkinSettings::toValueTree() const {
+    const juce::ScopedLock guard(lock_);
+    return buildSkinTree(sets_);
+}
+
+void SkinSettings::exportToState(juce::ValueTree& state) const {
+    Snapshot snap {};
+    int act = 0;
+    {
+        const juce::ScopedLock guard(lock_);
+        snap = sets_;
+        act = active_;
+    }
+    for (std::size_t i = 0; i < kNumSkinParams; ++i)
+        snap[static_cast<std::size_t>(act)][i] = apvts_.getRawParameterValue(kSkinParamIds[i])->load();
+    if (act == kRhythmSet || act == circuit::kJazzmasterGuitar) {
+        const auto other = static_cast<std::size_t>(act == kRhythmSet ? circuit::kJazzmasterGuitar : kRhythmSet);
+        for (std::size_t i = 0; i < 9; ++i) snap[other][i] = snap[static_cast<std::size_t>(act)][i];
+    }
+    const int wanted = wantedSet();
+    if (wanted != act) {
+        const auto& target = snap[static_cast<std::size_t>(wanted)];
+        for (std::size_t i = 0; i < kNumSkinParams; ++i) {
+            auto node = state.getChildWithProperty("id", kSkinParamIds[i]);
+            if (node.isValid()) {
+                node.setProperty("value", target[i], nullptr);
+            } else {
+                juce::ValueTree p("PARAM");
+                p.setProperty("id", kSkinParamIds[i], nullptr);
+                p.setProperty("value", target[i], nullptr);
+                state.appendChild(p, nullptr);
+            }
+        }
+    }
+    state.removeChild(state.getChildWithName("skinSettings"), nullptr);
+    state.appendChild(buildSkinTree(snap), nullptr);
 }
 
 void SkinSettings::fromValueTree(const juce::ValueTree& tree) {
@@ -178,10 +251,12 @@ void SkinSettings::fromValueTree(const juce::ValueTree& tree) {
         if (id < 0 || id >= kNumSkinSets) continue;
         for (std::size_t i = 0; i < kNumSkinParams; ++i) {
             const juce::String text = skin.getProperty(kSkinParamIds[i]).toString().trim();
-            if (text.isEmpty() || !text.containsOnly("0123456789+-.eE")) continue;
+            if (text.isEmpty() || !text.containsOnly("0123456789+-.eE") || !text.containsAnyOf("0123456789")) continue;
             auto* param = dynamic_cast<juce::RangedAudioParameter*>(apvts_.getParameter(kSkinParamIds[i]));
             if (param == nullptr) continue;
-            sets_[static_cast<std::size_t>(id)][i] = param->getNormalisableRange().snapToLegalValue(static_cast<float>(text.getDoubleValue()));
+            const float val = static_cast<float>(text.getDoubleValue());
+            if (!std::isfinite(val)) continue;
+            sets_[static_cast<std::size_t>(id)][i] = param->getNormalisableRange().snapToLegalValue(val);
         }
     }
     active_ = wantedSet();

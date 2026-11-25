@@ -24,10 +24,10 @@ public:
 
     explicit ABState(juce::AudioProcessorValueTreeState&);
 
-    Slot active() const { return active_; }
+    Slot active() const;
 
     // Stores the live values into the active snapshot, then loads the other slot's values.
-    // onSwitched runs before any value is written so the next audio block crossfades.
+    // onSwitched runs after all values are written so the next audio block crossfades to the complete slot.
     void switchTo(Slot);
     void copyActiveToOther();
     // Copies only the parameters `include` accepts (live values) into the other slot; the rest of that slot stays.
@@ -50,6 +50,7 @@ private:
     float livePlain(std::size_t i) const;
 
     juce::AudioProcessorValueTreeState& apvts_;
+    mutable juce::CriticalSection lock_;
     Values a_ {}, b_ {};
     Slot active_ = Slot::A;
 };

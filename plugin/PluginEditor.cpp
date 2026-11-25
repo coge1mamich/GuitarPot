@@ -346,6 +346,8 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     selector_.onDoubleClick = [this] { potOnlyWatch_.setValueAsCompleteGesture(apvts_.getRawParameterValue(ids::pickupMode)->load() > 0.5f ? 0.0f : 1.0f); };
     volumeUpWatch_.sendInitialUpdate();
     toneUpWatch_.sendInitialUpdate();
+    volume_.setParameter(p.apvts.getParameter(ids::volume));
+    tone_.setParameter(p.apvts.getParameter(ids::tone));
     volume_.onDoubleClick = [this] { volumeUpWatch_.setValueAsCompleteGesture(volumeUp_ ? 0.0f : 1.0f); };
     tone_.onDoubleClick = [this] { toneUpWatch_.setValueAsCompleteGesture(toneUp_ ? 0.0f : 1.0f); };
 
@@ -364,7 +366,7 @@ PotLabEditor::PotLabEditor(PotLabProcessor& p)
     // Guard interior: switch, volume, tone stacked in one column.
     const int kKnobBlockW = juce::roundToInt(110.0f * gui::kControlScale);
     const int kKnobBlockH = 122;
-    const int knobD = kKnobBlockH - juce::roundToInt(gui::PotLabLookAndFeel::kCaptionHeight * gui::kControlScale);
+    // Tone knob block height keeps both knobs inside the guard region.
     const int cx = kGuardRegion.getCentreX();
     const int switchCy = kSelectorRegion.getY() + 97;   // centred in the region with the switcher above it
     canvas_->cable.setBounds(kGuardRegion.getCentreX() - 85, kGuardRegion.getBottom() - 54, 170, 25);   // bottom right, towards the OUT strip
@@ -473,7 +475,9 @@ void PotLabEditor::layoutTone() {
 }
 
 void PotLabEditor::resized() {
-    const float scale = static_cast<float>(getWidth()) / static_cast<float>(kBaseWidth);
+    const float sx = static_cast<float>(getWidth()) / static_cast<float>(kBaseWidth);
+    const float sy = static_cast<float>(getHeight()) / static_cast<float>(kBaseHeight);
+    const float scale = std::min(sx, sy);
     canvas_->setTransform(juce::AffineTransform());
     canvas_->setBounds(0, 0, kBaseWidth, kBaseHeight);
     canvas_->setTransform(juce::AffineTransform::scale(scale));

@@ -1,12 +1,13 @@
 if(APPLE)
-    set(POTLAB_COPY_AFTER_BUILD TRUE)
+    option(POTLAB_COPY_AFTER_BUILD "Copy built plugins to system plug-in folders" ON)
 else()
-    set(POTLAB_COPY_AFTER_BUILD FALSE)
+    option(POTLAB_COPY_AFTER_BUILD "Copy built plugins to system plug-in folders" OFF)
 endif()
 
 juce_add_plugin(GuitarPot
     PRODUCT_NAME "GuitarPot"
     COMPANY_NAME "Syko"
+    BUNDLE_ID "com.syko.guitarpot"
     PLUGIN_MANUFACTURER_CODE Syko
     PLUGIN_CODE GtPt
     FORMATS VST3 AU Standalone
@@ -15,6 +16,8 @@ juce_add_plugin(GuitarPot
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "GuitarPot needs audio input access to process DI guitar signals in Standalone mode."
     VST3_CATEGORIES Fx
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD ${POTLAB_COPY_AFTER_BUILD})

@@ -41,7 +41,11 @@ TEST_CASE("all spec parameter IDs exist with defaults") {
     }
     CHECK(plainValue(p, ids::volume) == Approx(10.0f));
     CHECK(plainValue(p, ids::position) == Approx(3.0f));
-    CHECK(plainValue(p, ids::tone1CapValue) == Approx(2.0f));
+    CHECK(plainValue(p, ids::volPotValue) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tonePotValue) == Approx(1.0f));
+    CHECK(plainValue(p, ids::tone1CapValue) == Approx(4.0f));
+    CHECK_FALSE(p.skinSettings.anyEdited(0));
+    CHECK_FALSE(p.apvts.getParameter(ids::circuit)->isAutomatable());
     CHECK(plainValue(p, ids::tbCap) == Approx(1e-9f));
     CHECK(plainValue(p, ids::puRearL) == Approx(7.0f));
     CHECK(plainValue(p, ids::puRearR) == Approx(8200.0f));
@@ -56,7 +60,7 @@ TEST_CASE("parameter values map onto the circuit params") {
     const auto def = potlab::makeUserParams(get);
     CHECK(def.volume == Approx(10.0f));
     CHECK(def.position == 3);
-    CHECK(def.cap1Value == 2);
+    CHECK(def.cap1Value == 4);
     CHECK(def.tbCap == Approx(1e-9f));
     const auto defRec = potlab::makeSourceParams(get);
     CHECK(defRec.pickups[2].L == Approx(7.0));
@@ -194,7 +198,7 @@ TEST_CASE("audio-thread getter matches IDs by content, not pointer") {
 TEST_CASE("parameter layout is pinned by literal IDs") {
     juce::ScopedJuceInitialiser_GUI juce;
     PotLabProcessor p;
-    CHECK(p.getParameters().size() == 34);
+    CHECK(p.getParameters().size() == 35);
     for (const char* id : { "volume", "tbRes", "puRearCp", "volumeUp", "toneUp" })
         CHECK(p.apvts.getRawParameterValue(id) != nullptr);
     CHECK(p.apvts.getRawParameterValue("puRearCp")->load() == Approx(120e-12f));
@@ -208,8 +212,8 @@ TEST_CASE("one master tone") {
     CHECK(p.apvts.getParameter("tone1") == nullptr);
     CHECK(p.apvts.getParameter("tone2") == nullptr);
     CHECK(plainValue(p, ids::tone) == Approx(10.0f));
-    CHECK(p.getParameters().size() == 34);
-    CHECK(potlab::kAllParamIds.size() == 34);
+    CHECK(p.getParameters().size() == 35);
+    CHECK(potlab::kAllParamIds.size() == 35);
     CHECK(potlab::kAbParamIds.size() == 18);
     CHECK(p.apvts.getParameter(ids::tone1CapValue)->getName(64) == "Tone Cap");
     // The Middle cap and Tone Wiring parameters were retired: the one tone circuit works at every position.

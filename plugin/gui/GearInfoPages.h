@@ -39,11 +39,12 @@ public:
     ReleaseNotesPage();
 };
 
-// Checks GitHub's latest release when the tab is shown (and on "Check again"), on a background thread.
-class UpdatesPage : public juce::Component, private juce::Thread {
+// Checks GitHub's latest release when the tab is shown (and on "Check again"), on a detached worker thread
+// so closing the tab or plugin window never blocks the DAW UI thread.
+class UpdatesPage : public juce::Component {
 public:
     UpdatesPage();
-    ~UpdatesPage() override;
+    ~UpdatesPage() override = default;
 
     void resized() override;
     void paint(juce::Graphics&) override;
@@ -51,13 +52,11 @@ public:
 
 private:
     void startCheck();
-    void run() override;
     void showResult(const UpdateResult&);
 
     juce::TextButton again_ { "Check again" }, open_ { "Open the release page" };
     UpdateResult result_;
     bool checking_ = false, everChecked_ = false;
-    juce::String pendingJson_;
 };
 
 }  // namespace potlab::gui

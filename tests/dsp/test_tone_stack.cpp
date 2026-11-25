@@ -255,6 +255,31 @@ TEST_CASE("position switch does not click") {
     REQUIRE(sw <= 1.5f * steady);
 }
 
+TEST_CASE("Gretsch toneSwitch change updates DSP output without clicking") {
+    UserParams thru, dark;
+    thru.layout = 2;   // Gretsch twoPickupOneTone
+    thru.toneSwitch = 1;
+    dark = thru;
+    dark.toneSwitch = 2;   // heaviest preset cap
+
+    const float steady = std::max(steadyDelta(thru, 3000.0), steadyDelta(dark, 3000.0));
+    ToneStackProcessor p;
+    p.prepare(kFs, 64, 1);
+    Channels ch { test::sine(3000.0, 0.125f, kFs, kSettle + kSteadyLen) };
+    render(p, ch, 64, [&](ToneStackProcessor& q, int start) { q.setParams(start < kSwitch ? thru : dark, {}); });
+
+    const float sw = maxAbsDelta(window(ch[0], kSwitch - 1200, kSwitch + 1200));
+    REQUIRE(sw <= 1.5f * steady);
+
+    // Steady-state level after switching to the dark preset must drop significantly at 3 kHz.
+    float rmsBefore = 0.0f, rmsAfter = 0.0f;
+    const auto beforeWin = window(ch[0], kSwitch - 2048, kSwitch);
+    const auto afterWin = window(ch[0], kSettle + kSteadyLen - 2048, kSettle + kSteadyLen);
+    for (float s : beforeWin) rmsBefore += s * s;
+    for (float s : afterWin) rmsAfter += s * s;
+    REQUIRE(rmsAfter < 0.5f * rmsBefore);
+}
+
 TEST_CASE("A/B crossfade does not click") {
     UserParams a, b;
     b.volume = 3.0f;

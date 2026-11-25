@@ -15,11 +15,7 @@ option(POTLAB_BUILD_PLUGIN "Build the JUCE plugin" ON)
 option(POTLAB_BUILD_TESTS "Build the unit tests" ON)
 
 add_subdirectory(circuit)
-
-# dsp/ arrives in a later task
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dsp/CMakeLists.txt")
-    add_subdirectory(dsp)
-endif()
+add_subdirectory(dsp)
 
 include(FetchContent)
 

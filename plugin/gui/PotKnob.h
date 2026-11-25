@@ -1,5 +1,6 @@
 #pragma once
 
+#include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace potlab::gui {
@@ -9,6 +10,10 @@ namespace potlab::gui {
 class PotKnob : public juce::Slider {
 public:
     explicit PotKnob(juce::String caption);
+    ~PotKnob() override;
+
+    // Optional parameter link so custom mouse drag / Cmd-click emits host change gestures (for DAW automation & undo).
+    void setParameter(juce::RangedAudioParameter* param) { param_ = param; }
 
     const juce::String& getCaption() const { return caption_; }
 
@@ -31,6 +36,7 @@ private:
     void reanchor(const juce::MouseEvent&);
 
     juce::String caption_;
+    juce::RangedAudioParameter* param_ = nullptr;
     float anchorY_ = 0.0f;
     double anchorProportion_ = 0.0;
     bool fine_ = false;
