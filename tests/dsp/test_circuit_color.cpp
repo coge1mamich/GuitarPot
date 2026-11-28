@@ -107,6 +107,27 @@ TEST_CASE("CircuitColor responds to capacitor type and bypasses") {
     };
     CHECK(thdOf(ceramic) > thdOf(polyprop) * 2.0);
     CHECK(thdOf(bypassed) < 1e-6);   // Pot only + toneBypass -> neither pickup nor tone cap contributes
+
+    // Rolling Tone down toward 0 increases capacitor engagement significantly.
+    UserParams toneFull = ceramic;
+    toneFull.tone1 = 10.0f;
+    UserParams toneZero = ceramic;
+    toneZero.tone1 = 0.0f;
+    CHECK(thdOf(toneZero) > thdOf(toneFull) * 3.0);
+
+    // Gretsch preset tone switch (Medium = 2) engages capacitor color even when master tone is bypassed.
+    UserParams gretschSw = bypassed;
+    gretschSw.toneSwitch = 2;
+    CHECK(thdOf(gretschSw) > 1e-4);
+
+    // Treble bleed engages at mid volume (shorted at 10).
+    UserParams tbFull = bypassed;
+    tbFull.tbType = 1;
+    tbFull.volume = 10.0f;
+    UserParams tbMid = tbFull;
+    tbMid.volume = 7.5f;   // mid electrical resistance on audio taper
+    CHECK(thdOf(tbFull) < 1e-6);
+    CHECK(thdOf(tbMid) > 1e-4);
 }
 
 TEST_CASE("CircuitColor suppresses aliasing on high frequencies and recovers from NaN") {

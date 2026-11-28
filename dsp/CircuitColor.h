@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 
+#include "circuit/Parts.h"
 #include "circuit/Settings.h"
 #include "dsp/BiquadCascade.h"
 #include "dsp/Smoother.h"
@@ -48,19 +49,44 @@ public:
         const float modeScale = (mode == ColorMode::Subtle) ? 0.45f : 1.0f;
 
         // Capacitor dielectric nonlinearity by type: Ceramic > Paper in Oil > Polyester > Polypropylene.
-        float capSym = 0.0f;
-        float capAsym = 0.0f;
-        if (!u.toneBypass) {
-            switch (u.cap1Type) {
-                case 0: capSym = 0.24f; capAsym = 0.0015f; break;   // Ceramic (Class 2 dielectric)
-                case 3: capSym = 0.20f; capAsym = 0.0030f; break;   // Paper in Oil
-                case 1: capSym = 0.11f; capAsym = 0.0005f; break;   // Polyester
-                default: capSym = 0.05f; capAsym = 0.0f; break;     // Polypropylene (cleanest)
-            }
-            // Tone rolled down puts more signal across the tone capacitor.
-            const float toneEngagement = 0.65f + 0.35f * (1.0f - std::clamp(u.tone1, 0.0f, 10.0f) * 0.1f);
-            capSym *= toneEngagement;
-            capAsym *= toneEngagement;
+        float baseCapSym = 0.0f;
+        float baseCapAsym = 0.0f;
+        switch (u.cap1Type) {
+            case 0: baseCapSym = 0.25f; baseCapAsym = 0.0018f; break;   // Ceramic (Class 2 dielectric)
+            case 3: baseCapSym = 0.21f; baseCapAsym = 0.0032f; break;   // Paper in Oil
+            case 1: baseCapSym = 0.11f; baseCapAsym = 0.0005f; break;   // Polyester
+            default: baseCapSym = 0.05f; baseCapAsym = 0.0f; break;     // Polypropylene (cleanest)
+        }
+
+        // Physical taper engagement: at Tone=10 the pot resistance isolates the cap; rolling Tone toward 0
+        // drops the series resistance so more signal (and LC resonance current near 0..2) drives the cap.
+        const auto potIdx = static_cast<std::size_t>(std::clamp(u.tonePot, 0, static_cast<int>(circuit::kPotValues.size()) - 1));
+        const double tonePotOhms = circuit::kPotValues[potIdx];
+        const bool toneAudioTaper = (u.toneTaper == 0);
+        constexpr double kToneRefOhms = 25000.0;
+        auto branchDrive = [&](double knob) {
+            const double rSeries = tonePotOhms * circuit::taper(knob, toneAudioTaper);
+            return static_cast<float>(1.0 / (1.0 + rSeries / kToneRefOhms));
+        };
+
+        float toneEngage = 0.0f;
+        if (!u.toneBypass) toneEngage += 0.25f + 1.15f * branchDrive(u.tone1);
+        // Gretsch preset tone switch adds a parallel fixed tone branch (0 = Slight/9, 1 = Off, 2 = Medium/6).
+        const int sw = std::clamp(u.toneSwitch, 0, 2);
+        const double presetKnob = circuit::kPresetToneKnob[sw];
+        if (presetKnob >= 0.0) toneEngage += 0.20f + 0.90f * branchDrive(presetKnob);
+        toneEngage = std::min(toneEngage, 1.6f);
+
+        float capSym = baseCapSym * toneEngage;
+        float capAsym = baseCapAsym * toneEngage;
+
+        // Treble-bleed capacitor engages only when Volume is rolled back (shorted out at 10, zero signal at 0).
+        if (u.tbType != 0 && !u.volBypass) {
+            const float vFrac = static_cast<float>(circuit::taper(u.volume, u.volTaper == 0));
+            const float midBell = 4.0f * vFrac * (1.0f - vFrac);   // peaks at mid electrical resistance
+            const float tbKindScale = (u.tbType == 1) ? 1.0f : 0.7f;
+            const float tbSym = 0.14f * tbKindScale * midBell;
+            capSym = std::sqrt(capSym * capSym + tbSym * tbSym);
         }
 
         // Pickup magnetic core saturation / asymmetry (off in Pot-only mode).
@@ -74,7 +100,7 @@ public:
             puAsym = 0.0055f * lFactor;
         }
 
-        // Combine in quadrature for symmetric drive so THD stays naturally in ~0.1-0.5% @ -6 dBFS (Vintage).
+        // Combine in quadrature for symmetric drive so THD stays naturally in ~0.1-0.6% @ -6 dBFS (Vintage).
         const float k = modeScale * std::sqrt(capSym * capSym + puSym * puSym);
         const float a = modeScale * (capAsym + puAsym);
         setCoeffs(k, a);
