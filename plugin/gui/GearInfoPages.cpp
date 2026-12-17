@@ -35,10 +35,13 @@ struct ReleaseEntry {
 
 // Newest first. Keep one entry per released version; edit this table when you cut a release.
 const ReleaseEntry kReleases[] {
-    { "0.1.0", "first build",
+    { "0.1.0", "2026-12-13",
+      "First public release (AU / VST3 / Standalone, macOS universal).\n"
       "- Six guitar skins: LP Special, Les Paul, Stratocaster, Telecaster, Gretsch and Jazzmaster.\n"
       "- Jazzmaster has a lead / rhythm circuit with the rhythm plate (slide switch and two thumbwheels).\n"
-      "- Each skin keeps its own pickups and wiring; factory values and per-guitar / all-guitar resets.\n"
+      "- Each skin keeps its own pickups and wiring (pots, tone capacitor, treble bleed); factory values and per-guitar / all-guitar resets.\n"
+      "- Circuit color (Off / Subtle / Vintage, Settings > Global): a light 1x ADAA1 non-linearity that follows the capacitor type, "
+      "pickup, tone setting, treble bleed and the Gretsch tone switch. Zero latency, low CPU.\n"
       "- Pot only mode takes the pickup out of the picture; Natural keeps the real pickup.\n"
       "- Cable length and capacitance, A/B comparison, response graph and factory presets.\n"
       "- Pull-up (full-up / bypass) on the Volume and Tone knobs.\n"
